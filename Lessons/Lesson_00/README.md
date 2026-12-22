@@ -1,29 +1,29 @@
-First install necessary packages to your distro.
-For the EDKII compilation you'll need:
-- nasm - The Netwide Assembler (NASM) is an assembler and disassembler for the Intel x86 architecture. It can be used to write 16-bit, 32-bit (IA-32) and 64-bit (x86-64) programs. NASM is considered to be one of the most popular assemblers for Linux,
-- iasl - Intel ACPI compiler/decompiler. Advanced Configuration and Power Interface (ACPI) provides an open standard that operating systems can use to discover and configure computer hardware components, to perform power management and to perform status monitoring. UEFI firmware provides ACPI configuration tables to OS. ACPI specification can be found at https://uefi.org/specifications,
-- uuid-dev - Universally Unique ID library. A universally unique identifier (UUID) is a 128-bit label used for identification of various components in UEFI. The term globally unique identifier (GUID) is also used,
-- python3 - Python 3 interpreter is needed as build infrastructure includes python scripts.
+先在你的 Linux 發行版安裝必要的套件。
+編譯 EDKII 需要下列套件。
+- nasm — The Netwide Assembler (NASM) 是 Intel x86 架構的組合器與反組譯器，可用來撰寫 16 位元、32 位元（IA-32）和 64 位元（x86-64）程式，也是 Linux 上常用的組合器之一。
+- iasl — Intel 的 ACPI 編譯器與反編譯器。Advanced Configuration and Power Interface (ACPI) 是一套開放標準，讓作業系統能偵測及設定硬體元件、管理電源並監控狀態。UEFI 韌體會提供 ACPI 設定表給作業系統。詳見 [ACPI 規格書](https://uefi.org/specifications)。
+- uuid-dev — Universally Unique ID 函式庫。Universally Unique Identifier (UUID) 是用來識別 UEFI 各種元件的 128 位元識別碼，也稱為 Globally Unique Identifier (GUID)。
+- python3 — 建置流程會用到 Python 指令稿，因此需要 Python 3 直譯器。
 
-This is how you install these packages in Ubuntu:
+在 Ubuntu 上執行以下指令安裝這些套件。
 ```
 $ sudo apt-get install -y nasm iasl uuid-dev python3
 ```
 
-Also it might be necessary to install `python3-distutils` package:
+可能還需要安裝 `python3-distutils` 套件。
 ```
 $ sudo apt-get install -y python3-distutils
 ```
 
-Then it is necessary to clone edk2 repo and update all its submodules:
+接著複製 edk2 儲存庫，並更新所有 submodule。
 ```
 $ git clone https://github.com/tianocore/edk2
 $ cd edk2
 $ git submodule update --init
 ```
 
-If you curious what projects EDKII loads as submodules check [https://github.com/tianocore/edk2/blob/master/.gitmodules](https://github.com/tianocore/edk2/blob/master/.gitmodules) file.
-Currently it has these submodules:
+想知道 EDKII 以 submodule 方式載入哪些專案，可以查看 [https://github.com/tianocore/edk2/blob/master/.gitmodules](https://github.com/tianocore/edk2/blob/master/.gitmodules)。
+原文撰寫時包含以下 submodule。
 ```
 [submodule "CryptoPkg/Library/OpensslLib/openssl"]
 	path = CryptoPkg/Library/OpensslLib/openssl
@@ -49,34 +49,34 @@ Currently it has these submodules:
 	url = https://github.com/akheron/jansson                            # C library for encoding, decoding and manipulating JSON data
 ```
 
-Just in case the size of the edk2 folder after the submodules load would be ~867M (as for 12-06-2021).
+供你估算磁碟空間，載入所有 submodule 後，edk2 目錄約占 867 MB（原文日期為 12-06-2021）。
 
-Next we need to compile EDK2 build tools. These tools are present in the [Basetools](https://github.com/tianocore/edk2/tree/master/BaseTools) folder. Basically all the tools are either Python scripts or C programs:
+接下來要編譯 EDK2 的建置工具。這些工具位於 [BaseTools](https://github.com/tianocore/edk2/tree/master/BaseTools) 目錄，主要分為 Python 指令稿和 C 程式兩類。
 - [https://github.com/tianocore/edk2/tree/master/BaseTools/Source/Python](https://github.com/tianocore/edk2/tree/master/BaseTools/Source/Python)
 - [https://github.com/tianocore/edk2/tree/master/BaseTools/Source/C](https://github.com/tianocore/edk2/tree/master/BaseTools/Source/C)
 
-We need to compile the later ones. For this we execute:
+其中需要編譯的是 C 程式。請執行以下指令。
 ```
 make -C BaseTools
 ```
-This would produce tools and libs under the folders:
+產生的工具和函式庫分別位於以下目錄。
 - `BaseTools/Source/C/bin`
 - `BaseTools/Source/C/libs`
 
-As EDKII can be compiled both for Windows and Linux, the tools are used through wrappers:
-For Linux:
+EDKII 可以在 Windows 和 Linux 上編譯，因此會透過各平台的 Wrapper 呼叫工具。
+Linux 使用下列目錄。
 - [https://github.com/tianocore/edk2/tree/master/BaseTools/BinPipWrappers/PosixLike](https://github.com/tianocore/edk2/tree/master/BaseTools/BinPipWrappers/PosixLike)
 - [https://github.com/tianocore/edk2/tree/master/BaseTools/BinWrappers/PosixLike](https://github.com/tianocore/edk2/tree/master/BaseTools/BinWrappers/PosixLike)
 
-For Windows:
+Windows 使用下列目錄。
 - [https://github.com/tianocore/edk2/tree/master/BaseTools/BinPipWrappers/WindowsLike](https://github.com/tianocore/edk2/tree/master/BaseTools/BinPipWrappers/WindowsLike)
 - [https://github.com/tianocore/edk2/tree/master/BaseTools/BinWrappers/WindowsLike](https://github.com/tianocore/edk2/tree/master/BaseTools/BinWrappers/WindowsLike)
 
-Manuals for some of the build tools you can find under the link [https://github.com/tianocore/edk2/tree/master/BaseTools/UserManuals](https://github.com/tianocore/edk2/tree/master/BaseTools/UserManuals)
+部分建置工具的使用手冊可在 [https://github.com/tianocore/edk2/tree/master/BaseTools/UserManuals](https://github.com/tianocore/edk2/tree/master/BaseTools/UserManuals) 找到。
 
-Ok, we've build all the necessary tools and we're ready to build EDKII.
+到這裡，必要的工具都已編譯完成，可以開始建置 EDKII 了。
 
-To initiate a build we need to source `edksetup.sh` script to get necessary variables into our environment:
+建置前，先用 source 執行 `edksetup.sh`，將必要變數載入目前的 Shell 環境。
 ```
 $ . edksetup.sh
 Using EDK2 in-source Basetools
@@ -90,11 +90,11 @@ Copying $EDK_TOOLS_PATH/Conf/tools_def.template
 Copying $EDK_TOOLS_PATH/Conf/target.template
      to /<...>/edk2/Conf/target.txt
 ```
-Besides the new variables `WORKSPACE`/`EDK_TOOLS_PATH`/`CONF_PATH` this script would also update the standard `PATH` variable prepending it with a wrapper folder `BaseTools/BinWrappers/PosixLike`, so EDKII build tools could be used simply by their names.
+除了新增 `WORKSPACE`、`EDK_TOOLS_PATH` 和 `CONF_PATH`，這個指令稿還會更新原有的 `PATH` 變數，把 Wrapper 目錄 `BaseTools/BinWrappers/PosixLike` 放在搜尋路徑最前面。這樣一來，直接輸入工具名稱就能執行 EDKII 建置工具。
 
-As you can see on the first launch this script also initializes necessary for the edk2 build `Conf` folder. This folder will be initialized by copying several files from the [https://github.com/tianocore/edk2/tree/master/BaseTools/Conf](https://github.com/tianocore/edk2/tree/master/BaseTools/Conf) folder.
+從輸出可以看出，第一次執行時，指令稿還會初始化建置 edk2 所需的 `Conf` 目錄，從 [https://github.com/tianocore/edk2/tree/master/BaseTools/Conf](https://github.com/tianocore/edk2/tree/master/BaseTools/Conf) 複製幾個檔案過來。
 
-This happens only once, on the next `edksetup.sh` loads this script would only set environment variables:
+初始化只會執行一次。之後再載入 `edksetup.sh` 時，指令稿只會設定環境變數。
 ```
 $ . edksetup.sh
 Loading previous configuration from /<...>/edk2/Conf/BuildEnv.sh
@@ -103,25 +103,25 @@ WORKSPACE: /<...>/edk2
 EDK_TOOLS_PATH: /<...>/edk2/BaseTools
 CONF_PATH: /<...>/edk2/Conf
 ```
-The `Conf` directory contains several configuration files for the build. It is implied that EDKII user would configure the build by modifying files in this folder, this is why this folder is not under git control but rather created on the fly via `BaseTools/Conf` templates and the content inside the `Conf` folder is ignored by git [https://github.com/tianocore/edk2/blob/master/Conf/.gitignore](https://github.com/tianocore/edk2/blob/master/Conf/.gitignore).
+`Conf` 目錄裡有幾個建置設定檔，供 EDKII 使用者依需求修改。因此這些檔案會在初始化時依 `BaseTools/Conf` 的範本產生，Git 會忽略 `Conf` 裡的建置設定，詳見 [https://github.com/tianocore/edk2/blob/master/Conf/.gitignore](https://github.com/tianocore/edk2/blob/master/Conf/.gitignore)。
 
 
-After that we could use the `build` command to build EDK2 packages.
-We can use `build` command directly in our shell, because we've added `BaseTools/BinWrappers/PosixLike` to our path and the `build` command is just a wrapper [https://github.com/tianocore/edk2/blob/master/BaseTools/BinWrappers/PosixLike/build](https://github.com/tianocore/edk2/blob/master/BaseTools/BinWrappers/PosixLike/build) around the actual Python script [https://github.com/tianocore/edk2/blob/master/BaseTools/Source/Python/build/build.py](https://github.com/tianocore/edk2/blob/master/BaseTools/Source/Python/build/build.py).
-Try to execute help option to see all the available build options:
+現在可以使用 `build` 指令建置 EDK2 Package。
+我們能直接在 Shell 執行 `build`，是因為搜尋路徑已包含 `BaseTools/BinWrappers/PosixLike`。其中的 `build` 其實是個 [Wrapper](https://github.com/tianocore/edk2/blob/master/BaseTools/BinWrappers/PosixLike/build)，負責呼叫實際執行建置的 [build.py](https://github.com/tianocore/edk2/blob/master/BaseTools/Source/Python/build/build.py)。
+試著用說明選項列出所有可用的建置選項。
 ```
 build --help
 ```
 
-Next we want to build the Open Virtual Machine Firmware (OVMF). OVMF is a EDKII-based firmware that is possible to run under the qemu x86-64 virtual machine. This allows easy debugging and experimentation with UEFI firmware; either for testing OS booting or using the (included) EFI shell. We would be writing various EFI programs, and OVMF is an easy way to test them. We could install it with the package manager with something like `sudo apt-get install ovmf`, but it is not fun.
+接下來要建置 Open Virtual Machine Firmware (OVMF)。這套以 EDKII 為基礎的韌體能在 QEMU 的 x86-64 虛擬機器上執行，方便我們實驗及除錯，例如測試作業系統開機，或操作內建的 EFI Shell。後面會撰寫各種 EFI 程式，使用 OVMF 就能輕鬆測試。雖然也能透過套件管理工具執行 `sudo apt-get install ovmf` 之類的指令安裝，但自己動手建置更有意思。
 
-To build OVMF execute:
+請執行以下指令建置 OVMF。
 ```
 build --platform=OvmfPkg/OvmfPkgX64.dsc --arch=X64 --buildtarget=RELEASE --tagname=GCC5
 ```
-Don't worry, you don't have to have `gcc` of exactly version 5 on your system. Any gcc with a version `>=5` would be acceptable.
+不用擔心，系統上的 `gcc` 不必剛好是第 5 版。在本課使用的環境中，版本 `>=5` 即可。
 
-If build is successful, result would be in the folder `Build/{Platform Name}/{TARGET}_{TOOL_CHAIN_TAG}/FV`. So in our case it would be:
+建置成功後，輸出會放在 `Build/{Platform Name}/{TARGET}_{TOOL_CHAIN_TAG}/FV` 目錄。本例的路徑如下。
 ```
 $ ls -lh Build/OvmfX64/RELEASE_GCC5/FV/OVMF*
 -rw-r--r-- 1 kostr kostr 4.0M Jun 12 21:03 Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd
@@ -129,18 +129,18 @@ $ ls -lh Build/OvmfX64/RELEASE_GCC5/FV/OVMF*
 -rw-r--r-- 1 kostr kostr 528K Jun 12 21:03 Build/OvmfX64/RELEASE_GCC5/FV/OVMF_VARS.fd
 ```
 
-The OVMF firmware (a UEFI implementation for QEMU) is split into two files:
-- OVMF_CODE.fd contains the actual UEFI firmware,
-- OVMF_VARS.fd is a "template" used to emulate persistent NVRAM storage.
+OVMF 是供 QEMU 使用的 UEFI 實作，這裡將韌體分成兩個檔案。
+- OVMF_CODE.fd 包含實際的 UEFI 韌體。
+- OVMF_VARS.fd 是模擬非揮發性 NVRAM 儲存空間的範本。
 
-All VM instances can share the same system-wide, read-only OVMF_CODE.fd file from the ovmf package, but each instance needs a private, writable copy of OVMF_VARS.fd.
+所有虛擬機器都能共用 ovmf 套件提供的唯讀 OVMF_CODE.fd，但每台虛擬機器都需要自己專用、可寫入的 OVMF_VARS.fd 副本。
 
-Let's install QEMU to test our build artifacts:
+先安裝 QEMU，準備測試剛才建置的檔案。
 ```
 sudo apt-get install qemu-system-x86_64
 ```
 
-Lets execute QEMU to run our binaries:
+接著啟動 QEMU，執行剛建置的韌體。
 ```
 $ qemu-system-x86_64 -drive if=pflash,format=raw,readonly,file=Build/OvmfX64/RELEASE_GCC5/FV/OVMF_CODE.fd \
                      -drive if=pflash,format=raw,file=Build/OvmfX64/RELEASE_GCC5/FV/OVMF_VARS.fd \
@@ -148,7 +148,7 @@ $ qemu-system-x86_64 -drive if=pflash,format=raw,readonly,file=Build/OvmfX64/REL
                      -net none
 ```
 
-Hopefully you'll see UEFI Interactive Shell:
+順利的話，畫面會出現 UEFI Interactive Shell。
 ```
 ïI Interactive Shell v2.2
 EDK II
@@ -160,13 +160,13 @@ Press ESC in 1 seconds to skip startup.nsh or any other key to continue.
 Shell>
 ```
 
-To exit QEMU run `CTRL+A - X`
+要離開 QEMU，請按 `CTRL+A - X`。
 
-The QEMU run script can be simplified to:
+啟動 QEMU 的指令稿可以簡化如下。
 ```
 $ qemu-system-x86_64 -drive if=pflash,format=raw,file=Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd \
                      -nographic \
                      -net none
 ```
 
-More info about OVMF can be found at https://github.com/tianocore/edk2/blob/master/OvmfPkg/README
+更多 OVMF 資訊請參閱 [OvmfPkg README](https://github.com/tianocore/edk2/blob/master/OvmfPkg/README)。

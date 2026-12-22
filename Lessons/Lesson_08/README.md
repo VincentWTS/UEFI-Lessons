@@ -1,6 +1,6 @@
-Let's explore protocols associated with our `ImageHandle` that we've discovered in the last lesson.
+上一課找出了與 `ImageHandle` 相關的 Protocol，這次來仔細看看它們。
 
-If we try to grep GUIDs in the edk2 source code:
+用 grep 在 edk2 原始碼裡搜尋這些 GUID，結果如下。
 ```
 $ grep -i bc62157e -r ./ --exclude-dir=Build
 ./MdePkg/Include/Protocol/LoadedImage.h:    0xbc62157e, 0x3e33, 0x4fec, {0x99, 0x20, 0x2d, 0x3b, 0x36, 0xd7, 0x50, 0xdf } \
@@ -10,9 +10,9 @@ $ grep -i 5B1B31A1 -r ./ --exclude-dir=Build
 ./MdePkg/MdePkg.dec:  gEfiLoadedImageProtocolGuid    = { 0x5B1B31A1, 0x9562, 0x11D2, { 0x8E, 0x3F, 0x00, 0xA0, 0xC9, 0x69, 0x72, 0x3B }}
 ```
 
-Link to the header file: https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/LoadedImage.h
+對應的標頭檔是 [LoadedImage.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/LoadedImage.h)。
 
-Description for one of these protocol structures can be found in the same file: 
+在同一個檔案裡可以找到其中一個 Protocol 的結構定義。
 ```
 ///
 /// Can be used on any image handle to obtain information about the loaded image.
@@ -49,18 +49,18 @@ typedef struct {
 } EFI_LOADED_IMAGE_PROTOCOL;
 ```
 
-UEFI specification gives following description for this protocol:
+UEFI 規格書對這個 Protocol 有以下說明。
 ```
 Each loaded image has an image handle that supports EFI_LOADED_IMAGE_PROTOCOL. When an image is started, it is passed the image handle for itself. The image can use the handle to obtain its relevant image data stored in the EFI_LOADED_IMAGE_PROTOCOL structure, such as its load options
 ```
 
-Another GUID stands for the `EFI_LOADED_IMAGE_DEVICE_PATH_PROTOCOL` - When installed, the Loaded Image Device Path Protocol specifies the device path that was used when a PE/COFF image was loaded through the EFI Boot Service LoadImage().
-The Loaded Image Device Path Protocol uses the same protocol interface structure as the Device Path Protocol. The only difference between the Device Path Protocol and the Loaded Image Device Path Protocol is the protocol GUID value.
-The Loaded Image Device Path Protocol must be installed onto the image handle of a PE/COFF image loaded through the EFI Boot Service LoadImage(). A copy of the device path specified by the DevicePath parameter to the EFI Boot Service LoadImage() is made before it is installed onto the image handle. It is legal to call LoadImage() for a buffer in memory with a NULL DevicePath parameter. In this case, the Loaded Image Device Path Protocol is installed with a NULL interface pointer.
+另一個 GUID 代表 `EFI_LOADED_IMAGE_DEVICE_PATH_PROTOCOL`。安裝後，這個 Protocol 會指出 EFI Boot Service LoadImage() 載入 PE/COFF 映像檔時使用的 Device Path。
+Loaded Image Device Path Protocol 與 Device Path Protocol 使用相同的介面結構。兩者的差別在於 Protocol GUID 的值。
+透過 EFI Boot Service LoadImage() 載入 PE/COFF 映像檔時，必須在該映像檔的 Image Handle 上安裝 Loaded Image Device Path Protocol。安裝前會先複製 LoadImage() 的 DevicePath 參數所指定的路徑。如果從記憶體中的緩衝區載入映像檔，呼叫 LoadImage() 時可以將 DevicePath 設為 NULL。這種情況下，安裝的 Loaded Image Device Path Protocol 介面指標也會是 NULL。
 
-So effectively if you want to look up the definition for this protocol you should search `EFI_DEVICE_PATH_PROTOCOL`.
+因此，想查這個 Protocol 的介面定義時，要搜尋 `EFI_DEVICE_PATH_PROTOCOL`。
 
-It is defined in edk2 sources here https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/DevicePath.h :
+edk2 的定義位於 [DevicePath.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/DevicePath.h)。
 ```
 /**
   This protocol can be used on any device handle to obtain generic path/location
@@ -88,17 +88,17 @@ typedef struct {
 
 } EFI_DEVICE_PATH_PROTOCOL;
 ```
-This structure is like a header to an actual path data which immediately follows it for amount of `Length` bytes.
-![Device path](DevicePath.png?raw=true "Device Path in memory")
+這個結構相當於節點的標頭，後面緊接著實際的路徑資料。`Length` 以位元組為單位，表示包含標頭在內的節點總長度。
+![Device Path](DevicePath.png?raw=true "Device Path 在記憶體中的配置")
 
 
-Now we have understanding of all the protocol structures, it is time to know the right way of how to get to them.
-The "raw" method that we've used in last lessons was purely educational.
-UEFI has several functions to help to get the protocol structures in a code.
+了解這些 Protocol 的結構後，接著來看程式應該如何取得它們。
+前幾課直接讀取內部結構的方式只用於教學。
+UEFI 提供多個函式，讓程式能取得 Protocol 的介面結構。
 
-`EFI_BOOT_SERVICES.HandleProtocol()` - Queries a handle to determine if it supports a specified protocol.
+`EFI_BOOT_SERVICES.HandleProtocol()` — 查詢指定的 Handle 是否支援某個 Protocol。
 
-UEFI docs:
+以下摘自 UEFI 規格書。
 ```
 Prototype:
 
@@ -128,7 +128,7 @@ EFI_INVALID_PARAMETER Interface is NULL.
 ```
 
 
-With all this info let's write source code for our new `ImageInfo` app:
+有了這些資訊，就能開始撰寫新的 `ImageInfo` 應用程式。
 ```
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
@@ -176,13 +176,13 @@ UefiMain (
 }
 ```
 
-Some new important things:
-- `gBS` is a global variable which is a shortcut for the `SystemTable->BootServices` a table which contains UEFI services produced by UEFI firmware. These services are only valid in pre-OS environment opposed to the `gRT=SystemTable->RuntimeServices` 
-- `EFI_STATUS` variable can be printed with the help of "%r" formatting option (see https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PrintLib.h)
-- `ConvertDevicePathToText` can be used to convert device path to a string.
-It is defined here:
+這段程式碼有幾個第一次出現的重點。
+- `gBS` 是全域變數，可以用它直接存取 `SystemTable->BootServices`。這張表列出 UEFI 韌體提供的 Boot Services，僅能在成功呼叫 ExitBootServices() 前使用。至於 `gRT=SystemTable->RuntimeServices`，它指向的是 Runtime Services。
+- 要印出 `EFI_STATUS` 型別的變數，可以使用格式指定字「%r」，詳見 [PrintLib.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PrintLib.h)。
+- `ConvertDevicePathToText` 可以將 Device Path 轉成字串。
+函式定義位於以下檔案。
 https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiDevicePathLibDevicePathProtocol/UefiDevicePathLib.c
-With a header file https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/DevicePathLib.h :
+對應的標頭檔是 [DevicePathLib.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/DevicePathLib.h)。
 ```
 /**
   Converts a device path to its text representation.
@@ -205,29 +205,29 @@ ConvertDevicePathToText (
   );
 ```
 
-Ok, let's try to compile our app.
+現在來編譯應用程式。
 ```
 . edksetup.sh
 build
 ```
 
-Unfortunately build would fail:
+建置失敗了。
 ```
 /home/kostr/tiano/edk2/UefiLessonsPkg/ImageInfo/ImageInfo.c:16: undefined reference to `gEfiLoadedImageProtocolGuid'
 /usr/bin/ld: /tmp/ImageInfo.dll.JKxzWu.ltrans0.ltrans.o:/home/kostr/tiano/edk2/UefiLessonsPkg/ImageInfo/ImageInfo.c:24: undefined reference to `gEfiLoadedImageDevicePathProtocolGuid'
 ```
 
-To solve this error add `Protocols` section to the `UefiLessonsPkg/ImageInfo/ImageInfo.inf` file:
+要解決這個錯誤，請新增 `Protocols` 區段，修改的檔案是 `UefiLessonsPkg/ImageInfo/ImageInfo.inf`。
 ```
 [Protocols]
   gEfiLoadedImageProtocolGuid                   ## CONSUMES
   gEfiLoadedImageDevicePathProtocolGuid         ## CONSUMES
 ```
 
-The [Protocols] section of the EDK II INF file is a list of the global Protocol C Names that are used by the module developer. These C names are used by the parsing utility to lookup the actual GUID value of the PROTOCOL that is located in the EDK II package DEC files, and then emit a data structure to the module's AutoGen.c file (https://edk2-docs.gitbook.io/edk-ii-inf-specification/2_inf_overview/29_-protocols-_section).
+EDK II INF 檔案的 [Protocols] 區段列出這個 Module 使用的全域 Protocol C Name。剖析工具會根據這些名稱，在 EDK II Package 的 DEC 檔案中查出 Protocol 的實際 GUID 值，再將對應的資料結構寫入 Module 的 AutoGen.c 檔案。詳見 [INF 規格書](https://edk2-docs.gitbook.io/edk-ii-inf-specification/2_inf_overview/29_-protocols-_section)。
 
 
-`## CONSUMES` is used to indicate usage of this protocol. It has no value other than informational. You can encounter values like this for example in the edk2 codebase:
+`## CONSUMES` 表示這個 Module 會使用此 Protocol。這項註記只供讀者參考。在 edk2 原始碼裡還能看到以下寫法。
 ```
 ## CONSUMES
 ## PRODUCES
@@ -238,16 +238,16 @@ The [Protocols] section of the EDK II INF file is a list of the global Protocol 
 ## NOTIFY
 ```
 
-After we add these protocols to the *.inf file, the build will succeed.
+將這些 Protocol 加到 *.inf 檔案後，建置就會成功。
 
-In case you wonder, our GUID variables will go to a file `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/ImageInfo/ImageInfo/DEBUG/AutoGen.c` which is automatically generated by the build system:
+想知道 GUID 變數最後放在哪裡，可以查看建置系統自動產生的 `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/ImageInfo/ImageInfo/DEBUG/AutoGen.c`。
 ```
 // Protocols
 GLOBAL_REMOVE_IF_UNREFERENCED EFI_GUID gEfiLoadedImageProtocolGuid = { 0x5B1B31A1, 0x9562, 0x11D2, { 0x8E, 0x3F, 0x00, 0xA0, 0xC9, 0x69, 0x72, 0x3B }};
 GLOBAL_REMOVE_IF_UNREFERENCED EFI_GUID gEfiLoadedImageDevicePathProtocolGuid = { 0xbc62157e, 0x3e33, 0x4fec, {0x99, 0x20, 0x2d, 0x3b, 0x36, 0xd7, 0x50, 0xdf }};
 ```
 
-If we try to execute our app under OVMF we would get something like this:
+在 OVMF 中執行應用程式，會看到類似以下的結果。
 ```
 UEFI Interactive Shell v2.2
 EDK II

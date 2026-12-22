@@ -1,4 +1,4 @@
-Every command in UEFI Shell has a help message which you can read if you supply command with a `-?` argument. For example:
+在 UEFI Shell 中執行指令時，加上 `-?` 參數就能查看指令的使用說明。以下是操作範例。
 ```
 Shell> reset -?
 Resets the system.
@@ -20,41 +20,41 @@ NOTES:
      function, and the system records the reason for the system reset.
 ```
 
-In this lesson we would investigate how we can add this help/man functionality to our application.
+這一課來看看如何為自己的應用程式加入這種 help／man 功能。
 
-The Shell module responsible for the man finding and parsing is `ShellManParser`:
+Shell 裡負責尋找及剖析 man 說明頁的 Module 是 `ShellManParser`。
 - https://github.com/tianocore/edk2/blob/master/ShellPkg/Application/Shell/ShellManParser.h
 - https://github.com/tianocore/edk2/blob/master/ShellPkg/Application/Shell/ShellManParser.c
 
-If you look close at the module `ProcessManFile` function you'll see that besides everything it tries to:
-- open image protocol by `gEfiHiiPackageListProtocolGuid`
-- if found, register recieved Package list with `gHiiDatabase->NewPackageList`
-- go through all possible string IDs with a help of `HiiGetString`
-- if `ManFileFindTitleSection` function returns true for some string, execute `ManFileFindSections`
+仔細看這個 Module 裡的 `ProcessManFile` 函式，會發現它會嘗試執行以下操作。
+- 使用 `gEfiHiiPackageListProtocolGuid` 開啟映像檔上的 Protocol。
+- 找到後，呼叫 `gHiiDatabase->NewPackageList` 註冊取得的 Package List。
+- 透過 `HiiGetString` 逐一讀取所有可能的 String ID。
+- 如果 `ManFileFindTitleSection` 對某個字串回傳 true，就執行 `ManFileFindSections`。
 
-`ManFileFindTitleSection` basically searches for a string that has a special man formatting.
+`ManFileFindTitleSection` 的主要工作是找出符合特定 man 格式的字串。
 
-You could learn more about this formatting from the UEFI Shell specification (https://uefi.org/sites/default/files/resources/UEFI_Shell_Spec_2_0.pdf)
+格式細節請參閱 [UEFI Shell 規格書](https://uefi.org/sites/default/files/resources/UEFI_Shell_Spec_2_0.pdf)。
 
-![Manual Page Syntax1](Man1.png?raw=true "Manual page1")
-![Manual Page Syntax2](Man2.png?raw=true "Manual page2")
+![說明頁語法（一）](Man1.png?raw=true "說明頁第一頁")
+![說明頁語法（二）](Man2.png?raw=true "說明頁第二頁")
 
-# Create an app with a minimal manual
+# 建立含精簡說明頁的應用程式
 
-Let's create an application with a manual.
+來建立一支附有使用說明的應用程式。
 
-Use shell script to create app from template:
+先執行 Shell 指令稿，套用範本建立應用程式。
 ```
 ./createNewApp.sh HIIStringsMan
 ```
 
-Add newly created app to the UefiLessonsPkg/UefiLessonsPkg.dsc:
+將新建的應用程式加入 UefiLessonsPkg/UefiLessonsPkg.dsc。
 ```
 [Components]
   UefiLessonsPkg/HIIStringsMan/HIIStringsMan.inf
 ```
 
-As you remember `ShellManParser` searched for the manual strings in the `gEfiHiiPackageListProtocolGuid` protocol data. Therefore our manual strings we need to include directly in the image resource section UefiLessonsPkg/HIIStringsMan/HIIStringsMan.inf:
+還記得 `ShellManParser` 會在 `gEfiHiiPackageListProtocolGuid` 對應的 Protocol 資料中尋找說明字串嗎？因此要將說明字串直接放進映像檔的資源區段。請在 UefiLessonsPkg/HIIStringsMan/HIIStringsMan.inf 加入以下設定。
 ```
 [Defines]
   ...
@@ -65,7 +65,7 @@ As you remember `ShellManParser` searched for the manual strings in the `gEfiHii
   Strings.uni
 ```
 
-Here is a minimal content for our strings file UefiLessonsPkg/HIIStringsMan/Strings.uni:
+字串檔 UefiLessonsPkg/HIIStringsMan/Strings.uni 至少需要以下內容。
 ```
 #langdef en-US "English"
 
@@ -75,14 +75,14 @@ Here is a minimal content for our strings file UefiLessonsPkg/HIIStringsMan/Stri
 "HIIStringsMan application.\r\n"
 ```
 
-If you build our application and try to execute it, there wouldn't be any help now:
+現在建置並執行應用程式，仍然看不到使用說明。
 ```
 FS0:\> HIIStringsMan.efi -?
 No help could be found for command 'HIIStringsMan.efi'.
 FS0:\>
 ```
 
-This is because our program don't reference string tokens and they got optimized in the build process `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIStringsMan/HIIStringsMan/DEBUG/HIIStringsManStrDefs.h`:
+這是因為程式沒有參照這些 String Token，建置時就把它們當成未使用的項目移除了。查看 `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIStringsMan/HIIStringsMan/DEBUG/HIIStringsManStrDefs.h` 即可確認。
 ```
 //
 //Unicode String ID
@@ -92,12 +92,12 @@ This is because our program don't reference string tokens and they got optimized
 // #define STR_HELLO_WORLD_HELP_INFORMATION                     0x0002 // not referenced
 ```
 
-To fix it add this string to our `UefiLessonsPkg/HIIStringsMan/HIIStringsMan.c` file:
+要解決這個問題，請在 `UefiLessonsPkg/HIIStringsMan/HIIStringsMan.c` 加入這一行。
 ```
 GLOBAL_REMOVE_IF_UNREFERENCED EFI_STRING_ID mStringHelpTokenId = STRING_TOKEN(STR_HELP);
 ```
 
-You can verify after the build that now string is not optimized `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIStringsMan/HIIStringsMan/DEBUG/HIIStringsManStrDefs.h`:
+重新建置後，查看 `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIStringsMan/HIIStringsMan/DEBUG/HIIStringsManStrDefs.h`，就能確認這次字串保留下來了。
 ```
 //
 //Unicode String ID
@@ -107,15 +107,15 @@ You can verify after the build that now string is not optimized `Build/UefiLesso
 #define STR_HELP                                             0x0002
 ```
 
-If you execute our application you would get:
+執行應用程式會得到以下結果。
 ```
 FS0:\> HIIStringsMan.efi -?
 HIIStringsMan application.
 ```
 
-# Expand our manual
+# 擴充說明頁
 
-Let's try to add all possible sections to our manual:
+試著把所有可用的區段都加進說明頁。
 ```
 #langdef en-US "English"
 
@@ -149,7 +149,7 @@ Let's try to add all possible sections to our manual:
 "This is an example of a custom section.\r\n"
 ```
 
-If you build and execute our app now, you would get:
+現在建置並執行應用程式，會看到以下結果。
 ```
 FS0:\> HIIStringsMan.efi -?
 HIIStringsMan application.
@@ -159,9 +159,9 @@ This is the options section.
 This is the section for examples and suggestions.
 ```
 
-As you can see not all section were printed. Let's find out why.
+有些區段沒有印出來。來找找原因。
 
-First of all let's investigate what happens when we add `-?` to our command. If you look at the shell sources you'll see that if shell find `-?` as one of the command arguments it redirects command and all the rest arguments to the `help` command https://github.com/tianocore/edk2/blob/master/ShellPkg/Application/Shell/Shell.c:
+先看看在指令後面加上 `-?` 時會發生什麼事。從 Shell 原始碼可以看出，如果其中一個參數是 `-?`，Shell 就會將指令及其餘參數轉交給 `help` 指令處理。詳見 [Shell.c](https://github.com/tianocore/edk2/blob/master/ShellPkg/Application/Shell/Shell.c)。
 ```
 /**
   Reprocess the command line to direct all -? to the help command.
@@ -197,7 +197,7 @@ DoHelpUpdate(
 }
 ```
 
-You can verify that result would be the same if you use `help` command directly to our program:
+直接用 `help` 指令查詢這支程式，也能驗證結果相同。
 ```
 FS0:\> help HIIStringsMan.efi
 HIIStringsMan application.
@@ -207,7 +207,7 @@ This is the options section.
 This is the section for examples and suggestions.
 ```
 
-Now look at the `help` command source code https://github.com/tianocore/edk2/blob/master/ShellPkg/Library/UefiShellLevel3CommandsLib/Help.c:
+接著來看 `help` 指令的原始碼 [Help.c](https://github.com/tianocore/edk2/blob/master/ShellPkg/Library/UefiShellLevel3CommandsLib/Help.c)。
 ```
 SHELL_STATUS
 EFIAPI
@@ -234,12 +234,12 @@ ShellCommandRunHelp (
 }
 ```
 
-Here you can see how `help` parses its incoming arguments:
-- by default the sections NAME, SYNOPSIS, OPTIONS, DESCRIPTION, EXAMPLES are printed,
-- it is possible to print particular section with a `-section <SECTION NAME>` argument,
-- it is possible to print all sections by supplying `-verbose` or `-v` argument
+從這裡可以看出 `help` 如何解析傳入的參數。
+- 預設印出 NAME、SYNOPSIS、OPTIONS、DESCRIPTION 和 EXAMPLES 區段。
+- 加上 `-section <SECTION NAME>` 參數，可以指定要印出的區段。
+- 加上 `-verbose` 或 `-v` 參數，可以印出所有區段。
 
-You can verify this in shell:
+可以在 Shell 中實際驗證。
 ```
 FS0:\> help HIIStringsMan.efi -v
 HIIStringsMan application.
@@ -258,7 +258,7 @@ This is an example of a custom section.
 FS0:\> help HIIStringsMan.efi -section BUGS
 This is the section for errors and caveats.
 ```
-The same goes for the `-?`:
+使用 `-?` 也有相同效果。
 ```
 FS0:\> HIIStringsMan.efi -? -section "RETURN VALUES"
 This is the return values section.
@@ -278,12 +278,12 @@ This is the section for categories.
 This is an example of a custom section.
 ```
 
-# How the ShellManParser is called
+# Shell 如何呼叫 ShellManParser
 
-We've started this lesson with the assumption that `ShellManParser` will parse our application strings. Let's investigate how `help` program would end up using this module.
+本課一開始就假設 `ShellManParser` 會剖析應用程式中的字串。現在來追蹤 `help` 如何呼叫到這個 Module。
 
 
-In the end `ShellCommandRunHelp` would call `ShellPrintHelp` function https://github.com/tianocore/edk2/blob/master/ShellPkg/Library/UefiShellLevel3CommandsLib/Help.c:
+最後，`ShellCommandRunHelp` 會呼叫 `ShellPrintHelp` 函式，詳見 [Help.c](https://github.com/tianocore/edk2/blob/master/ShellPkg/Library/UefiShellLevel3CommandsLib/Help.c)。
 ```
 SHELL_STATUS
 EFIAPI
@@ -297,7 +297,7 @@ ShellCommandRunHelp (
 }
 ```
 
-This function is defined https://github.com/tianocore/edk2/blob/master/ShellPkg/Library/UefiShellLib/UefiShellLib.c. It mainly call the `GetHelpText` function from the `EFI_SHELL_PROTOCOL`:
+這個函式定義在 [UefiShellLib.c](https://github.com/tianocore/edk2/blob/master/ShellPkg/Library/UefiShellLib/UefiShellLib.c)。它主要會呼叫 `GetHelpText` 函式，這是 `EFI_SHELL_PROTOCOL` 提供的服務。
 ```
 EFI_STATUS
 EFIAPI
@@ -314,7 +314,7 @@ ShellPrintHelp (
 ```
 
 
-Here is a description for this function from the UEFI Shell Specification:
+以下是 UEFI Shell 規格書對這個函式的說明。
 ```
 EFI_SHELL_PROTOCOL.GetHelpText()
 
@@ -336,7 +336,7 @@ Sections	Points to the null-terminated comma-delimited section names to return. 
 HelpText	On return, points to a callee-allocated buffer containing all specified help text. 
 ```
 
-Prototype for the `EFI_SHELL_PROTOCOL` structure in edk2 is in the https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/Shell.h
+edk2 中的 `EFI_SHELL_PROTOCOL` 結構定義可在 [Shell.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/Shell.h) 找到。
 ```
 typedef struct _EFI_SHELL_PROTOCOL {
   ...
@@ -345,7 +345,7 @@ typedef struct _EFI_SHELL_PROTOCOL {
 } EFI_SHELL_PROTOCOL;
 ```
 
-And initialization for this protocol is in the https://github.com/tianocore/edk2/blob/master/ShellPkg/Application/Shell/ShellProtocol.c
+這個 Protocol 的初始化程式碼位於 [ShellProtocol.c](https://github.com/tianocore/edk2/blob/master/ShellPkg/Application/Shell/ShellProtocol.c)。
 ```
 EFI_SHELL_PROTOCOL         mShellProtocol = {
   ...
@@ -354,6 +354,6 @@ EFI_SHELL_PROTOCOL         mShellProtocol = {
 }
 ```
 
-This function is defined in the same file above, and if you look at its definition you'll see that it is calling function from the `ProcessManFile` module.
+上述函式也定義在同一個檔案中。查看它的實作，就會看到它呼叫了前面介紹的 `ProcessManFile`。
 
 

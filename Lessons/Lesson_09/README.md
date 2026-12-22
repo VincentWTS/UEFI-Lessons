@@ -1,8 +1,8 @@
-The methods that we've used to discover protocols for our image handle were purely educational.
+先前為了找出 Image Handle 上的 Protocol，我們直接走訪內部結構。這種做法只用於教學。
 
-Let's try UEFI API functions to get the same result.
+這次改用 UEFI API 取得相同的結果。
 
-To do this we will need to understand `ProtocolsPerHandle` function:
+先來了解 `ProtocolsPerHandle` 函式。
 ```
 EFI_BOOT_SERVICES.ProtocolsPerHandle()
 
@@ -41,7 +41,7 @@ EFI_INVALID_PARAMETER 	ProtocolBufferCount is NULL.
 EFI_OUT_OF_RESOURCES 	There is not enough pool memory to store the results.
 ```
 
-This description mentions that we need manually deallocate received ProtocolBuffer, so lel's also look to the suggessted `FreePool` function:
+說明中提到，呼叫端必須自行釋放取得的 ProtocolBuffer，因此也來看看建議使用的 `FreePool` 函式。
 
 ```
 EFI_BOOT_SERVICES.FreePool()
@@ -69,7 +69,7 @@ EFI_SUCCESS            The memory was returned to the system.
 EFI_INVALID_PARAMETER  Buffer was invalid
 ```
 
-Now when we know how to use API, let's add this code at the end of our `ImageHandle` app:
+了解 API 的用法後，在 `ImageHandle` 應用程式結尾加入以下程式碼。
 ```
 Print(L"________\n");
 EFI_GUID **ProtocolGuidArray;
@@ -87,12 +87,12 @@ if (Status == EFI_SUCCESS) {
 
 ```
 
-Also for the `FreePool` function we need to add one more include file https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/MemoryAllocationLib.h:
+使用 `FreePool` 函式還需要引入 [MemoryAllocationLib.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/MemoryAllocationLib.h)。
 ```
 #include <Library/MemoryAllocationLib.h>
 ```
 
-Some may have noticed, that we've used `FreePool`, but not a `gBS->FreePool`. It is legit because `FreePool` is defined in the https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiMemoryAllocationLib/MemoryAllocationLib.c file:
+你可能注意到，我們直接呼叫 `FreePool`，省略了 `gBS->FreePool` 中的 gBS。這樣寫是可行的，因為 `FreePool` 的定義就在 [MemoryAllocationLib.c](https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiMemoryAllocationLib/MemoryAllocationLib.c) 裡。
 ```
 /**
   Frees a buffer that was previously allocated with one of the pool allocation functions in the
@@ -120,15 +120,15 @@ FreePool (
   ASSERT_EFI_ERROR (Status);
 }
 ```
-This is shortcut is neccessary as `FreePool` have different library implementations:
+之所以透過這層函式呼叫，是因為 `FreePool` 有多種 Library 實作。
 ```
 MdePkg/Library/PeiMemoryAllocationLib/MemoryAllocationLib.c
 MdePkg/Library/SmmMemoryAllocationLib/MemoryAllocationLib.c
 MdePkg/Library/UefiMemoryAllocationLib/MemoryAllocationLib.c
 ```
-This is the example of LibraryClass that can have several possible instances. In our case we use `UefiMemoryAllocationLib` instance.
+這就是同一個 Library Class 對應多個 Library Instance 的例子。本例使用的 Instance 是 `UefiMemoryAllocationLib`。
 
-UefiLessonsPkg/UefiLessonsPkg.dsc:
+在 UefiLessonsPkg/UefiLessonsPkg.dsc 中可以看到以下設定。
 ```
 [LibraryClasses]
   ...
@@ -136,13 +136,13 @@ UefiLessonsPkg/UefiLessonsPkg.dsc:
   ...
 ```
 
-Now if we build and execute our app under OVMF this code will give us:
+現在建置應用程式並在 OVMF 中執行，會得到以下輸出。
 ```
 752F3136-4E16-4FDC-A22A-E5F46812F4CA
 BC62157E-3E33-4FEC-9920-2D3B36D750DF
 5B1B31A1-9562-11D2-8E3F-00A0C969723B
 ```
-Which are the same GUIDs we've discovered through hardcore raw walkthrough through the handle/protocol databases.
+這些 GUID 和先前費了好一番工夫、直接走訪 Handle／Protocol 資料庫找出的結果完全相同。
 
 
 

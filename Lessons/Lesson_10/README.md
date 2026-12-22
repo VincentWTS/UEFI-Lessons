@@ -1,5 +1,5 @@
 
-It is common in UEFI code to use construct like this:
+UEFI 程式碼裡經常可以看到這種寫法。
 ```
 if (!EFI_ERROR(Status) {
   ...
@@ -8,7 +8,7 @@ if (!EFI_ERROR(Status) {
 }
 ```
 
-For the internal implementation of EFI_STATUS functionality look at the files:
+想了解 EFI_STATUS 的實作方式，可以查看以下檔案。
 MdePkg/Include/Uefi/UefiBaseType.h
 MdePkg/Include/Base.h
 
@@ -38,9 +38,9 @@ MdePkg/Include/Base.h
 typedef UINTN RETURN_STATUS;
 ```
 
-So the `EFI_ERROR` macro simply test if a passed value is negative which is the same fact for a signed integer that is has high bit set.
+`EFI_ERROR` 巨集會將傳入的值視為帶正負號的整數，檢查它是否為負數，也就是最高位元是否為 1。
 
-Enumration of possible EFI_STATUS values is in the file MdePkg/Include/Uefi/UefiBaseType.h
+MdePkg/Include/Uefi/UefiBaseType.h 列出了 EFI_STATUS 可能的值。
 ```
 ///
 /// Enumeration of EFI_STATUS.
@@ -87,7 +87,7 @@ Enumration of possible EFI_STATUS values is in the file MdePkg/Include/Uefi/Uefi
 #define EFI_WARN_FILE_SYSTEM      RETURN_WARN_FILE_SYSTEM
 ```
 
-If you want to see how they encoded look at the MdePkg\Include\Base.h :
+想了解這些值的編碼方式，可以查看 MdePkg\Include\Base.h。
 ```
 ///
 /// The operation completed successfully.
@@ -129,9 +129,9 @@ If you want to see how they encoded look at the MdePkg\Include\Base.h :
 #define ENCODE_WARNING(StatusCode)   ((RETURN_STATUS)(StatusCode))
 ```
 
-Let's use `EFI_ERROR` macro in our code and test error printing with the help of `%r` Print formatting option.
+接著在程式中使用 `EFI_ERROR` 巨集，並測試 Print 的 `%r` 格式指定字如何顯示錯誤。
 
-We could test error display with a passing `NULL` pointer instead of ImageHandle:
+將原本傳入的 ImageHandle 改成 `NULL` 指標，就能測試錯誤訊息的顯示方式。
 ```
 Print(L"________\n");
 EFI_GUID **ProtocolGuidArray;
@@ -150,7 +150,7 @@ if (!EFI_ERROR(Status)) {
 }
 ```
 
-This would give us this message in OVMF:
+在 OVMF 中會看到以下訊息。
 ```
 ProtocolsPerHandle error: Invalid Parameter
 ```

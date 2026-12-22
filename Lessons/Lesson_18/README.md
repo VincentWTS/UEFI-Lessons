@@ -1,7 +1,7 @@
 
-Let's create an app that can actually handle input from user.
+這次要建立能處理使用者輸入的應用程式。
 
-To do this we will need `ReadKeyStroke` function:
+我們會用到 `ReadKeyStroke` 函式。
 ```
 EFI_SIMPLE_TEXT_INPUT_PROTOCOL.ReadKeyStroke()
 
@@ -30,7 +30,7 @@ EFI_NOT_READY 		There was no keystroke data available.
 EFI_DEVICE_ERROR 	The keystroke information was not returned due to hardware errors.
 ```
 
-The `EFI_INPUT_KEY` function is defined like this:
+`EFI_INPUT_KEY` 結構的定義如下。
 ```
 typedef struct {
  UINT16 ScanCode;
@@ -39,7 +39,7 @@ typedef struct {
 ```
 
 
-Create `InteractiveApp` with the following code:
+使用以下程式碼建立 `InteractiveApp`。
 ```
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
@@ -77,8 +77,8 @@ UefiMain (
 }
 ```
 
-The code is pretty simple, so I hope no detailed explanation is needed.
-App asks for the secret symbol and loops until user presses the correct one ('k'), or presses 'q'.
+程式碼很簡單，重點在迴圈的結束條件。
+應用程式會請使用者猜一個字元，持續等待輸入，直到使用者按下正確的「k」或按「q」離開。
 
 ```
 FS0:\> InteractiveApp.efi
@@ -101,9 +101,9 @@ Correct!
 FS0:\>
 ```
 
-# Differences in keystroke handling with and without `-nographic` option in QEMU
+# QEMU 有無使用 `-nographic` 選項時的按鍵處理差異
 
-In our lessons we launch QEMU with a `-nographic` option:
+本系列一直使用 `-nographic` 選項啟動 QEMU。
 ```
 qemu-system-x86_64 \
   -drive if=pflash,format=raw,file=Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd \
@@ -111,7 +111,7 @@ qemu-system-x86_64 \
   -nographic
 ```
 
-With our app now you can observe how special keys are handled in this mode. For example this is the output from the "PageUp" key:
+現在可以透過剛寫好的程式觀察這個模式如何處理特殊按鍵。例如按下 PageUp 時，輸出如下。
 ```
 ScanCode = 0017, UnicodeChar = 0000 ( )
 Wrong!
@@ -122,24 +122,24 @@ Wrong!
 ScanCode = 0000, UnicodeChar = 007E (~)
 Wrong!
 ```
-But according to the UEFI spec and edk2 header for the `SimpleTextIn` protocol (https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/SimpleTextIn.h) "PageUp" key should be displayed as a diferrent scan code, not as 4 symbols starting with the escape scan code:
+根據 UEFI 規格及 edk2 的 `SimpleTextIn` Protocol [標頭檔](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/SimpleTextIn.h)，PageUp 應該有自己的 Scan Code。這裡卻收到四個字元，開頭還是 Escape 的 Scan Code。
 ```
 #define SCAN_PAGE_UP    0x0009
 ...
 #define SCAN_ESC        0x0017
 ```
 
-The problem is in the `-nographic` QEMU option. With it QEMU transforms all special keys to escape sequences like it happens in any console terminal.
+原因出在 QEMU 的 `-nographic` 選項。在這個模式下，特殊按鍵會像一般終端機一樣轉成 Escape Sequence。
 
-If you want to see 'native' behaviour you should run QEMU in graphic mode:
+想觀察按鍵原本的行為，可以用圖形模式啟動 QEMU。
 ```
 qemu-system-x86_64 \
   -drive if=pflash,format=raw,file=Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd \
   -drive format=raw,file=fat:rw:~/UEFI_disk
 ```
-If your system doesn't support native graphics, you can run QEMU with a VNC option. QEMU will create a VNC server on the port that you've provided, and you can connect to that port via VNC client app (like VNC viewer for example https://www.realvnc.com/en/connect/download/viewer/).
+如果系統沒有本機圖形顯示環境，可以使用 VNC 選項啟動 QEMU。QEMU 會在指定的連接埠提供 VNC 服務，你可以使用 VNC 用戶端（例如 [VNC Viewer](https://www.realvnc.com/en/connect/download/viewer/)）連線。
 
-This command would produce VNC server on a `127.0.0.1:1` address:
+以下指令會在 `127.0.0.1:1` 啟動 VNC 服務。
 ```
 qemu-system-x86_64 \
   -drive if=pflash,format=raw,file=Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd \
@@ -147,7 +147,7 @@ qemu-system-x86_64 \
   -vnc :1
 ```
 
-If you connect to QEMU launched with graphics you can observe that the "PageUp" press produces expected code:
+連上以圖形模式啟動的 QEMU 後，就能看到 PageUp 產生預期的 Scan Code。
 
-![PageUp](PageUp.png?raw=true "PageUp scan code on QEMU with graphics")
+![PageUp](PageUp.png?raw=true "QEMU 圖形模式下的 PageUp Scan Code")
 

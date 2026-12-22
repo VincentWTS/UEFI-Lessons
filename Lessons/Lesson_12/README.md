@@ -1,4 +1,4 @@
-Let's investigate final protocol that was attached to our `ImageHandle` - `EFI_SHELL_PARAMETERS_PROTOCOL`
+來看看 `ImageHandle` 上最後一個尚未介紹的 Protocol，也就是 `EFI_SHELL_PARAMETERS_PROTOCOL`。
 
 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/ShellParameters.h
 ```
@@ -36,16 +36,16 @@ typedef struct _EFI_SHELL_PARAMETERS_PROTOCOL {
 } EFI_SHELL_PARAMETERS_PROTOCOL;
 ```
 
-As we see, we can access command line arguments that was passed to our program through this protocol.
-Let's use it in our `MemoryInfo` program.
+從定義可以看出，我們能透過這個 Protocol 取得執行程式時傳入的命令列參數。
+來把它用在 `MemoryInfo` 程式中。
 
-In the last lesson we've printed our EFI memory map. It had >100 entries.
-When you boot Linux kernel, you can see some info about the current memory map, but this table is much shorter. It happens because of two facts:
-- Kernel differentiate EFI memory types much less granular. Instead of `EfiReservedMemoryType`/`EfiLoaderCode`/`EfiLoaderData`/...` it simply has only 4 types: `usable`/`ACPI NVS`/`ACPI data`/`reserved`
-- Kernel glues adjacent regions together
+上一課印出的 EFI 記憶體配置表有 100 多筆資料。
+Linux 核心開機時也會顯示目前的記憶體配置資訊，但那張表短得多，主要有兩個原因。
+- 本例的核心輸出將 EFI 記憶體類型分得較粗，把 `EfiReservedMemoryType`、`EfiLoaderCode`、`EfiLoaderData` 等類型歸納成 `usable`、`ACPI NVS`、`ACPI data` 和 `reserved` 四類。
+- 核心會合併類型相同且彼此相鄰的區域。
 
 
-I've generated kernel image for EFI x86-64 with buildroot:
+我用 Buildroot 產生了適用於 EFI x86-64 的核心映像檔。
 ```
 cd ~
 git clone https://github.com/buildroot/buildroot.git
@@ -54,7 +54,7 @@ make pc_x86_64_efi_defconfig
 make
 ```
 
-If we try to boot this kernel with:
+試著用以下指令啟動這個核心。
 ```
 qemu-system-x86_64 -drive if=pflash,format=raw,file=Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd \
                    -drive format=raw,file=fat:rw:~/UEFI_disk \
@@ -63,7 +63,7 @@ qemu-system-x86_64 -drive if=pflash,format=raw,file=Build/OvmfX64/RELEASE_GCC5/F
                    -append "console=ttyS0"
 ```
 
-In kernel boot log we can see:
+在核心的開機記錄中，可以看到以下內容。
 ```
 BIOS-provided physical RAM map:
 BIOS-e820: [mem 0x0000000000000000-0x000000000009ffff] usable
@@ -81,11 +81,11 @@ BIOS-e820: [mem 0x0000000007f78000-0x0000000007ffffff] ACPI NVS
 BIOS-e820: [mem 0x00000000ffc00000-0x00000000ffffffff] reserved
 ```
 
-Let's modify our `MemoryInfo` program:
-- if `full` option is passed, we print memory map as we do now
-- if no option is passed, we print memory map in a "Linux kernel way"
+接下來修改 `MemoryInfo` 程式，讓它支援兩種輸出方式。
+- 傳入 `full` 選項時，維持現有的方式，印出完整的記憶體配置表。
+- 沒有傳入選項時，仿照 Linux 核心的方式印出記憶體配置表。
 
-First, add `full` boolean flag. If argument "full" is passed to our program, we'll set this flag, else it would be equal to `false`.
+先加入布林旗標 `full`。如果程式收到「full」參數，就設定這個旗標，否則它的值為 `false`。
 ```
 EFI_SHELL_PARAMETERS_PROTOCOL* ShellParameters;
 
@@ -105,17 +105,17 @@ if (Status == EFI_SUCCESS) {
 }
 ```
 
-To use `EFI_SHELL_PARAMETERS_PROTOCOL` we need to add include file:
+要使用 `EFI_SHELL_PARAMETERS_PROTOCOL`，需要引入以下標頭檔。
 ```
 #include <Protocol/ShellParameters.h>
 ```
-And add GUID to the application *.inf file:
+另外，還要在應用程式的 *.inf 檔案中加入 GUID。
 ```
 [Protocols]
   gEfiShellParametersProtocolGuid
 ```
 
-Now to the next problem. Create a function for OS memory type mapping:
+下一步是撰寫函式，將 EFI 記憶體類型對應到作業系統使用的類型。
 ```
 const CHAR16 *memory_types_OS_view[] = {
     L"reserved", // L"EfiReservedMemoryType",
@@ -146,7 +146,7 @@ memory_type_to_str_OS_view(UINT32 type)
 }
 ```
 
-And finally we need to modify our program to glue adjacent regions with the same type together if the `full` flag is not set:
+最後修改程式，讓它在沒有設定 `full` 旗標時，合併類型相同且彼此相鄰的區域。
 ```
 EFI_MEMORY_DESCRIPTOR* desc = MemoryMap;
 EFI_MEMORY_DESCRIPTOR* next_desc;
@@ -192,8 +192,8 @@ while ((UINT8 *)desc < (UINT8 *)MemoryMap + MemoryMapSize) {
 }
 ```
 
-Build program and copy it to UEFI folder.
-If we run in with the `full` option, everything would be like the last time:
+建置程式，再將它複製到 UEFI 目錄。
+加上 `full` 選項執行時，結果會和上一課相同。
 ```
 FS0:\> MemoryInfo.efi full
 [#00] Type: EfiBootServicesCode  Attr:  UC WC WT WB
@@ -211,7 +211,7 @@ FS0:\> MemoryInfo.efi full
 ...
 ```
 
-But if we run it without the `full` option, we will get a map similar to the that kernel displays in its boot log:
+如果省略 `full` 選項，就會看到類似核心開機記錄中的記憶體配置表。
 ```
 FS0:\> MemoryInfo.efi
  [mem: 0000000000000000-000000000009FFFF] usable
@@ -228,7 +228,7 @@ FS0:\> MemoryInfo.efi
  [mem: 0000000007F78000-0000000007FFFFFF] ACPI NVS
  [mem: 00000000FFC00000-00000000FFFFFFFF] reserved
 ```
-Compare it with the actual kernel output:
+對照看看核心實際輸出的內容。
 ```
 BIOS-provided physical RAM map:
 BIOS-e820: [mem 0x0000000000000000-0x000000000009ffff] usable

@@ -1,17 +1,17 @@
-In this lesson we keep working on our 'Hello World' app.
+這一課繼續改進「Hello World」應用程式。
 
-It is kinda tedious to write such a long string for a simple printf:
+只是想像 printf 那樣印一行字，每次都得寫這麼長一串，實在有點麻煩。
 ```
   SystemTable->ConOut->OutputString(SystemTable->ConOut, L"Hello World!\n");
 ```
 
-So let's try to simplify it.
+來試著簡化它。
 
-First in UEFI/edk2 you would be using a lot this `SystemTable` pointer as well as its filed `SystemTable->BootServices` and another main function parameter `ImageHandle`.
+開發 UEFI／edk2 程式時，經常會用到 `SystemTable` 指標、其中的 `SystemTable->BootServices` 欄位，以及主函式的另一個參數 `ImageHandle`。
 
-So simplify access to these variables edk2 library create global defines for them gST, gBS, gImageHandle.
+為了方便存取這些值，edk2 的 Library 提供了對應的全域變數 gST、gBS 和 gImageHandle。
 
-You could look at the source of the UefiBootServicesTableLib.c:
+可以查看 UefiBootServicesTableLib.c 的原始碼與對應的標頭檔。
 
 https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiBootServicesTableLib/UefiBootServicesTableLib.c
 
@@ -51,13 +51,13 @@ UefiBootServicesTableLibConstructor (
 }
 ```
 
-Let's try to use them in our function:
+試著在函式裡使用這些全域變數。
 
 ```
 gST->ConOut->OutputString(gST->ConOut, L"Hello again!\n");
 ```
 
-And try to recompile:
+重新編譯看看。
 ```
 $ build --platform=UefiLessonsPkg/UefiLessonsPkg.dsc \
         --module=UefiLessonsPkg/HelloWorld/HelloWorld.inf \
@@ -65,7 +65,7 @@ $ build --platform=UefiLessonsPkg/UefiLessonsPkg.dsc \
         --buildtarget=RELEASE --tagname=GCC5
 ```
 
-Unfortunately this will not compile:
+這段程式碼無法編譯。
 ```
 /home/kostr/edk2/UefiLessonsPkg/HelloWorld/HelloWorld.c: In function ‘UefiMain’:
 /home/kostr/edk2/UefiLessonsPkg/HelloWorld/HelloWorld.c:12:3: error: ‘gST’ undeclared (first use in this function)
@@ -73,12 +73,12 @@ Unfortunately this will not compile:
       |   ^~~
 ```
 
-This error message is familiar, we'are missing some `#include` in our file, so let's add it:
+這個錯誤訊息很眼熟，原始碼裡少了 `#include`。把它補上。
 ```
 #include <Library/UefiBootServicesTableLib.h>
 ```
 
-This library is already included in our *.dsc file, so we are good to go:
+這個 Library 已經列在 *.dsc 檔案裡，因此這部分的設定已經就緒。
 ```
 [LibraryClasses]
   ...
@@ -86,7 +86,7 @@ This library is already included in our *.dsc file, so we are good to go:
   ...
 ```
 
-Our source code file at this point is:
+目前原始碼檔的內容如下。
 ```
 // for gBS
 #include <Library/UefiBootServicesTableLib.h>
@@ -104,7 +104,7 @@ UefiMain (
 }
 ```
 
-Test for the successful compilation:
+再檢查一次能否順利編譯。
 ```
 $ build --platform=UefiLessonsPkg/UefiLessonsPkg.dsc \
         --module=UefiLessonsPkg/HelloWorld/HelloWorld.inf \
@@ -112,12 +112,12 @@ $ build --platform=UefiLessonsPkg/UefiLessonsPkg.dsc \
         --buildtarget=RELEASE --tagname=GCC5
 ```
 
-In the case of printf we can simplify things even more. Print is such a common function, that there is a library function for it in edk2. Add this to our file:
+如果只是要像 printf 那樣輸出文字，還可以更簡單。這項功能非常常用，edk2 已經提供對應的 Library 函式。請在原始碼中加入以下內容。
 ```
 Print(L"Bye!\n");
 ```
 
-If we try to recompile we would get error message about missing `#include` once again:
+重新編譯時，又會看到缺少 `#include` 的錯誤訊息。
 ```
 /home/kostr/tiano/edk2/UefiLessonsPkg/HelloWorld/HelloWorld.c: In function ‘UefiMain’:
 /home/kostr/tiano/edk2/UefiLessonsPkg/HelloWorld/HelloWorld.c:13:3: error: implicit declaration of function ‘Print’ [-Werror=implicit-function-declaration]
@@ -125,15 +125,15 @@ If we try to recompile we would get error message about missing `#include` once 
       |   ^~~~~
 ```
 
-In this case header and source file for the `Print` function are:
+這次要找的是 `Print` 函式的標頭檔與原始碼檔。
 - https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/UefiLib.h
 - https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiLib/UefiLibPrint.c
 
-So let's include `UefiLib.h` in our file:
+把 `UefiLib.h` 加入原始碼。
 ```
 #include <Library/UefiLib.h>
 ```
-And try to recompile.
+再重新編譯一次。
 ```
 $ build --platform=UefiLessonsPkg/UefiLessonsPkg.dsc \
         --module=UefiLessonsPkg/HelloWorld/HelloWorld.inf \
@@ -141,41 +141,41 @@ $ build --platform=UefiLessonsPkg/UefiLessonsPkg.dsc \
         --buildtarget=RELEASE --tagname=GCC5
 ```
 
-Build would fail with a message:
+建置失敗，訊息如下。
 ```
 /home/kostr/edk2/MdePkg/Library/BasePrintLib/PrintLibInternal.c:821: undefined reference to `Print'
 collect2: error: ld returned 1 exit status
 make: *** [GNUmakefile:307: /home/kostr/edk2/Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HelloWorld/HelloWorld/DEBUG/HelloWorld.dll] Error 1
 ```
 
-Compilation step was successful, but the linker have failed. This usually means that *.h file was in place, but the actual library wasn't linked.
+這次編譯已經成功，失敗的是連結步驟。這通常表示編譯器找得到 *.h 檔案，但連結器沒有連結實際的 Library。
 
 ```
 $ grep UefiLib -r ./ --include=*.inf | grep LIBRARY_CLASS
 ./MdePkg/Library/UefiLib/UefiLib.inf:  LIBRARY_CLASS                  = UefiLib|DXE_CORE DXE_DRIVER DXE_RUNTIME_DRIVER DXE_SMM_DRIVER UEFI_APPLICATION UEFI_DRIVER SMM_CORE
 ```
 
-Add this to our `UefiLessonsPkg/UefiLessonsPkg.dsc` file:
+在 `UefiLessonsPkg/UefiLessonsPkg.dsc` 加入以下內容。
 ```
 [LibraryClasses]
   ...
 + UefiLib|MdePkg/Library/UefiLib/UefiLib.inf
 ```
-And this string to our `UefiLessonsPkg/HelloWorld/HelloWorld.inf` file:
+再把這一行加到 `UefiLessonsPkg/HelloWorld/HelloWorld.inf`。
 ```
 [LibraryClasses]
   UefiApplicationEntryPoint
 + UefiLib
 ```
 
-If we try to build, we will get `Failed` once again:
+試著建置，結果又是 `Failed`。
 ```
 /home/kostr/edk2/UefiLessonsPkg/UefiLessonsPkg.dsc(...): error 4000: Instance of library class [MemoryAllocationLib] is not found
         in [/home/kostr/edk2/MdePkg/Library/UefiLib/UefiLib.inf] [X64]
         consumed by module [/home/kostr/edk2/UefiLessonsPkg/HelloWorld/HelloWorld.inf]
 ```
 
-Try to find it:
+試著找出缺少的 Library。
 ```
 $ grep MemoryAllocationLib -r ./ --include=*.inf | grep LIBRARY_CLASS | grep MdePkg
 ./MdePkg/Library/PeiMemoryAllocationLib/PeiMemoryAllocationLib.inf:  LIBRARY_CLASS                  = MemoryAllocationLib|PEIM PEI_CORE SEC
@@ -183,14 +183,14 @@ $ grep MemoryAllocationLib -r ./ --include=*.inf | grep LIBRARY_CLASS | grep Mde
 ./MdePkg/Library/UefiMemoryAllocationLib/UefiMemoryAllocationLib.inf:  LIBRARY_CLASS                  = MemoryAllocationLib|DXE_DRIVER DXE_RUNTIME_DRIVER DXE_SMM_DRIVER UEFI_APPLICATION UEFI_DRIVER
 ```
 
-Add this to our *.dsc file:
+在 *.dsc 檔案中加入以下內容。
 ```
 [LibraryClasses]
   ...
 + MemoryAllocationLib|MdePkg/Library/UefiMemoryAllocationLib/UefiMemoryAllocationLib.inf
 ```
 
-After that we would get another build failure with the similar message. So we need to repeat this process of finding right library. In the end we would need to add two more libraries:  
+接下來建置仍會失敗，訊息也很類似。重複剛才的步驟，找出對應的 Library。最後還要加入以下兩個 Library。
 ```
 [LibraryClasses]
   ...
@@ -198,9 +198,9 @@ After that we would get another build failure with the similar message. So we ne
 + UefiRuntimeServicesTableLib|MdePkg/Library/UefiRuntimeServicesTableLib/UefiRuntimeServicesTableLib.inf
 ```
 
-After that finally build would finish successfully.
+這次終於能順利完成建置了。
 
-Test it:
+實際測試看看。
 ```
 cp Build/UefiLessonsPkg/RELEASE_GCC5/X64/HelloWorld.efi ~/UEFI_disk/
 $ qemu-system-x86_64 -drive if=pflash,format=raw,file=Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd \

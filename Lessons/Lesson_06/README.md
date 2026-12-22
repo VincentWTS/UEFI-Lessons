@@ -1,12 +1,12 @@
-Let's create `ImageHandle` app in our `UefiLessonsPkg`.
+這次要建立的應用程式叫做 `ImageHandle`，放在 `UefiLessonsPkg` 裡。
 
-First generate a random GUID.
+先產生隨機 GUID。
 ```
 $ uuidgen
 b68d3472-70c7-4928-841b-6566032e0a23
 ```
 
-And then create *.inf and *.c file based on the code in our `HelloWorld` app:
+接著以 `HelloWorld` 應用程式的程式碼為基礎，建立 *.inf 和 *.c 檔案。
 ```
 $ cat UefiLessonsPkg/ImageHandle/ImageHandle.inf
 [Defines]
@@ -42,36 +42,36 @@ UefiMain (
   return EFI_SUCCESS;
 }
 ```
-Add a newly created app to our `UefiLessonsPkg/UefiLessonsPkg.dsc` file:
+將新建的應用程式加入 `UefiLessonsPkg/UefiLessonsPkg.dsc`。
 ```
 [Components]
   ...
 + UefiLessonsPkg/ImageHandle/ImageHandle.inf
 ```
 
-Now let's get to work.
+現在開始動手。
 
-Our main function in a *.c file has 2 input parameters `EFI_HANDLE ImageHandle` and `EFI_SYSTEM_TABLE *SystemTable`:
+*.c 檔案裡的主函式有兩個輸入參數，分別是 `EFI_HANDLE ImageHandle` 和 `EFI_SYSTEM_TABLE *SystemTable`。
 ```
 UefiMain (
   IN EFI_HANDLE        ImageHandle,
   IN EFI_SYSTEM_TABLE  *SystemTable
   )
 ```
-We've already started to explore the `EFI_SYSTEM_TABLE`. In this lesson let's look what `ImageHandle` is about.
+我們已經初步認識了 `EFI_SYSTEM_TABLE`。這一課來看看 `ImageHandle` 代表什麼。
 
-`ImageHandle` parameter is a handle of an image for the program itself.
+`ImageHandle` 參數是這支程式本身的映像檔所對應的 Handle。
 
-You can found a definition for a `EFI_HANDLE` type in a https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiBaseType.h
+`EFI_HANDLE` 型別的定義可在 [UefiBaseType.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiBaseType.h) 找到。
 ```
 ///
 /// A collection of related interfaces.
 ///
 typedef VOID                      *EFI_HANDLE;
 ```
-So it is simply a pointer to a void. So it could be a pointer to anything.
+它只是個 void 指標。單看這個型別，無法知道它實際指向什麼。
 
-In a reality it is a pointer to this type of structure https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Core/Dxe/Hand/Handle.h :
+在本例使用的 edk2 DXE Core 實作中，它指向 [Handle.h](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Core/Dxe/Hand/Handle.h) 裡的這個結構。
 ```
 #define EFI_HANDLE_SIGNATURE            SIGNATURE_32('h','n','d','l')
 
@@ -89,9 +89,9 @@ typedef struct {
   UINT64              Key;
 } IHANDLE;
 ```
-LIST_ENTRY is a double linked list. So with it we can traverse to any handle in the system. Sometimes it is called the Handle database.
+LIST_ENTRY 是雙向鏈結串列的節點。沿著串列可以走訪系統中的所有 Handle。這組資料也稱為 Handle Database。
 
-In case you wonder how LIST_ENTRY is defined look at the https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Base.h :
+想知道 LIST_ENTRY 的定義，可以查看 [Base.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Base.h)。
 ```
 ///
 /// LIST_ENTRY structure definition.
@@ -106,12 +106,12 @@ struct _LIST_ENTRY {
   LIST_ENTRY  *BackLink;
 };
 ```
-Each handle has a list of protocols attached to it. Protocol is like an interface - a set of functions and data fields. To track the list of protocols attached to a handle this field is used:
+每個 Handle 上都有一份 Protocol 清單。Protocol 就像一個介面，由一組函式與資料欄位組成。以下欄位用來追蹤安裝在該 Handle 上的 Protocol。
 ```
    /// List of PROTOCOL_INTERFACE's for this handle
    LIST_ENTRY          Protocols;
 ```
-It is another double linked list that points to these structures:
+這是另一條雙向鏈結串列，串起下列結構。
 ```
 #define PROTOCOL_INTERFACE_SIGNATURE  SIGNATURE_32('p','i','f','c')
 
@@ -138,7 +138,7 @@ typedef struct {
 } PROTOCOL_INTERFACE;
 ```
 
-Effectively PROTOCOL_INTERFACE structure is only a proxy that points to an actual PROTOCOL_ENTRY structrure which are exist in a separate protocol database.
+PROTOCOL_INTERFACE 在這裡扮演中介角色，指向另一個資料庫（Protocol Database）裡對應的 PROTOCOL_ENTRY 結構。
 ```
 #define PROTOCOL_ENTRY_SIGNATURE        SIGNATURE_32('p','r','t','e')
 
@@ -159,23 +159,23 @@ typedef struct {
   LIST_ENTRY          Notify;
 } PROTOCOL_ENTRY;
 ```
-It all sounds a little bit complicated so it is better to see it in a picture:
-![Handle_Protocol_databases_scheme](Handle_Protocol_databases_scheme.jpg?raw=true "Handle/Protocol databases scheme")
-Important information from the picture:
-- HANDLE 0 has PROTOCOL_INTERFACE 0 (->PROTOCOL_ENTRY 0) and PROTOCOL_INTERFACE 1 (->PROTOCOL_ENTRY 1)
-- HANDLE 1 has PROTOCOL_INTERFACE 2 (->PROTOCOL_ENTRY 2) and PROTOCOL_INTERFACE 3 (->PROTOCOL_ENTRY 1)
-- HANDLE 2 has PROTOCOL_INTERFACE 4 (->PROTOCOL_ENTRY 1)
-Besides that:
-- All handles are interconnected with the help of `AllHandles` field in each `IHANDLE` structure
-- All protocols are interconnected with the help of `AllEntries` field in each `PROTOCOL_ENTRY` structure
-Red lines:
-- Each handle has a double linked list of all its PROTOCOL_INTERFACES, which internally connected to each other through the `Link` field
-Green lines:
-- Each protocol entry effectively knows all the users (=PROTOCOL_INTERFACES) of it.
+文字描述有點複雜，直接看圖會比較清楚。
+![Handle 與 Protocol 資料庫關係圖](Handle_Protocol_databases_scheme.jpg?raw=true "Handle 與 Protocol 資料庫關係圖")
+先看圖中每個 Handle 對應到哪些項目。
+- HANDLE 0 有 PROTOCOL_INTERFACE 0（指向 PROTOCOL_ENTRY 0）和 PROTOCOL_INTERFACE 1（指向 PROTOCOL_ENTRY 1）。
+- HANDLE 1 有 PROTOCOL_INTERFACE 2（指向 PROTOCOL_ENTRY 2）和 PROTOCOL_INTERFACE 3（指向 PROTOCOL_ENTRY 1）。
+- HANDLE 2 有 PROTOCOL_INTERFACE 4（指向 PROTOCOL_ENTRY 1）。
+再看兩個資料庫各自如何串接。
+- 所有 Handle 透過 `AllHandles` 欄位串接起來，每個 `IHANDLE` 結構都有這個欄位。
+- 所有 Protocol 透過 `AllEntries` 欄位串接起來，每個 `PROTOCOL_ENTRY` 結構都有這個欄位。
+圖中的紅線代表從 Handle 出發的關係。
+- 每個 Handle 都有一條雙向鏈結串列，透過 `Link` 欄位串起屬於該 Handle 的所有 PROTOCOL_INTERFACE。
+圖中的綠線代表從 Protocol 出發的關係。
+- 從每個 PROTOCOL_ENTRY 都能找到所有使用它的 PROTOCOL_INTERFACE。
 
-Let's check that `EFI_HANDLE ImageHandle` effectively is the `IHANDLE` structure.
+接下來驗證在這個實作中，`EFI_HANDLE ImageHandle` 是否真的指向 `IHANDLE` 結構。
 
-To check this we will cast `ImageHandle` to `IHANDLE` and print its signature.
+做法是將 `ImageHandle` 轉型成指向 `IHANDLE` 的指標，再印出結構的 Signature。
 
 ```
 #include <Library/UefiBootServicesTableLib.h>
@@ -210,7 +210,7 @@ UefiMain (
 }
 ```
 
-Don't blame me for redefinition of `IHANDLE` structure. These structures (IHANDLE/PROTOCOL_ENTRY/PROTOCOL_INTERFACE) are private and not intended to be used outside of the `MdeModulePkg`. Even https://github.com/tianocore/edk2/blob/master/StandaloneMmPkg/Core/StandaloneMmCore.h redifines IHANDLE/PROTOCOL_ENTRY/PROTOCOL_INTERFACE.
+這裡重新定義 `IHANDLE` 是有原因的。IHANDLE、PROTOCOL_ENTRY 和 PROTOCOL_INTERFACE 都是私有結構，原本只供 `MdeModulePkg` 內部使用。連 [StandaloneMmCore.h](https://github.com/tianocore/edk2/blob/master/StandaloneMmPkg/Core/StandaloneMmCore.h) 也自行定義了這三個結構。
 
 ```
 $ . edksetup.sh

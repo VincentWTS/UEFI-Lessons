@@ -1,12 +1,12 @@
-In this lesson we would talk about the `DEBUG` macro in edk2 codebase. Example of a `DEBUG` macro use:
+這一課要介紹 edk2 原始碼裡的 `DEBUG` 巨集。先看一個使用 `DEBUG` 的例子。
 ```
 DEBUG ((EFI_D_ERROR, "Hello Debug! Check this variable: %d\n", MyVar));
 ```
-So the string formatting is similar to the `Print` function, but there are couple of benefits:
-- log levels (`EFI_D_*`) help to categorize log messages. With the configuration through PCD we can easily turn on/off different types of debug messages
-- there can be several implementations of the `DEBUG` functionality. Different UEFI stages/modules can have different `DEBUG` implementations
+字串格式和 `Print` 函式很像，另外還有幾個好處。
+- 可以用記錄等級（`EFI_D_*`）將訊息分類，再透過 PCD 設定，分別開啟或關閉各類除錯訊息。
+- `DEBUG` 可以有多種實作。不同 UEFI 階段或 Module 可以選用不同的 `DEBUG` 實作。
 
-All predefined log message categories are defined in the https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/DebugLib.h
+所有預先定義的訊息類別都列在 [DebugLib.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/DebugLib.h)。
 ```
 #define DEBUG_INIT      0x00000001  // Initialization
 #define DEBUG_WARN      0x00000002  // Warnings
@@ -29,7 +29,7 @@ All predefined log message categories are defined in the https://github.com/tian
                                     // significantly impact boot performance
 #define DEBUG_ERROR     0x80000000  // Error
 ```
-But generally these alias values are used:
+不過，實務上通常會使用下列別名。
 ```
 //
 // Aliases of debug message mask bits
@@ -53,9 +53,9 @@ But generally these alias values are used:
 #define EFI_D_ERROR     DEBUG_ERROR
 ```
 
-The DEBUG macro itself is also defined in the `DebugLib` library header (https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/DebugLib.h).
+DEBUG 巨集本身也定義在 `DebugLib` 的標頭檔 [DebugLib.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/DebugLib.h) 中。
 
-If you'll split all the preprocessing hell it generally looks like this when it is used:
+把層層展開的前置處理指令拆開來看，呼叫這個巨集時的流程大致如下。
 ```
 if (DebugPrintEnabled ()) {
   if (DebugPrintLevelEnabled (PrintLevel)) {
@@ -64,11 +64,11 @@ if (DebugPrintEnabled ()) {
 }
 ```
 
-The `DEBUG` macro interface is defined in a `DebugLib` header. But for the actual implementation we need to look at a particular library instance that is used.
+`DEBUG` 巨集的介面定義在 `DebugLib` 標頭檔裡。要追蹤實際的執行流程，還得看建置時選用哪個 Library Instance。
 
-If you look at the https://github.com/tianocore/edk2/blob/master/OvmfPkg/OvmfPkgX64.dsc you'll see that:
-- `DebugLib` has different implementations in different UEFI stages
-- `DebugLib` has different implementations based on a `DEBUG_ON_SERIAL_PORT` definition
+查看 [OvmfPkgX64.dsc](https://github.com/tianocore/edk2/blob/master/OvmfPkg/OvmfPkgX64.dsc)，可以發現兩件事。
+- 不同的 UEFI 階段會為 `DebugLib` 選用不同的實作。
+- `DebugLib` 的實作也會依是否定義 `DEBUG_ON_SERIAL_PORT` 而改變。
 ```
 [LibraryClasses.common.SEC]
 !ifdef $(DEBUG_ON_SERIAL_PORT)
@@ -94,12 +94,12 @@ If you look at the https://github.com/tianocore/edk2/blob/master/OvmfPkg/OvmfPkg
 !endif
 ```
 
-As `DEBUG_ON_SERIAL_PORT` is not defined by default, the main library in our case would be `PlatformDebugLibIoPort` (https://github.com/tianocore/edk2/tree/master/OvmfPkg/Library/PlatformDebugLibIoPort):
+本例預設沒有定義 `DEBUG_ON_SERIAL_PORT`，因此主要使用的 Library 是 `PlatformDebugLibIoPort`（[原始碼](https://github.com/tianocore/edk2/tree/master/OvmfPkg/Library/PlatformDebugLibIoPort)）。
 ```
 DebugLib|OvmfPkg/Library/PlatformDebugLibIoPort/PlatformDebugLibIoPort.inf
 ```
 
-As you remember `DEBUG` macro gets translated to something like:
+回顧一下，`DEBUG` 巨集展開後大致如下。
 ```
 if (DebugPrintEnabled ()) {
   if (DebugPrintLevelEnabled (PrintLevel)) {
@@ -108,10 +108,10 @@ if (DebugPrintEnabled ()) {
 }
 ```
 
-Let's look at the https://github.com/tianocore/edk2/blob/master/OvmfPkg/Library/PlatformDebugLibIoPort/DebugLib.c to see how `DebugPrintEnabled`, `DebugPrintLevelEnabled` and `DebugPrint` are implemented.
+來看 [DebugLib.c](https://github.com/tianocore/edk2/blob/master/OvmfPkg/Library/PlatformDebugLibIoPort/DebugLib.c) 如何實作 `DebugPrintEnabled`、`DebugPrintLevelEnabled` 和 `DebugPrint`。
 
 
-`DEBUG` macro first checks `DebugPrintEnabled` result. This function checks PCD `PcdDebugPropertyMask` if it has `DEBUG_PROPERTY_DEBUG_PRINT_ENABLED` bit set:
+`DEBUG` 巨集首先檢查 `DebugPrintEnabled` 的回傳值。這個函式會檢查 PCD `PcdDebugPropertyMask` 中的 `DEBUG_PROPERTY_DEBUG_PRINT_ENABLED` 位元是否已設為 1。
 ```
 BOOLEAN
 EFIAPI
@@ -122,7 +122,7 @@ DebugPrintEnabled (
   return (BOOLEAN) ((PcdGet8(PcdDebugPropertyMask) & DEBUG_PROPERTY_DEBUG_PRINT_ENABLED) != 0);
 }
 ```
-Then `DebugPrintLevelEnabled` function checks if passed `ErrorLevel` is present in the PCD `PcdFixedDebugPrintErrorLevel`:
+接著，`DebugPrintLevelEnabled` 函式會檢查傳入的 `ErrorLevel` 是否符合 PCD `PcdFixedDebugPrintErrorLevel` 的遮罩。
 ```
 BOOLEAN
 EFIAPI
@@ -134,7 +134,7 @@ DebugPrintLevelEnabled (
 }
 ```
 
-Then actual `DebugPrint` function is executed. It simply passes control to `DebugVPrint`:
+接下來才會執行 `DebugPrint` 函式。它會將工作交給 `DebugVPrint`。
 ```
 VOID
 EFIAPI
@@ -152,7 +152,7 @@ DebugPrint (
 }
 ```
 
-And `DebugVPrint` in turn passes control to `DebugPrintMarker`:
+`DebugVPrint` 又會呼叫 `DebugPrintMarker`。
 ```
 VOID
 EFIAPI
@@ -166,7 +166,7 @@ DebugVPrint (
 }
 ```
 
-`DebugPrintMarker` is the main debug function. It check if passed `ErrorLevel` is present in `GetDebugPrintErrorLevel()` output and in the end performs write of the debug string to the I/O port defined by PCD `PcdDebugIoPort`:
+`DebugPrintMarker` 是主要處理除錯輸出的函式。它會檢查傳入的 `ErrorLevel` 是否符合 `GetDebugPrintErrorLevel()` 回傳的遮罩，最後將除錯字串寫入 PCD `PcdDebugIoPort` 指定的 I/O Port。
 ```
 VOID
 DebugPrintMarker (
@@ -208,13 +208,13 @@ DebugPrintMarker (
 }
 ```
 
-`GetDebugPrintErrorLevel()` is a function from `DebugPrintErrorLevelLib` library. Our `OvmfPkgX64.dsc` defines this implementation for it:
+`GetDebugPrintErrorLevel()` 是 `DebugPrintErrorLevelLib` 提供的函式。本例的 `OvmfPkgX64.dsc` 為它指定了以下實作。
 ```
 [LibraryClasses]
   ...
   DebugPrintErrorLevelLib|MdePkg/Library/BaseDebugPrintErrorLevelLib/BaseDebugPrintErrorLevelLib.inf
 ```
-If you'll look at it sources you'll see that it simply checks for another PCD `PcdDebugPrintErrorLevel` (https://github.com/tianocore/edk2/blob/master/MdePkg/Library/BaseDebugPrintErrorLevelLib/BaseDebugPrintErrorLevelLib.c):
+查看[原始碼](https://github.com/tianocore/edk2/blob/master/MdePkg/Library/BaseDebugPrintErrorLevelLib/BaseDebugPrintErrorLevelLib.c) 就會發現，這個實作只是去讀取另一個 PCD，也就是 `PcdDebugPrintErrorLevel`。
 ```
 UINT32
 EFIAPI
@@ -229,18 +229,18 @@ GetDebugPrintErrorLevel (
 }
 ```
 
-## Summary:
-The code `DEBUG (( ErrorLevel, String, ... ))` does the following:
-- checks if `PcdDebugPropertyMask` has `DEBUG_PROPERTY_DEBUG_PRINT_ENABLED`
-- checks if passed `ErrorLevel` is set in `PcdFixedDebugPrintErrorLevel` 
-- checks if passed `ErrorLevel` is set in `PcdDebugPrintErrorLevel`
-- writes formatted String to I/O port defined by `PcdDebugIoPort`
+## 小結
+在本例選用的實作中，`DEBUG (( ErrorLevel, String, ... ))` 依序執行以下步驟。
+- 檢查 `PcdDebugPropertyMask` 是否已設定 `DEBUG_PROPERTY_DEBUG_PRINT_ENABLED` 位元。
+- 檢查傳入的 `ErrorLevel` 是否符合 `PcdFixedDebugPrintErrorLevel` 的遮罩。
+- 檢查傳入的 `ErrorLevel` 是否符合 `PcdDebugPrintErrorLevel` 的遮罩。
+- 將格式化後的字串寫入 `PcdDebugIoPort` 指定的 I/O Port。
 
 
 
-# Check if `PcdDebugPropertyMask` has `DEBUG_PROPERTY_DEBUG_PRINT_ENABLED`
+# 檢查 `PcdDebugPropertyMask` 是否已設定 `DEBUG_PROPERTY_DEBUG_PRINT_ENABLED` 位元
 
-OVMF DSC file defines this PCD PcdDebugPropertyMask like this https://github.com/tianocore/edk2/blob/master/OvmfPkg/OvmfPkgX64.dsc:
+在 [OvmfPkgX64.dsc](https://github.com/tianocore/edk2/blob/master/OvmfPkg/OvmfPkgX64.dsc) 裡，PcdDebugPropertyMask 的設定如下。
 ```
 [PcdsFixedAtBuild]
 !if $(SOURCE_DEBUG_ENABLE) == TRUE
@@ -249,7 +249,7 @@ OVMF DSC file defines this PCD PcdDebugPropertyMask like this https://github.com
   gEfiMdePkgTokenSpaceGuid.PcdDebugPropertyMask|0x2F
 !endif
 ```
-It also redefines this PCD for Shell:
+針對 Shell，這份 DSC 還會另外覆寫此 PCD。
 ```
 [Components]
   ShellPkg/Application/Shell/Shell.inf {
@@ -260,7 +260,7 @@ It also redefines this PCD for Shell:
   }
 ```
 
-You can check bit definitions for this PCD in a https://github.com/tianocore/edk2/blob/master/MdePkg/MdePkg.dec:
+各位元的定義可在 [MdePkg.dec](https://github.com/tianocore/edk2/blob/master/MdePkg/MdePkg.dec) 找到。
 ```
 ## The mask is used to control DebugLib behavior.<BR><BR>
 #  BIT0 - Enable Debug Assert.<BR>
@@ -273,11 +273,11 @@ You can check bit definitions for this PCD in a https://github.com/tianocore/edk
 # @Expression  0x80000002 | (gEfiMdePkgTokenSpaceGuid.PcdDebugPropertyMask & 0xC0) == 0
 gEfiMdePkgTokenSpaceGuid.PcdDebugPropertyMask|0|UINT8|0x00000005
 ```
-So if the `SOURCE_DEBUG_ENABLE` is:
-- TRUE: these features are enabled: Debug Assert/Debug Print/Debug Code/BreakPoint as ASSERT.
-- FALSE: these features are enabled: Debug Assert/Debug Print/Debug Code/Clear Memory/DeadLoop as ASSERT.
+依照 `SOURCE_DEBUG_ENABLE` 的值，啟用的功能如下。
+- TRUE 時啟用 Debug Assert、Debug Print 和 Debug Code，觸發 ASSERT 時執行 BreakPoint。
+- FALSE 時啟用 Debug Assert、Debug Print、Debug Code 和 Clear Memory，觸發 ASSERT 時進入 DeadLoop。
 
-In a `DEBUG` macro we compare this PCD aginst `DEBUG_PROPERTY_DEBUG_PRINT_ENABLED` (https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/DebugLib.h):
+`DEBUG` 巨集會檢查這個 PCD 的 `DEBUG_PROPERTY_DEBUG_PRINT_ENABLED` 位元，定義見 [DebugLib.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/DebugLib.h)。
 ```
 //
 // Declare bits for PcdDebugPropertyMask
@@ -290,69 +290,69 @@ In a `DEBUG` macro we compare this PCD aginst `DEBUG_PROPERTY_DEBUG_PRINT_ENABLE
 #define DEBUG_PROPERTY_ASSERT_DEADLOOP_ENABLED    0x20
 ```
 
-As you can see this check would pass no matter of `SOURCE_DEBUG_ENABLE` setting.
+從以上設定可以看出，無論 `SOURCE_DEBUG_ENABLE` 的值為何，這項檢查的結果都會是 TRUE。
 
-# Checks if passed `ErrorLevel` is set in `PcdFixedDebugPrintErrorLevel`
+# 檢查傳入的 `ErrorLevel` 是否符合 `PcdFixedDebugPrintErrorLevel` 的遮罩
 
-This PCD is declared in https://github.com/tianocore/edk2/blob/master/MdePkg/MdePkg.dec:
+這個 PCD 宣告於 [MdePkg.dec](https://github.com/tianocore/edk2/blob/master/MdePkg/MdePkg.dec)。
 ```
 [PcdsFixedAtBuild]
   gEfiMdePkgTokenSpaceGuid.PcdFixedDebugPrintErrorLevel|0xFFFFFFFF|UINT32|0x30001016
 ```
 
-This PCD is not redefined in the OVMF DSC file, so this is a final value. `0xFFFFFFFF` means that `DEBUG` message would pass this check no matter of its `EFI_D_*` print level.
+OVMF 的 DSC 檔案沒有覆寫這個 PCD，因此宣告時的預設值就是最後採用的值。`0xFFFFFFFF` 表示 `DEBUG` 訊息無論屬於哪個 `EFI_D_*` 等級，都符合這個遮罩。
 
 
-# Checks if passed `ErrorLevel` is set in `PcdDebugPrintErrorLevel`
+# 檢查傳入的 `ErrorLevel` 是否符合 `PcdDebugPrintErrorLevel` 的遮罩
 
-This PCD is declared in a https://github.com/tianocore/edk2/blob/master/MdePkg/MdePkg.dec
+這個 PCD 宣告於 [MdePkg.dec](https://github.com/tianocore/edk2/blob/master/MdePkg/MdePkg.dec)。
 ```
 [PcdsFixedAtBuild]
   gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel|0x80000000|UINT32|0x00000006
 ```
 
-By default it is defined in the `MdePkg.dec` and in the `MdePkg.dsc` as `0x80000000` https://github.com/tianocore/edk2/blob/master/MdePkg/MdePkg.dsc:
+`MdePkg.dec` 與 `MdePkg.dsc` 中的預設值都是 `0x80000000`，可對照 [MdePkg.dsc](https://github.com/tianocore/edk2/blob/master/MdePkg/MdePkg.dsc)。
 ```
 [PcdsFixedAtBuild]
   gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel|0x80000000
 ```
-The `0x80000000` value means that only error messages (`EFI_D_ERROR`) would be printed (ErrorLevel bit definitions again are in https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/DebugLib.h).
+`0x80000000` 代表只印出錯誤訊息（`EFI_D_ERROR`）。ErrorLevel 各位元的定義同樣可在 [DebugLib.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/DebugLib.h) 找到。
 
 
-Although when we compile OVMF our main DSC is `OvmfPkgX64.dsc` https://github.com/tianocore/edk2/blob/master/OvmfPkg/OvmfPkgX64.dsc. And this DSC redefines `PcdDebugPrintErrorLevel` PCD:
+不過，編譯 OVMF 時使用的主要 DSC 檔案是 `OvmfPkgX64.dsc`（[原始碼](https://github.com/tianocore/edk2/blob/master/OvmfPkg/OvmfPkgX64.dsc)）。這份 DSC 會覆寫 `PcdDebugPrintErrorLevel` 的值。
 ```
 [PcdsFixedAtBuild]
   gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel|0x8000004F
 ```
-The `0x8000004F` value is equal to: `EFI_D_ERROR | EFI_D_INFO | EFI_D_FS | EFI_D_LOAD | EFI_D_WARN | EFI_D_INIT`.
+`0x8000004F` 相當於 `EFI_D_ERROR | EFI_D_INFO | EFI_D_FS | EFI_D_LOAD | EFI_D_WARN | EFI_D_INIT`。
 
-So it means that when DEBUG statement is enabled, only these categories of messages would be printed.
+因此，即使已啟用 DEBUG 輸出，也只有上述類別的訊息會印出來。
 
 
-# Writes formatted String to I/O port defined by `PcdDebugIoPort`
+# 將格式化後的字串寫入 `PcdDebugIoPort` 指定的 I/O Port
 
-The `PcdDebugIoPort` PCD is defined in https://github.com/tianocore/edk2/blob/master/OvmfPkg/OvmfPkg.dec
+`PcdDebugIoPort` 定義於 [OvmfPkg.dec](https://github.com/tianocore/edk2/blob/master/OvmfPkg/OvmfPkg.dec)。
 ```
 [PcdsFixedAtBuild]
   gUefiOvmfPkgTokenSpaceGuid.PcdDebugIoPort|0x402|UINT16|4
 ```
 
-This PCD controls the destination I/O port for the debug messages in `PlatformDebugLibIoPort`
+這個 PCD 決定 `PlatformDebugLibIoPort` 要將除錯訊息寫入哪個 I/O Port。
 
-# Testing
+# 實際測試
 
-To see debug messages we need to recompile OVMF in debug mode.
+要看到本例的除錯訊息，得先用 DEBUG 模式重新編譯 OVMF。
 
-To do this use:
+請執行以下指令。
 ```
 build --platform=OvmfPkg/OvmfPkgX64.dsc --arch=X64 --buildtarget=DEBUG --tagname=GCC5
 ```
-The build results would be in a folder
+建置結果位於下列目錄。
 ```
 Build/OvmfX64/DEBUG_GCC5
 ```
 
-Now let's run QEMU with these parameters:
+接下來用這些參數啟動 QEMU。
 ```
 qemu-system-x86_64 \
   -drive if=pflash,format=raw,readonly,file=Build/OvmfX64/DEBUG_GCC5/FV/OVMF.fd \
@@ -363,20 +363,20 @@ qemu-system-x86_64 \
   -debugcon file:debug.log
 ```
 
-This would create `debug.log` file with all log `DEBUG` messages from OVMF. This file would be recreated every time you run this command.
+這會建立 `debug.log` 檔案，記錄 OVMF 透過 `DEBUG` 輸出的所有訊息。每次執行這條指令都會重新建立檔案。
 
-In a separate terminal window you can run:
+可以在另一個終端機視窗中執行以下指令。
 ```
 tail -f debug.log
 ```
-to follow this file content runtime.
+這樣就能即時查看檔案新增的內容。
 
-I've included the produced `debug.log` to the current folder.
+本課目錄也附上了這次產生的 `debug.log`。
 
 
-# Replace GUIDs in a log file
+# 將記錄檔中的 GUID 換成名稱
 
-If you start looking at the `debug.log` file, you'll see that it is full of GUIDs:
+打開 `debug.log`，會看到大量 GUID。
 ```
 $ head debug.log
 SecCoreStartupWithStack(0xFFFCC000, 0x820000)
@@ -390,9 +390,9 @@ Install PPI: B9E0ABFE-5979-4914-977F-6DEE78C278A6
 Install PPI: DBE23AA9-A345-4B97-85B6-B226F1617389
 DiscoverPeimsAndOrderWithApriori(): Found 0x7 PEI FFS files in the 0th FV
 ```
-It would be nice to replace them with meaningfull text for readability.
+如果能將它們換成有意義的名稱，讀起來就輕鬆多了。
 
-Luckily edk2 build system creates a file with names for used GUIDs:
+好在 edk2 建置系統會產生一個檔案，列出用到的 GUID 及對應名稱。
 ```
 $ head Build/OvmfX64/DEBUG_GCC5/FV/Guid.xref
 8c1a6b71-0c4b-4497-aaad-07404edf142c PCDLesson
@@ -407,7 +407,7 @@ A3610442-E69F-4DF3-82CA-2360C4031A23 ReportStatusCodeRouterPei
 89E549B0-7CFE-449d-9BA3-10D8B2312D71 S3Resume2Pei
 ```
 
-Let's create a python app that would parse this file, create a `GUID:NAME` dictionary and use it to replace all GUIDs with their names in a `debug.log` file. The result would be written to the `debug_parsed.log` file:
+來寫一支 Python 程式，剖析這個檔案並建立 `GUID:NAME` 對照表，再將 `debug.log` 裡查得到的 GUID 換成對應名稱，最後把結果寫入 `debug_parsed.log`。
 ```
 from shutil import copyfile
 
@@ -444,14 +444,14 @@ f = open(LOG_OUT_FILE_PATH, 'w')
 f.write(filedata)
 f.close()
 ```
-I've also added a possibility to include another `GUID:NAME` file with a help of `EXTRA_GUIDS_FILE_PATH` variable. This can be usefull if for some reason any guids are not present in the main `Guid.xref` file.
+我還加了一項功能，可以透過 `GUID:NAME` 格式的額外對照檔補充資料。用 `EXTRA_GUIDS_FILE_PATH` 變數指定檔案路徑即可。當主要的 `Guid.xref` 沒有收錄某些 GUID 時，這個功能就派得上用場。
 
-Put this script in edk2 folder and run it with `python` or `python3`:
+把指令稿放進 edk2 目錄，再用 `python` 或 `python3` 執行。
 ```
 $ python replace_guids.py
 ```
 
-Now look at the created `debug_parsed.log` file:
+現在打開產生的 `debug_parsed.log`。
 ```
 $ head debug_parsed.log
 SecCoreStartupWithStack(0xFFFCC000, 0x820000)
@@ -466,9 +466,9 @@ Install PPI: gEfiTemporaryRamSupportPpiGuid
 DiscoverPeimsAndOrderWithApriori(): Found 0x7 PEI FFS files in the 0th FV
 ```
 
-It is much easier to read now!
+這下好讀多了！
 
-As a final step, let's modify our python script to make it more generic, so it would take all variables not from the script defines, but from the command line arguments. Also let's add a possibility to modify log file in place by default:
+最後再修改 Python 指令稿，讓它更容易用在其他情境。把原先寫在指令稿裡的設定改由命令列參數傳入，並將直接修改原記錄檔設為預設行為。
 ```
 from argparse import ArgumentParser
 
@@ -496,12 +496,12 @@ if LOG_IN_FILE_PATH != LOG_OUT_FILE_PATH:
 ...
 ```
 
-With this version we need to launch our script like this:
+新版指令稿的執行方式如下。
 ```
 $ python replace_guids.py -g Build/OvmfX64/DEBUG_GCC5/FV/Guid.xref -e Guid_extra.xref -i debug.log -o debug_parsed.log
 ```
 
-Also now we have a nice help message:
+現在也有清楚的使用說明了。
 ```
 $ python replace_guids.py --help
 usage: replace_guids.py [-h] -g GUIDS [-e GUIDS_EXTRA] -i LOG_INPUT [-o LOG_OUTPUT]
@@ -520,17 +520,17 @@ optional arguments:
                         output log file location (by default input file is changed in place)
 ```
 
-# Max string length in `DEBUG` output
+# `DEBUG` 輸出的字串長度上限
 
-There is a limitation to the maximum string length that can be outputed with a `DEBUG` statement.
+本例的 `DEBUG` 實作限制了單次可輸出的字串長度。
 
-https://github.com/tianocore/edk2/blob/master/OvmfPkg/Library/PlatformDebugLibIoPort/DebugLib.c:
+[DebugLib.c](https://github.com/tianocore/edk2/blob/master/OvmfPkg/Library/PlatformDebugLibIoPort/DebugLib.c)
 ```
 #define MAX_DEBUG_MESSAGE_LENGTH  0x100
 ```
-If the printed sting is longer than this limit, the output would be truncated to the first `MAX_DEBUG_MESSAGE_LENGTH` symbols. Most probably you would notice this by the fact that `\n` symbol at the end of the string would be lost, and the next printed string wouldn't start from the new line.
+如果字串太長，輸出就會被截斷，只保留開頭最多 `MAX_DEBUG_MESSAGE_LENGTH` 個字元。最容易察覺的現象是字串結尾的 `\n` 消失了，下一段文字直接接在同一行。
 
-In this case you might consider increasing the aforementioned limit, for this change the value above and recompile OVMF:
+碰到這種情況，可以考慮提高長度上限。修改上述常數後，重新編譯 OVMF。
 ```
 build --platform=OvmfPkg/OvmfPkgX64.dsc --arch=X64 --buildtarget=DEBUG --tagname=GCC5
 ```

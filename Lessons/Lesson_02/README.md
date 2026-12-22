@@ -1,6 +1,6 @@
-In the last lesson to build our app we've included its *.inf file as a component to the other package and have built this package. It is clearly not a good solution and in this lesson we will create our own package.
+上一課為了建置應用程式，我們把它的 *.inf 檔案加到另一個 Package 的 Components 區段，再建置整個 Package。這樣做不太方便，這一課就來建立自己的 Package。
 
-First lets remove our app from the `OvmfPkg/OvmfPkgX64.dsc` file:
+先從 `OvmfPkg/OvmfPkgX64.dsc` 移除上一課加入的應用程式。
 ```
  ################################################################################
  [Components]
@@ -9,13 +9,13 @@ First lets remove our app from the `OvmfPkg/OvmfPkgX64.dsc` file:
 
 ```
 
-Then create `UefiLessonsPkg` folder in the edk2 directory and move our app into this folder:
+在 edk2 目錄下建立 `UefiLessonsPkg` 目錄，再把應用程式移進去。
 ```
 mkdir UefiLessonsPkg
 mv SimplestApp UefiLessonsPkg/SimplestApp
 ```
 
-Then we need to create platform description file (DSC) for our newly created package:
+接著為新 Package 建立 Platform Description (DSC) 檔案。
 ```
 $ vi UefiLessonsPkg/UefiLessonsPkg.dsc
 [Defines]
@@ -30,10 +30,10 @@ $ vi UefiLessonsPkg/UefiLessonsPkg.dsc
 [Components]
   UefiLessonsPkg/SimplestApp/SimplestApp.inf
 ```
-All the fileds under `Defines` section are mondatory.
-Full specification for the Platform Description (DSC) File can be found under https://edk2-docs.gitbook.io/edk-ii-dsc-specification/
+這個範例在 `Defines` 區段列出的欄位都要填寫。
+完整格式請參閱 [Platform Description (DSC) File Specification](https://edk2-docs.gitbook.io/edk-ii-dsc-specification/)。
 
-Let's try to build our SimplestApp module that is now in our own package:
+SimplestApp Module 現在已經放進自己的 Package 了。試著建置看看。
 ```
 $ . edksetup.sh
 $ build --platform=UefiLessonsPkg/UefiLessonsPkg.dsc \
@@ -43,7 +43,7 @@ $ build --platform=UefiLessonsPkg/UefiLessonsPkg.dsc \
         --tagname=GCC5
 ```
 
-Unfortunately the build would fail:
+這次建置會失敗。
 ```
 build.py...
 /home/kostr/edk2/UefiLessonsPkg/UefiLessonsPkg.dsc(...): error 4000: Instance of library class [UefiApplicationEntryPoint] is not found
@@ -51,31 +51,31 @@ build.py...
         consumed by module [/home/kostr/edk2/UefiLessonsPkg/SimplestApp/SimplestApp.inf]
 ```
 
-To fix this we need to add `UefiApplicationEntryPoint` to the `LibraryClasses` section in our `UefiLessonsPkg.dsc` file.
-To find necessay include lets search our edk2 codebase:
+要解決這個問題，必須把 `UefiApplicationEntryPoint` 加到 `LibraryClasses` 區段，修改的檔案是 `UefiLessonsPkg.dsc`。
+要找出該加入哪個實作，可以搜尋 edk2 的原始碼。
 ```
 $ grep UefiApplicationEntryPoint -r ./ --include=*.inf | grep LIBRARY_CLASS
 ./MdePkg/Library/UefiApplicationEntryPoint/UefiApplicationEntryPoint.inf:  LIBRARY_CLASS                  = UefiApplicationEntryPoint|UEFI_APPLICATION
 ```
 
-Therefore we need to add these strings to our *.dsc file:
+根據搜尋結果，在 *.dsc 檔案中加入以下內容。
 ```
 [LibraryClasses]
   UefiApplicationEntryPoint|MdePkg/Library/UefiApplicationEntryPoint/UefiApplicationEntryPoint.inf
 ```
-Format of the record is
+每筆設定的格式如下。
 ```
 LibraryClassName|Path/To/LibInstanceName.inf
 ```
-LibraryClass can have several potential realizations (instances), therefore we need to write both `LibraryClassName` and `LibraryInstanceName`.
+一個 Library Class 可能有多種實作（Library Instance），因此要同時填入 `LibraryClassName` 和 `LibraryInstanceName`。
 
-In the end this adds this string to the Makefile:
+最後，產生的 Makefile 會多出這一行。
 ```
 LIBS = $(LIBS) $(LIB_DIR)/$(LibInstanceName)
 ```
-You can read more about `LibraryClasses` section under https://edk2-docs.gitbook.io/edk-ii-dsc-specification/2_dsc_overview/26_-libraryclasses-_section_processing
+關於 `LibraryClasses` 區段的處理方式，請參閱 [DSC 規格書](https://edk2-docs.gitbook.io/edk-ii-dsc-specification/2_dsc_overview/26_-libraryclasses-_section_processing)。
 
-Let's try to rebuild:
+再建置一次看看。
 ```
 $ build --platform=UefiLessonsPkg/UefiLessonsPkg.dsc \
         --module=UefiLessonsPkg/SimplestApp/SimplestApp.inf \
@@ -84,7 +84,7 @@ $ build --platform=UefiLessonsPkg/UefiLessonsPkg.dsc \
         --tagname=GCC5
 ```
 
-But the build would fail again:
+建置又失敗了。
 ```
 build.py...
 /home/kostr/tiano/edk2/UefiLessonsPkg/UefiLessonsPkg.dsc(...): error 4000: Instance of library class [UefiBootServicesTableLib] is not found
@@ -92,8 +92,8 @@ build.py...
         consumed by module [/home/kostr/tiano/edk2/UefiLessonsPkg/SimplestApp/SimplestApp.inf]
 ```
 
-As we see the error message is the same. It seems like `UefiApplicationEntryPoint` module that we've included needs some additional includes. So we search necessary libraries again... and again... and again.
-In the end our *.dsc file would be looking like this:
+錯誤訊息和上次一樣。看來剛加入的 `UefiApplicationEntryPoint` 本身也需要其他 Library。繼續搜尋所需的 Library，逐一補齊，直到所有相依項目都有對應的實作。
+最後，*.dsc 檔案的內容如下。
 ```
 [Defines]
   PLATFORM_NAME                  = UefiLessonsPkg
@@ -120,13 +120,13 @@ In the end our *.dsc file would be looking like this:
   UefiLessonsPkg/SimplestApp/SimplestApp.inf
 ```
 
-After the successful build the result binary would be in a `Build/UefiLessonsPkg/RELEASE_GCC5/X64` folder:
+建置成功後，產生的執行檔位於 `Build/UefiLessonsPkg/RELEASE_GCC5/X64` 目錄。
 ```
 $ ls -lh Build/UefiLessonsPkg/RELEASE_GCC5/X64/SimplestApp.efi
 -rw-r--r-- 1 kostr kostr 960 Jun 13 12:47 Build/UefiLessonsPkg/RELEASE_GCC5/X64/SimplestApp.efi
 ```
 
-Let's copy in our `UEFI_disk` folder and run it in OVMF:
+把執行檔複製到 `UEFI_disk` 目錄，在 OVMF 中執行。
 ```
 $ cp Build/UefiLessonsPkg/RELEASE_GCC5/X64/SimplestApp.efi ~/UEFI_disk/
 $ qemu-system-x86_64 -drive if=pflash,format=raw,file=Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd \
@@ -135,7 +135,7 @@ $ qemu-system-x86_64 -drive if=pflash,format=raw,file=Build/OvmfX64/RELEASE_GCC5
                      -net none
 ```
 
-Hopefully everything would be the same it was earlier:
+順利的話，結果會和上一課相同。
 ```
 UEFI Interactive Shell v2.2
 EDK II

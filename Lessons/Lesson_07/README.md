@@ -1,6 +1,6 @@
-Let's print GUID for all the protocols that are exist in our `IMAGE_HANDLE`.
+這一課要印出 `IMAGE_HANDLE` 上所有 Protocol 的 GUID。
 
-First understand what `EFI_GUID` internally means in the edk2 codebase:
+先看看 edk2 原始碼如何定義 `EFI_GUID`。
 
 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiBaseType.h
 ```
@@ -9,7 +9,7 @@ https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiBaseType.h
 ///
 typedef GUID                      EFI_GUID;
 ```
-`GUID` structure is defined in https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Base.h :
+`GUID` 結構的定義可在 [Base.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Base.h) 找到。
 ```
 ///
 /// 128 bit buffer containing a unique identifier value.
@@ -22,14 +22,14 @@ typedef struct {
   UINT8   Data4[8];
 } GUID;
 ```
-Fortunately we don't have to manually print all these fields by hand. `Print` function has a format option `%g` to print GUIDs, so we could simply print GUIDs with a code like this:
+幸好我們不必逐一印出這些欄位。`Print` 函式提供專門用來印出 GUID 的格式指定字 `%g`，因此只要寫成下面這樣。
 ```
 Print("GUID=%g\n", myGUID);
 ```
-More information about `Print` formating options can be found at https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PrintLib.h
+關於 `Print` 支援的其他格式，請參閱 [PrintLib.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PrintLib.h)。
 
 
-We want to print `EFI_GUID` field from the `PROTOCOL_ENTRY` structure which are referred from the `PROTOCOL_INTERFACE` structures. So we need to define both of these structures in our file for the same reason we've defined `IHANDLE` earlier.
+我們想印出的是 `EFI_GUID` 型別的欄位。它位於 `PROTOCOL_ENTRY` 結構中，這個結構又由 `PROTOCOL_INTERFACE` 指向。和先前自行定義 `IHANDLE` 的原因一樣，這次也要在原始碼檔裡定義這兩個結構。
 
 ```
 typedef struct {
@@ -63,9 +63,9 @@ typedef struct {
 } PROTOCOL_INTERFACE;
 ```
 
-`PROTOCOL_INTERFACE` structures that are connected to any HANDLE are interlinked with each other with a help of a `LIST_ENTRY Link` field that connects them to a double linked list.
+同一個 Handle 上的所有 `PROTOCOL_INTERFACE` 結構，透過各自的 `LIST_ENTRY Link` 欄位串成一條雙向鏈結串列。
 
-As you may remember `LIST_ENTRY` is defined like this:
+還記得 `LIST_ENTRY` 的定義嗎？
 ```
 ///
 /// LIST_ENTRY structure definition.
@@ -80,9 +80,9 @@ struct _LIST_ENTRY {
   LIST_ENTRY  *BackLink;
 };
 ```
-Each of these fields inside these structure points to another `LIST_ENTRY` structure that is placed in another `PROTOCOL_INTERFACE`.
+結構中的這兩個欄位各自指向另一個 `LIST_ENTRY` 節點，該節點位於另一個 `PROTOCOL_INTERFACE` 結構裡。
 
-So this connection looks like this:
+串接方式如下。
 
 ```
 typedef struct {                                         typedef struct {
@@ -100,9 +100,9 @@ typedef struct {                                         typedef struct {
 } PROTOCOL_INTERFACE;                                    } PROTOCOL_INTERFACE;
 ```
 
-But in reality we want a pointer not to `Link` field of another `PROTOCOL_INTERFACE` structure, we want a pointer to another `PROTCOL_INTERFACE` structure inself.
+沿著指標走，只會到達 `Link` 欄位。這個欄位位於下一個 `PROTOCOL_INTERFACE` 結構裡，我們真正需要的是指向整個 `PROTOCOL_INTERFACE` 結構的指標。
 
-Therefore one more thing that we would need is a couple of macros:
+因此還需要以下兩個巨集。
 ```
 #define offsetof(a,b) ((INTN)(&(((a*)(0))->b)))
 
@@ -110,13 +110,13 @@ Therefore one more thing that we would need is a couple of macros:
         const typeof( ((type *)0)->member ) *__mptr = (ptr);    \
         (type *)( (char *)__mptr - offsetof(type,member) );})
 ```
-These macros can be familiar to you if you've investigated linux kernel programming. This is where I got them from anyway.
+如果你研究過 Linux 核心程式設計，可能對它們很熟悉。這兩個巨集就是從那裡借來的。
 
-`contianer_of` macro helps to get a pointer to a structure if you have a pointer to one of its fields.
+只要有指向某個欄位的指標，`container_of` 巨集就能回推出指向外層結構的指標。
 
-If you want to understand how it works internally in C language I suggest you to look at the https://stackoverflow.com/questions/15832301/understanding-container-of-macro-in-the-linux-kernel
+想了解它在 C 語言中的運作原理，建議閱讀 [Stack Overflow 上的說明](https://stackoverflow.com/questions/15832301/understanding-container-of-macro-in-the-linux-kernel)。
 
-With all of this information final code for our `UefiMain` function would look like this:
+把以上內容整合起來，`UefiMain` 函式的完整程式碼如下。
 ```
 EFI_STATUS
 EFIAPI
@@ -156,7 +156,7 @@ UefiMain (
 }
 ```
 
-If we compile and run our app in OVMF (I hope at this time I don't need to repeat how to do it):
+編譯並在 OVMF 中執行應用程式，結果如下。到這裡，相信你已經熟悉操作步驟了。
 ```
 FS0:\> ImageHandle.efi
 h n d l
@@ -188,7 +188,7 @@ Forward Link: 6891520
 GUID=00000000-0000-0000-0000-000000000000
 ```
 
-Let's find first GUID by executing grep on the edk2 source:
+先用 grep 搜尋 edk2 原始碼，找出第一個 GUID。
 ```
 $ grep -i 752F3136 -r ./ --exclude-dir=Build
 ./MdePkg/Include/Protocol/ShellParameters.h:  0x752f3136, 0x4e16, 0x4fdc, { 0xa2, 0x2a, 0xe5, 0xf4, 0x68, 0x12, 0xf4, 0xca } \
@@ -202,15 +202,15 @@ https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/ShellParam
   0x752f3136, 0x4e16, 0x4fdc, { 0xa2, 0x2a, 0xe5, 0xf4, 0x68, 0x12, 0xf4, 0xca } \
   }
 ```
-You can also see in in a https://github.com/tianocore/edk2/blob/master/MdePkg/MdePkg.dec file:
+在 [MdePkg.dec](https://github.com/tianocore/edk2/blob/master/MdePkg/MdePkg.dec) 裡也能找到它。
 ```
   ## Include/Protocol/ShellParameters.h
   gEfiShellParametersProtocolGuid      = { 0x752f3136, 0x4e16, 0x4fdc, {0xa2, 0x2a, 0xe5, 0xf4, 0x68, 0x12, 0xf4, 0xca }}
 ```
 
-The next two GUIDs you can find in UEFI the specification.
+接下來兩個 GUID 可以在 UEFI 規格書中找到。
 
-`EFI_LOADED_IMAGE_DEVICE_PATH_PROTOCOL` - When installed, the Loaded Image Device Path Protocol specifies the device path that was used when a PE/COFF image was loaded through the EFI Boot Service LoadImage().
+`EFI_LOADED_IMAGE_DEVICE_PATH_PROTOCOL` — 安裝後，Loaded Image Device Path Protocol 會指出 EFI Boot Service LoadImage() 載入 PE/COFF 映像檔時使用的 Device Path。
 
 ```
 #define EFI_LOADED_IMAGE_DEVICE_PATH_PROTOCOL_GUID \
@@ -218,12 +218,12 @@ The next two GUIDs you can find in UEFI the specification.
  {0x99,0x20,0x2d,0x3b,0x36,0xd7,0x50,0xdf}}
 ```
 
-`EFI_LOADED_IMAGE_PROTOCOL` - Can be used on any image handle to obtain information about the loaded image.
+`EFI_LOADED_IMAGE_PROTOCOL` — 可用於任何 Image Handle，取得已載入映像檔的相關資訊。
 ```
 #define EFI_LOADED_IMAGE_PROTOCOL_GUID\
  {0x5B1B31A1,0x9562,0x11d2,\
  {0x8E,0x3F,0x00,0xA0,0xC9,0x69,0x72,0x3B}}
 ```
 
-The last `PROTOCOL_INTERFACE` structure doesn't have a valid "p i f c" signature (in my case it is 0x20 0x0E 0xED 0x06), so we don't need to look at its GUID.
+最後讀到的 `PROTOCOL_INTERFACE` 沒有有效的「p i f c」Signature（我這裡讀到的是 0x20 0x0E 0xED 0x06），因此不必再查看它的 GUID。
 

@@ -1,14 +1,14 @@
-In last lesson we've built an app that was already included in the TianoCore sources.
+上一課建置的應用程式已經包含在 TianoCore 的原始碼裡。
 
-Let's work our way through to our own app.
-We will be working on UEFI app that can be run in UEFI shell.
+這一課就來一步步建立自己的應用程式。
+我們要撰寫一支能在 UEFI Shell 執行的 UEFI 應用程式。
 
-Create directory for our app:
+先為應用程式建立目錄。
 ```
 mkdir SimplestApp
 ```
 
-Then create *.c source file for our app with the folowing content:
+接著建立 *.c 原始碼檔，填入以下內容。
 ```
 $ cat SimplestApp/SimplestApp.c
 
@@ -23,8 +23,8 @@ UefiMain (
 }
 ```
 
-Then we need to create edk2 app configuration file. This configuration in edk2 is represented in the *.inf format.
-INF file can have several sections:
+還需要為應用程式建立 edk2 設定檔。edk2 使用 *.inf 格式描述這些設定。
+INF 檔案可包含多個區段，例如下列各項。
 - Defines
 - Sources
 - Packages
@@ -36,24 +36,24 @@ INF file can have several sections:
 - Pcd
 - ...
 
-But right now for our minimal example we're interested in the 3 of those:
-- Defines - this section contatins some basic module description. In this section:
+這個最小範例只會用到以下四個區段。
+- Defines — 描述 Module 的基本資訊，包含下列欄位。
 
-BASE_NAME - our app name
+BASE_NAME — 應用程式名稱。
 
-FILE_GUID - as was said earlier UEFI uses GUID numbers for identification of the components. You could use free online GUID generator to get random GUID https://www.guidgenerator.com/ or simply use `uuidgen` command line utility:
+FILE_GUID — 前面提過，UEFI 使用 GUID 識別各個元件。可以使用免費的[線上 GUID 產生器](https://www.guidgenerator.com/) 取得隨機 GUID，或直接執行命令列工具 `uuidgen`。
 ```
 $ uuidgen
 e7218aab-998e-4d88-af9b-9573a5bf90ea
 ```
-MODULE_TYPE - we want to build an application that can be run from the UEFI shell, so we use `UEFI_APPLICATION` here. UEFI application is like a simple program that you can run from shell. It is getting loaded to some memory address, executes and returns something, after that app memory would be freed again. For example other possible value here is UEFI_DRIVER - the difference is when you load a driver it keeps staying in memory even after its execution.
-Other values are listed here: https://edk2-docs.gitbook.io/edk-ii-inf-specification/appendix_f_module_types
+MODULE_TYPE — 我們要建置能從 UEFI Shell 執行的應用程式，因此填入 `UEFI_APPLICATION`。UEFI 應用程式就像一般從 Shell 執行的程式，載入記憶體後開始執行，回傳結果後就會釋放所占的記憶體。另一個可用的值是 UEFI_DRIVER。Driver 成功載入後，即使初始化函式已經回傳，仍會留在記憶體中。
+其他可用的值請參閱 [Module Types](https://edk2-docs.gitbook.io/edk-ii-inf-specification/appendix_f_module_types)。
 
-ENTRY_POINT - name of the main function in our *.c source file. As it was `UefiMain` this is the value that we write here.
+ENTRY_POINT — 指定 *.c 原始碼檔中的主函式名稱。本例的函式名為 `UefiMain`，所以這裡就填入這個名稱。
 
-- Sources - source files for our edk2 module
-- LibraryClasses - we need to include `UefiApplicationEntryPoint` library class for our minimal example
-- Packages - `MdePkg/MdePkg.dec` is edk2 package with basic UEFI services. It includes `UefiApplicationEntryPoint` that we need to compile our package.
+- Sources — 列出 edk2 Module 使用的原始碼檔。
+- LibraryClasses — 這個最小範例需要加入 `UefiApplicationEntryPoint` Library Class。
+- Packages — `MdePkg/MdePkg.dec` 描述提供基本 UEFI 服務的 edk2 Package，其中包含編譯本例所需的 `UefiApplicationEntryPoint` 宣告。
 
 vi SimplestApp/SimplestApp.inf
 ```
@@ -74,12 +74,12 @@ vi SimplestApp/SimplestApp.inf
 [LibraryClasses]
   UefiApplicationEntryPoint
 ```
-Full specification for the "Module Information (INF) File" can be found under https://edk2-docs.gitbook.io/edk-ii-inf-specification/
+完整格式請參閱 [Module Information (INF) File Specification](https://edk2-docs.gitbook.io/edk-ii-inf-specification/)。
 
-After the creation of the INF file we need to include our app to some package so we could build it.
+建立 INF 檔案後，還需要把應用程式加入某個 Package 才能建置。
 
-We don't have our own package, so let's include it to `OvmfPkg/OvmfPkgX64.dsc` that we've compiled earlier.
-Add a path to our app *.inf file in the components section.
+我們還沒有自己的 Package，先把它加入之前編譯過的 `OvmfPkg/OvmfPkgX64.dsc`。
+在 Components 區段加入應用程式的 *.inf 檔案路徑。
 ```
  ################################################################################
  [Components]
@@ -88,24 +88,24 @@ Add a path to our app *.inf file in the components section.
 
 ```
 
-Then build OVMF:
+接著建置 OVMF。
 ```
 build --platform=OvmfPkg/OvmfPkgX64.dsc --arch=X64 --buildtarget=RELEASE --tagname=GCC5
 ```
 
-Our compiled app would be in a directory `Build/OvmfX64/RELEASE_GCC5/X64`:
+編譯完成的應用程式會放在 `Build/OvmfX64/RELEASE_GCC5/X64` 目錄。
 ```
 $ ls -lh Build/OvmfX64/RELEASE_GCC5/X64/SimplestApp.efi
 -rw-r--r-- 1 kostr kostr 832 Jun 13 10:14 Build/OvmfX64/RELEASE_GCC5/X64/SimplestApp.efi
 ```
 
-Create a folder that we would populate to UEFI shell and copy our app into it:
+建立一個能讓 UEFI Shell 存取的目錄，將應用程式複製進去。
 ```
 mkdir ~/UEFI_disk
 cp Build/OvmfX64/RELEASE_GCC5/X64/SimplestApp.efi ~/UEFI_disk
 ```
 
-Now lets run OVMF with this folder included:
+啟動 OVMF 時，將這個目錄一併掛入。
 ```
 $ qemu-system-x86_64 -drive if=pflash,format=raw,file=Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd \
                      -drive format=raw,file=fat:rw:~/UEFI_disk \
@@ -113,7 +113,7 @@ $ qemu-system-x86_64 -drive if=pflash,format=raw,file=Build/OvmfX64/RELEASE_GCC5
                      -net none
 ```
 
-Hopefully you'll see something like this:
+順利的話，畫面會像下面這樣。
 ```
 UEFI Interactive Shell v2.2
 EDK II
@@ -128,7 +128,7 @@ Mapping table
 Press ESC in 3 seconds to skip startup.nsh or any other key to continue.
 ```
 
-As you can see we have new rows in our mapping table. Our app would be under `FS0`. Lets `mount` this filesystem and execute our app.
+可以看到對應表多了幾筆資料。應用程式位於 `FS0`，接著用 `mount` 掛載這個檔案系統，再執行應用程式。
 ```
 Shell> fs0:
 FS0:\> SimplestApp.efi
