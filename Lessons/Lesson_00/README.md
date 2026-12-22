@@ -1,6 +1,6 @@
 先在你的 Linux 發行版安裝必要的套件。
 編譯 EDKII 需要下列套件。
-- nasm — The Netwide Assembler (NASM) 是 Intel x86 架構的組合器與反組譯器，可用來撰寫 16 位元、32 位元（IA-32）和 64 位元（x86-64）程式，也是 Linux 上常用的組合器之一。
+- nasm — The Netwide Assembler (NASM) 是 Intel x86 架構的組譯器與反組譯器，可用來撰寫 16 位元、32 位元（IA-32）和 64 位元（x86-64）程式，也是 Linux 上常用的組譯器之一。
 - iasl — Intel 的 ACPI 編譯器與反編譯器。Advanced Configuration and Power Interface (ACPI) 是一套開放標準，讓作業系統能偵測及設定硬體元件、管理電源並監控狀態。UEFI 韌體會提供 ACPI 設定表給作業系統。詳見 [ACPI 規格書](https://uefi.org/specifications)。
 - uuid-dev — Universally Unique ID 函式庫。Universally Unique Identifier (UUID) 是用來識別 UEFI 各種元件的 128 位元識別碼，也稱為 Globally Unique Identifier (GUID)。
 - python3 — 建置流程會用到 Python 指令稿，因此需要 Python 3 直譯器。

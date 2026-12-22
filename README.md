@@ -49,12 +49,12 @@
 - [Lesson 42](Lessons/Lesson_42)　使用 GDB 為 Driver、應用程式和 OVMF 本身除錯
 - [Lesson 43](Lessons/Lesson_43)　HII 入門，撰寫應用程式顯示 HII 資料庫內容
 - [Lesson 44](Lessons/Lesson_44)　剖析 HII 資料庫的內部結構
-- [Lesson 45](Lessons/Lesson_45)　直接使用 `NewPackageList`（`EFI_HII_DATABASE_PROTOCOL`）發佈含 String Package 的 HII Package List（一）產生 Package List 資料的共通原理
-- [Lesson 46](Lessons/Lesson_46)　直接使用 `NewPackageList`（`EFI_HII_DATABASE_PROTOCOL`）發佈含 String Package 的 HII Package List（二）產生 String Package 資料
-- [Lesson 47](Lessons/Lesson_47)　直接使用 `NewPackageList`（`EFI_HII_DATABASE_PROTOCOL`）發佈含 String Package 的 HII Package List（三）整合前兩課，呼叫 `NewPackageList` 和 `GetString`
-- [Lesson 48](Lessons/Lesson_48)　使用 `UNI` 檔案與 `HiiLib` 發佈及操作 HII String Package
+- [Lesson 45](Lessons/Lesson_45)　直接使用 `NewPackageList`（`EFI_HII_DATABASE_PROTOCOL`）發布含 String Package 的 HII Package List（一）產生 Package List 資料的共通原理
+- [Lesson 46](Lessons/Lesson_46)　直接使用 `NewPackageList`（`EFI_HII_DATABASE_PROTOCOL`）發布含 String Package 的 HII Package List（二）產生 String Package 資料
+- [Lesson 47](Lessons/Lesson_47)　直接使用 `NewPackageList`（`EFI_HII_DATABASE_PROTOCOL`）發布含 String Package 的 HII Package List（三）整合前兩課，呼叫 `NewPackageList` 和 `GetString`
+- [Lesson 48](Lessons/Lesson_48)　使用 `UNI` 檔案與 `HiiLib` 發布及操作 HII String Package
 - [Lesson 49](Lessons/Lesson_49)　使用 `MODULE_UNI_FILE`、`PACKAGE_UNI_FILE` 和 `[UserExtensions.TianoCore."ExtraFiles"]` 宣告 UNI 檔案
-- [Lesson 50](Lessons/Lesson_50)　使用 `UEFI_HII_RESOURCE_SECTION` 發佈含 String Package 的 HII Package List
+- [Lesson 50](Lessons/Lesson_50)　使用 `UEFI_HII_RESOURCE_SECTION` 發布含 String Package 的 HII Package List
 - [Lesson 51](Lessons/Lesson_51)　替 UEFI 應用程式加入說明，了解 Shell 的 `-?`、`help` 如何運作，以及 `EFI_SHELL_GET_HELP_TEXT` 函式與 `EFI_SHELL_PROTOCOL` 的關係
 - [Lesson 52](Lessons/Lesson_52)　加入俄文字型（一）分析 `EFI_NARROW_GLYPH` 和 `EFI_WIDE_GLYPH` 格式，從 *.woff 字型檔建立字形陣列
 - [Lesson 53](Lessons/Lesson_53)　加入俄文字型（二）建立 `EFI_HII_SIMPLE_FONT_PACKAGE` 並加入 HII 資料庫

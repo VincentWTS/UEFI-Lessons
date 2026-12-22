@@ -376,7 +376,7 @@ tail -f debug.log
 
 # 將記錄檔中的 GUID 換成名稱
 
-打開 `debug.log`，會看到大量 GUID。
+開啟 `debug.log`，會看到大量 GUID。
 ```
 $ head debug.log
 SecCoreStartupWithStack(0xFFFCC000, 0x820000)
@@ -451,7 +451,7 @@ f.close()
 $ python replace_guids.py
 ```
 
-現在打開產生的 `debug_parsed.log`。
+現在開啟產生的 `debug_parsed.log`。
 ```
 $ head debug_parsed.log
 SecCoreStartupWithStack(0xFFFCC000, 0x820000)

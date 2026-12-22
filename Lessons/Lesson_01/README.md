@@ -128,7 +128,7 @@ Mapping table
 Press ESC in 3 seconds to skip startup.nsh or any other key to continue.
 ```
 
-可以看到對應表多了幾筆資料。應用程式位於 `FS0`，接著用 `mount` 掛載這個檔案系統，再執行應用程式。
+可以看到對應表多了幾筆資料。應用程式位於 `FS0`，接著切換至這個檔案系統，再執行應用程式。
 ```
 Shell> fs0:
 FS0:\> SimplestApp.efi
