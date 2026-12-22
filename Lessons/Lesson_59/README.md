@@ -1,12 +1,12 @@
-Up until now we've displayed our forms in the same app that populated it to the HII Database. But this is not a standard approach. Usually UEFI drivers populate HII Forms and another application loads them. As we are going to create more complicated forms that would have actual non-volatile settings, it is time to separate these two functionalities.
+到目前為止，我們都在同一個應用程式中將表單加入 HII Database 並顯示表單。一般做法是由 UEFI Driver 加入 HII 表單，再由另一個應用程式載入。接下來要建立更複雜、能在斷電後保留設定的表單，現在就把這兩項功能拆開。
 
-For this we need to:
-- convert our HII Form UEFI application to the UEFI driver form
-- create an application that would be able to load populated HII Forms from the HII database
+需要完成兩件事。
+- 將原本提供 HII 表單的 UEFI 應用程式改成 UEFI Driver。
+- 建立能從 HII Database 載入已發布表單的應用程式。
 
 # `DisplayHIIByGuid`
 
-Let's start with the second task. Create `DisplayHIIByGuid` UEFI Shell application.
+先做第二項。建立 `DisplayHIIByGuid` UEFI Shell 應用程式。
 
 `UefiLessonsPkg/DisplayHIIByGuid/DisplayHIIByGuid.inf`
 ```
@@ -45,16 +45,16 @@ ShellAppMain (
 }
 ```
 
-Add new app to the `UefiLessonsPkg/UefiLessonsPkg.dsc`
+將新應用程式加入 `UefiLessonsPkg/UefiLessonsPkg.dsc`
 ```
 [Components]
   ...
   UefiLessonsPkg/DisplayHIIByGuid/DisplayHIIByGuid.inf
 ```
 
-Our application would take HII Package List GUID from the command argument and display HII Forms from that package.
+應用程式會從命令列參數取得 HII Package List GUID，然後顯示該 Package List 中的 HII 表單。
 
-First we need to parse argument string to GUID value. For this task we can utilize `StrToGuid` function from the https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/BaseLib.h
+首先要把參數字串轉換成 GUID 值。可以使用 `StrToGuid` 函式，宣告見 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/BaseLib.h
 
 ```
 /**
@@ -77,7 +77,7 @@ StrToGuid (
   );
 ```
 
-Use it like this:
+用法如下。
 ```
 if (Argc != 2) {
   Print(L"Usage:\n");
@@ -93,7 +93,7 @@ if (Status != RETURN_SUCCESS) {
 }
 ```
 
-Now when we have Package List GUID we can get HII Handles for this GUID with the help of the `HiiGetHiiHandles` function
+取得 Package List GUID 後，就能用 `HiiGetHiiHandles` 函式取得對應的 HII Handle。
 
 https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Include/Library/HiiLib.h
 
@@ -124,7 +124,7 @@ HiiGetHiiHandles (
 ;
 ```
 
-In our code we can use it as simple as:
+在程式裡只要這樣呼叫即可。
 ```
 EFI_HII_HANDLE* HiiHandles = HiiGetHiiHandles(&PackageListGuid);
 
@@ -134,7 +134,7 @@ FreePool(HiiHandles);
 ```
 
 
-Don't forget to include `#include <Library/HiiLib.h>` to our `*.c` file and add this library to our `*.inf` file:
+別忘了將 `#include <Library/HiiLib.h>` 加入 `*.c` 檔案，並在 `*.inf` 檔案中加入這個 Library。
 ```
 [Packages]
   ...
@@ -145,7 +145,7 @@ Don't forget to include `#include <Library/HiiLib.h>` to our `*.c` file and add 
   HiiLib
 ```
 
-Now we have a pointer to the HII Handle array associated with our GUID. But before we call `SendForm` we need to calculate how many element this array has. For this copy `HiiHandles` data and loop over its elements until encounter NULL:
+現在有了指向這組 GUID 所對應的 HII Handle 陣列的指標。在呼叫 `SendForm` 前，還要計算陣列中的元素數量。複製 `HiiHandles` 指標，再逐一走訪元素，直到遇到 NULL 為止。
 ```
 EFI_HII_HANDLE* HiiHandle = HiiHandles;
 UINTN HandleCount=0;
@@ -155,13 +155,13 @@ while (*HiiHandle != NULL) {
 }
 ```
 
-Now we have everything we need. It is time to call `SendForm` function from the `EFI_FORM_BROWSER2_PROTOCOL`. Add this include to our `*.c` file `#include <Protocol/FormBrowser2.h>` and this code to our `*.inf` file:
+準備就緒，可以呼叫 `EFI_FORM_BROWSER2_PROTOCOL` 的 `SendForm` 函式了。在 `*.c` 檔案中加入 `#include <Protocol/FormBrowser2.h>`，並在 `*.inf` 檔案中加入以下內容。
 ```
 [Protocols]
   gEfiFormBrowser2ProtocolGuid
 ```
 
-Actual code to call the protocol:
+實際呼叫 Protocol 的程式碼如下。
 ```
 EFI_FORM_BROWSER2_PROTOCOL* FormBrowser2;
 Status = gBS->LocateProtocol(&gEfiFormBrowser2ProtocolGuid, NULL, (VOID**)&FormBrowser2);
@@ -186,9 +186,9 @@ if (EFI_ERROR(Status)) {
 }
 ```
 
-Compile our application and copy it to the shared disk folder.
+編譯應用程式，並複製到共用磁碟的資料夾。
 
-Earlier we've created `ShowHII` program that shows all the package lists from HII database:
+先前寫的 `ShowHII` 程式可以列出 HII Database 中的所有 Package List。
 ```
 FS0:\> ShowHII.efi
 PackageList[0]: GUID=A487A478-51EF-48AA-8794-7BEE2A0562F1; size=0x1ADC
@@ -269,9 +269,9 @@ PackageList[19]: GUID=7C04A583-9E3E-4F1C-AD65-E05268D0B4D1; size=0x5CB
         Package[1]: type=END; size=0x4
 ```
 
-Now we can use our newly created `DisplayHIIByGuid` application to show forms from the HII Database.
+現在可以用剛寫好的 `DisplayHIIByGuid` 應用程式顯示 HII Database 中的表單。
 
-Try to execute the following commands:
+試著執行以下指令。
 ```
 FS0:\> DisplayHIIByGuid.efi EBF8ED7C-0DD1-4787-84F1-F48D537DCACF
 FS0:\> DisplayHIIByGuid.efi FE561596-E6BF-41A6-8376-C72B719874D0
@@ -280,7 +280,7 @@ FS0:\> DisplayHIIByGuid.efi D9DCC5DF-4007-435E-9098-8970935504B2
 FS0:\> DisplayHIIByGuid.efi 4B47D616-A8D6-4552-9D44-CCAD2E0F4CF9
 ```
 
-These GUIDs corresponds to:
+各 GUID 的對應項目如下。
 - `EBF8ED7C-0DD1-4787-84F1-F48D537DCACF`
 https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/DriverHealthManagerDxe/DriverHealthManagerDxe.inf
 
@@ -297,23 +297,23 @@ https://github.com/tianocore/edk2/blob/master/OvmfPkg/PlatformDxe/Platform.inf
 `gIScsiConfigGuid` `ISCSI_CONFIG_GUID` https://github.com/tianocore/edk2/blob/master/NetworkPkg/Include/Guid/IScsiConfigHii.h https://github.com/tianocore/edk2/blob/master/NetworkPkg/NetworkPkg.dec
 
 
-For example we can get this output on the command `DisplayHIIByGuid.efi D9DCC5DF-4007-435E-9098-8970935504B2`:
+例如，執行 `DisplayHIIByGuid.efi D9DCC5DF-4007-435E-9098-8970935504B2` 會看到以下畫面。
 
 ![OVMF_Settings_Form.png](OVMF_Settings_Form.png?raw=true "OVMF Settings Form")
 
 # Formset `classguid`
 
-If you've tried `DisplayHIIByGuid.efi` on all of the package lists with forms, you could notice that one GUID doesn't work:
+如果用 `DisplayHIIByGuid.efi` 逐一測試所有含表單的 Package List，會發現有一個 GUID 無法顯示表單。
 ```
 FS0:\> DisplayHIIByGuid.efi FE561596-E6BF-41A6-8376-C72B719874D0
 Error! SendForm returned Not found
 ```
 
-Once again this is the GUID:
+再看一次這個 GUID。
 - `FE561596-E6BF-41A6-8376-C72B719874D0`
 `EFI_FILE_EXPLORE_FORMSET_GUID` https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Library/FileExplorerLib/FormGuid.h
 
-Let's look again at the `EFI_FORM_BROWSER2_PROTOCOL.SendForm()` description:
+重新查看 `EFI_FORM_BROWSER2_PROTOCOL.SendForm()` 的說明。
 ```
 EFI_FORM_BROWSER2_PROTOCOL.SendForm()
 
@@ -351,11 +351,11 @@ Description:
 This function is the primary interface to the Forms Browser. The Forms Browser displays the forms specified by FormsetGuid and FormId from all of HII handles specified by Handles. If more than one form can be displayed, the Forms Browser will provide some means for the user to navigate between the
 forms in addition to that provided by cross-references in the forms themselves.
 ```
-Up until now we've used `FormsetGuid = NULL` in all of the function calls. Which according to the descriptio means that `EFI_HII_PLATFORM_SETUP_FORMSET_GUID` is used.
+之前每次呼叫都使用 `FormsetGuid = NULL`。依照說明，這表示採用 `EFI_HII_PLATFORM_SETUP_FORMSET_GUID`。
 
-Also earlier we've investigated that if don't explicitly declare `classguid` for our formset, IFR will still has default value which is equal to the same `EFI_HII_PLATFORM_SETUP_FORMSET_GUID`. This is the reason why all of our `SendForm` calls have worked up until now.
+前面也看過，即使沒有明確宣告 Formset 的 `classguid`，IFR 還是會採用預設值 `EFI_HII_PLATFORM_SETUP_FORMSET_GUID`。這就是先前呼叫 `SendForm` 都能成功的原因。
 
-But if you look at the VFR code of the form from the problematic package list (https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Library/FileExplorerLib/FileExplorerVfr.vfr) you would see that this form uses different `classguid`:
+查看這個 Package List 的表單 VFR 程式碼（<https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Library/FileExplorerLib/FileExplorerVfr.vfr>），會發現它使用了不同的 `classguid`。
 ```
 formset
   guid = EFI_FILE_EXPLORE_FORMSET_GUID,
@@ -363,11 +363,11 @@ formset
   help = STRING_TOKEN(STR_NULL_STRING),
   classguid = EFI_FILE_EXPLORE_FORMSET_GUID,
 ```
-In fact it is the same GUID that package list has.
+實際上，這個 GUID 與 Package List 的 GUID 相同。
 
-To correctly display formsets with `classguid` different from the default value (`EFI_HII_PLATFORM_SETUP_FORMSET_GUID`) we need to add a possibility to get this GUID from user.
+當 Formset 的 `classguid` 與預設值（`EFI_HII_PLATFORM_SETUP_FORMSET_GUID`）不同時，必須讓使用者能指定這個 GUID，才能正確顯示表單。
 
-First we need to modify program description a little bit:
+先稍微修改程式的使用說明。
 ```
 -  if (Argc != 2) {
 +  if ((Argc < 2) || (Argc > 3)) {
@@ -377,7 +377,7 @@ First we need to modify program description a little bit:
      return EFI_INVALID_PARAMETER;
    }
 ```
-Then add new argument handling:
+接著加入處理新參數的程式碼。
 ```
 EFI_GUID FormsetClassGuid = EFI_HII_PLATFORM_SETUP_FORMSET_GUID;
 if (Argc == 3) {
@@ -388,7 +388,7 @@ if (Argc == 3) {
   }
 }
 ```
-And finally `FormsetClassGuid` in our `SendForm` call:
+最後，將 `FormsetClassGuid` 傳給 `SendForm`。
 ```
    Status = FormBrowser2->SendForm (
                             FormBrowser2,
@@ -402,26 +402,26 @@ And finally `FormsetClassGuid` in our `SendForm` call:
                             );
 ```
 
-Now you can verify that with a:
+現在用以下指令驗證。
 ```
 FS0:\> DisplayHIIByGuid.efi FE561596-E6BF-41A6-8376-C72B719874D0 FE561596-E6BF-41A6-8376-C72B719874D0
 ```
-We can correctly display the File Explorer form:
+File Explorer 表單已經可以正常顯示。
 
 ![FileExplorer](FileExplorer.png?raw=true "FileExplorer")
 
 # `HIIStaticFormDriver`
 
-Now let's create `HIIStaticFormDriver` UEFI driver that would be a copy of a `HIIStaticForm` UEFI application that we've created earlier, except that it would be a driver:
+接著建立 `HIIStaticFormDriver` UEFI Driver。沿用之前 `HIIStaticForm` 應用程式的內容，將它改寫成 Driver。
 ```
 $ ./createNewDriver.sh HIIStaticFormDriver
 $ cp UefiLessonsPkg/HIIStaticForm/Form.vfr UefiLessonsPkg/HIIStaticFormDriver/
 $ cp UefiLessonsPkg/HIIStaticForm/Strings.uni UefiLessonsPkg/HIIStaticFormDriver/
 ```
 
-Here is full code for the `HIIStaticFormDriver` `*.c` and `*.inf` files. You can compare it with a `HIIStaticForm` application code.
+以下是 `HIIStaticFormDriver` 的 `*.c` 和 `*.inf` 檔案完整內容。可以和 `HIIStaticForm` 應用程式的程式碼比較。
 
-`UefiLessonsPkg/HIIStaticFormDriver/HIIStaticFormDriver.inf`:
+`UefiLessonsPkg/HIIStaticFormDriver/HIIStaticFormDriver.inf`
 ```
 [Defines]
   INF_VERSION                    = 1.25
@@ -447,7 +447,7 @@ Here is full code for the `HIIStaticFormDriver` `*.c` and `*.inf` files. You can
   HiiLib
 ```
 
-`UefiLessonsPkg/HIIStaticFormDriver/HIIStaticFormDriver.c`:
+`UefiLessonsPkg/HIIStaticFormDriver/HIIStaticFormDriver.c`
 ```
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
@@ -492,12 +492,12 @@ HIIStaticFormDriverEntryPoint (
 }
 ```
 
-Build `HIIStaticFormDriver`, run UEFI shell and load it:
+建置 `HIIStaticFormDriver`，啟動 UEFI Shell 並載入 Driver。
 ```
 FS0:\> load HIIStaticFormDriver.efi
 Image 'FS0:\HIIStaticFormDriver.efi' loaded at 688A000 - Success
 ```
-You can see that our driver have populated new data to the HII Database:
+可以看到 Driver 已經將新資料加入 HII Database。
 ```
 FS0:\> ShowHII.efi
 ...
@@ -507,33 +507,33 @@ PackageList[20]: GUID=22514099-AD3B-45EC-B14B-112EB6446DB2; size=0x28B
         Package[2]: type=END; size=0x4
 ```
 
-And with a help of our `DisplayHIIByGuid.efi` application you can see the populated HII data:
+用 `DisplayHIIByGuid.efi` 應用程式即可顯示剛加入的 HII 資料。
 ```
 FS0:\> DisplayHIIByGuid.efi 22514099-AD3B-45EC-B14B-112EB6446DB2
 ```
 
 ![HII_static_form](HII_static_form.png?raw=true "HII Static Form")
 
-# See your application in the main UEFI menu
+# 在 UEFI 主選單中查看自己的表單
 
-If you exit to the main UEFI menu:
+離開 Shell，回到 UEFI 主選單。
 ```
 FS0:\> exit
 ```
 
-and go the `Device Manager`, you could find our formset as one of the possible menus:
+進入 `Device Manager`，就能在選單中找到我們的 Formset。
 
 ![DeviceManager](DeviceManager.png?raw=true "DeviceManager")
 
-If you check this menu, you'll find out that this is indeed our driver form.
+選取這個項目，就能確認這正是 Driver 提供的表單。
 
-The current EDKII code works in a way, that all the forms with a `classguid = EFI_HII_PLATFORM_SETUP_FORMSET_GUID` will be added to the `Device Manager` menu.
+依照此版本 EDK II 的實作，所有 `classguid = EFI_HII_PLATFORM_SETUP_FORMSET_GUID` 的表單都會加入 `Device Manager` 選單。
 
-So if you don't use different `classguid` in your forms it is probably easier to check your form at this menu than typing `DisplayHIIByGuid.efi <Package list GUID>.
+如果表單沿用預設的 `classguid`，直接從這個選單查看，通常比輸入 `DisplayHIIByGuid.efi <Package list GUID>` 更方便。
 
-If you curious how new forms are dynamically added to the Device Manager check https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Library/DeviceManagerUiLib/DeviceManager.c
+想知道新表單如何動態加入 Device Manager，請參閱 https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Library/DeviceManagerUiLib/DeviceManager.c
 
-Here is some snippet from that file where you can see that code indeed uses `CompareGuid` to compare every formset `classguid` with `EFI_HII_PLATFORM_SETUP_FORMSET_GUID` and proceeds only if `CompareGuid` returns `TRUE`:
+以下節錄該檔案的程式碼。它會呼叫 `CompareGuid`，將每個 Formset 的 `classguid` 與 `EFI_HII_PLATFORM_SETUP_FORMSET_GUID` 比較，只有在 `CompareGuid` 傳回 `TRUE` 時才繼續處理。
 ```
   //
   // Get all the Hii handles

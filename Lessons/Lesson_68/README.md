@@ -1,8 +1,8 @@
-# `oneof` element
+# `oneof` 元素
 
-`oneof` element allows to select an option from the predefined set (https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/211_vfr_form_definition#2.11.6.6.2-vfr-oneof-statement-definition)
+`oneof` 元素讓使用者從預先定義的選項中擇一（<https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/211_vfr_form_definition#2.11.6.6.2-vfr-oneof-statement-definition>）。
 
-Add the folowing code to the `UefiLessonsPkg/HIIFormDataElements/Form.vfr`
+將以下程式碼加入 `UefiLessonsPkg/HIIFormDataElements/Form.vfr`。
 ```
 oneof
   varid = FormData.OneOfValue,
@@ -14,7 +14,7 @@ oneof
 endoneof;
 ```
 
-Add new string tokens to the `UefiLessonsPkg/HIIFormDataElements/Strings.uni`:
+在 `UefiLessonsPkg/HIIFormDataElements/Strings.uni` 加入新的字串 Token。
 ```
 #string ONEOF_PROMPT           #language en-US  "OneOf list prompt"
 #string ONEOF_HELP             #language en-US  "OneOf list help"
@@ -23,7 +23,7 @@ Add new string tokens to the `UefiLessonsPkg/HIIFormDataElements/Strings.uni`:
 #string ONEOF_OPTION3          #language en-US  "OneOf list option 3"
 ```
 
-As for data, add this to the `UefiLessonsPkg/HIIFormDataElements/Data.h`:
+資料部分，請將以下欄位加入 `UefiLessonsPkg/HIIFormDataElements/Data.h`。請留意，原文範例將欄位簡寫為 `OneOf`，實作時請使用範例專案中的 `OneOfValue`，才能對應上方的 `FormData.OneOfValue`。
 ```
 typedef struct {
   ...
@@ -31,23 +31,23 @@ typedef struct {
 } UEFI_VARIABLE_STRUCTURE;
 ```
 
-Once you load the form, you would get:
+載入表單後，會看到以下畫面。
 
 ![OneOf1](OneOf1.png?raw=true "OneOf1")
 
-You can select one of the available options:
+可以從現有選項中選取一項。
 
 ![OneOf2](OneOf2.png?raw=true "OneOf2")
 
-If you select the option 2:
+假設選取第 2 個選項。
 
 ![OneOf3](OneOf3.png?raw=true "OneOf3")
 
-The variable field would get the value `0x33`. If you want to, you can verify it with the `dmpstore` command.
+變數欄位的值就會是 `0x33`。可以用 `dmpstore` 指令驗證。
 
 ## IFR
 
-IFR code would look like this (`Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIFormDataElements/HIIFormDataElements/DEBUG/Form.lst`):
+IFR 程式碼如下（`Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIFormDataElements/HIIFormDataElements/DEBUG/Form.lst`）。
 ```
     oneof
 >000000B4: 05 91 0F 00 10 00 06 00 01 00 20 00 00 10 00 55 00
@@ -64,7 +64,7 @@ IFR code would look like this (`Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLesson
 >000000DA: 29 02
 ```
 
-The first opcodes are:
+開頭的 opcode 如下。
 ```
 EFI_IFR_ONE_OF
 
@@ -122,7 +122,7 @@ This opcode creates a select-on-of object, where the user must select from one o
 This is identical to EFI_IFR_NUMERIC.
 ```
 
-And here is a definition for the options opcodes:
+以下是選項 opcode 的定義。
 ```
 EFI_IFR_ONE_OF_OPTION
 
@@ -151,7 +151,7 @@ Value 	 The union of all of the different possible values. The actual contents (
 	 of the field depends on Type.
 ```
 
-Description says that the content of the `Value` field is dependent on the value of the `Type` field. Here are all the possible value types with comments of their type flags:
+依照說明，`Value` 欄位的內容取決於 `Type` 欄位的值。以下列出所有可能的值型別，註解中標示了各自的型別旗標。
 ```
 typedef union {
  UINT8 u8;             // EFI_IFR_TYPE_NUM_SIZE_8
@@ -167,7 +167,7 @@ typedef union {
 } EFI_IFR_TYPE_VALUE;
 ```
 
-And here are the actual values for the `EFI_IFR_TYPE_x` defines:
+以下是各個 `EFI_IFR_TYPE_x` 巨集的實際值。
 ```
 #define EFI_IFR_TYPE_NUM_SIZE_8 	0x00
 #define EFI_IFR_TYPE_NUM_SIZE_16 	0x01
@@ -184,9 +184,9 @@ And here are the actual values for the `EFI_IFR_TYPE_x` defines:
 #define EFI_IFR_TYPE_REF 		0x0C
 ```
 
-In our structure we've declared data as `UINT8 OneOf`. Therefore compiler automatically have deducted our type flag as `EFI_IFR_TYPE_NUM_SIZE_8`. If we change that to `UINT16 OneOf`, compiler would change the type field value to the `EFI_IFR_TYPE_NUM_SIZE_16`.
+我們在結構中將資料宣告為 `UINT8 OneOf`，因此編譯器自動推導出型別旗標為 `EFI_IFR_TYPE_NUM_SIZE_8`。如果改成 `UINT16 OneOf`，編譯器就會將型別欄位改為 `EFI_IFR_TYPE_NUM_SIZE_16`。
 
-Compare this output with the one that we had before:
+將以下輸出與先前的結果比較看看。
 ```
     oneof
 >000000B4: 05 94 0F 00 10 00 06 00 01 00 20 00 00 11 00 00 55 00 00 00
@@ -203,18 +203,18 @@ Compare this output with the one that we had before:
 >000000E0: 29 02
 ```
 
-Although `EFI_IFR_TYPE_VALUE` can take many values besides numeric if you try to set its type to the `EFI_HII_DATE OneOfValue` for example, you would get an error:
+雖然 `EFI_IFR_TYPE_VALUE` 除了數值之外還能表示多種型別，但如果嘗試將這個欄位的型別設為 `EFI_HII_DATE OneOfValue`，就會出錯。
 ```
 ERROR 12288: OneOf question only support UINT8, UINT16, UINT32 and UINT64 data type
 ```
 
-So only subtype of `EFI_IFR_TYPE_VALUE` is supported.
+從錯誤訊息可以看出，這裡的 `oneof` 只支援 `EFI_IFR_TYPE_VALUE` 中的四種無號整數型別，即 `UINT8`、`UINT16`、`UINT32` 和 `UINT64`。
 
-# `orderedlist` element
+# `orderedlist` 元素
 
-Another element with options is the `orderedlist` element (https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/211_vfr_form_definition#2.11.6.8-vfr-orderedlist-statement-definition)
+另一個含有選項的元素是 `orderedlist`（<https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/211_vfr_form_definition#2.11.6.8-vfr-orderedlist-statement-definition>）。
 
-Add this to the `UefiLessonsPkg/HIIFormDataElements/Form.vfr`:
+將以下內容加入 `UefiLessonsPkg/HIIFormDataElements/Form.vfr`。
 ```
 orderedlist
   varid = FormData.OrderedListValue,
@@ -226,7 +226,7 @@ orderedlist
 endlist;
 ```
 
-Add strings to the `UefiLessonsPkg/HIIFormDataElements/Strings.uni`:
+在 `UefiLessonsPkg/HIIFormDataElements/Strings.uni` 加入字串。
 ```
 #string ORDERED_LIST_PROMPT    #language en-US  "Ordered list prompt"
 #string ORDERED_LIST_HELP      #language en-US  "Ordered list help"
@@ -235,7 +235,7 @@ Add strings to the `UefiLessonsPkg/HIIFormDataElements/Strings.uni`:
 #string ORDERED_LIST_OPTION3   #language en-US  "Ordered list option 3"
 ```
 
-If we have 3 options, we need to declare array of 3 elements. Let's declare them as `UINT8`:
+有 3 個選項，就要宣告有 3 個元素的陣列。這裡使用 `UINT8` 型別。
 ```
 typedef struct {
   ...
@@ -243,30 +243,30 @@ typedef struct {
 } UEFI_VARIABLE_STRUCTURE;
 ```
 
-On load our form would look like this:
+載入後，表單如下。
 
 ![Orderedlist1](Orderedlist1.png?raw=true "Orderedlist1")
 
-If you select the element:
+選取這個元素。
 
 ![Orderedlist2](Orderedlist2.png?raw=true "Orderedlist2")
 
-You can change its order by moving it up or down with the help of `+` and `-` keys:
+按 `+` 和 `-` 鍵就能上下移動選項，調整順序。
 
 ![Orderedlist3](Orderedlist3.png?raw=true "Orderedlist3")
 
-Change order to `2 1 3` and save it with `F10`:
+將順序改為 `2 1 3`，按 `F10` 儲存。
 
 ![Orderedlist4](Orderedlist4.png?raw=true "Orderedlist4")
 
-This would get the following data in the `OrderedListValue` field of our UEFI variable:
+UEFI 變數的 `OrderedListValue` 欄位就會有以下資料。
 ```
 0B 0A 0C
 ```
 
 ## IFR
 
-Let's look at the IFR code (`Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIFormDataElements/HIIFormDataElements/DEBUG/Form.lst`):
+來看 IFR 程式碼（`Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIFormDataElements/HIIFormDataElements/DEBUG/Form.lst`）。
 ```
     orderedlist
 >000000DC: 23 8F 14 00 15 00 07 00 01 00 21 00 00 03 00
@@ -283,7 +283,7 @@ Let's look at the IFR code (`Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPk
 >00000100: 29 02
 ```
 
-First code element is `EFI_IFR_ORDERED_LIST`:
+第一個元素是 `EFI_IFR_ORDERED_LIST`。
 ```
 EFI_IFR_ORDERED_LIST
 
@@ -312,31 +312,31 @@ Create an ordered list question in the current form. One thing to note is that v
 in ordered lists should never be a 0.
 ```
 
-If you match data to the fields, you would get the following data for the new fields:
+將資料對照到各個欄位後，新欄位的值如下。
 ```
 UINT8 MaxContainers;	// 0x03
 UINT8 Flags;		// 0x00
 ```
 
-Everything is in order, our element has 3 options, and therefore `MaxContainers=0x03`.
+一切符合預期。這個元素有 3 個選項，因此 `MaxContainers=0x03`。
 
-If you look at the options IFR code you could see that the options are encoded with the same opcode `EFI_IFR_ONE_OF_OPTION` that was used in the `oneof` element.
+查看選項的 IFR 程式碼，就會發現選項使用的 opcode 是 `EFI_IFR_ONE_OF_OPTION`，和 `oneof` 元素相同。
 
-Here the principle is the same. If you encode our data as `UINT16` instead of `UINT8`
+這裡的原理也一樣。如果把資料型別改為 `UINT16`，取代原來的 `UINT8`，
 ```
 UINT16 OrderedListValue[3];
 ```
-The compiler would encode options as `EFI_IFR_TYPE_NUM_SIZE_16` (=`UINT16`) and in the storage they would look as:
+編譯器就會將選項編碼為 `EFI_IFR_TYPE_NUM_SIZE_16`（即 `UINT16`），儲存區的內容如下。
 ```
 0B 00 0A 00 0C 00
 ```
 
-With the `orderedlist` it is even possible to use non-numeric data types. For example you can encode variable as array of dates:
+`orderedlist` 甚至可以使用非數值型別。例如，可以將變數宣告為日期陣列。
 ```
 EFI_HII_DATE OrderedListValue[3];
 ```
 
-For this off course you need to change the code in VFR:
+當然，VFR 程式碼也要跟著修改。
 ```
 orderedlist
   varid = FormData.OrderedListValue,
@@ -348,7 +348,7 @@ orderedlist
 endlist;
 ```
 
-If you parse IFR data for such code, you could see that every option is encoded with `#define EFI_IFR_TYPE_DATE 0x06` type:
+解析這段程式碼的 IFR 資料，可以看到每個選項都以 `#define EFI_IFR_TYPE_DATE 0x06` 型別編碼。
 ```
     orderedlist
 >000000DC: 23 8F 14 00 15 00 07 00 01 00 21 00 00 0C 00
@@ -365,6 +365,6 @@ If you parse IFR data for such code, you could see that every option is encoded 
 >00000109: 29 02
 ```
 
-If the data array has a size lower than amount of available options, everything would compile, but in the HII, you would see only the first `array size` options. For example `UINT8 OrderedListValue[2]` would result to:
+如果陣列元素數量少於可用選項數量，仍能編譯成功，但 HII 只會顯示前 `array size` 個選項。例如，宣告為 `UINT8 OrderedListValue[2]` 時會看到以下結果。
 
 ![Orderedlistr5](Orderedlist5.png?raw=true "Orderedlist5")

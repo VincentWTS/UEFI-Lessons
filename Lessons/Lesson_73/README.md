@@ -1,12 +1,12 @@
-In this lesson we are going to talk about default values for the VFR data elements.
+本課介紹 VFR 資料元素的預設值。
 
-# Setting defaults for elements
+# 設定元素的預設值
 
-Let's try to add defaults to our `HIIFormDataElements` application.
+試著在 `HIIFormDataElements` 中加入預設值。
 
 ![Before](Before.png?raw=true "Before")
 
-We can set default values to the elements with a help of a `default` keyword:
+使用 `default` 關鍵字即可設定元素的預設值。
 ```
 checkbox
   ...
@@ -44,32 +44,32 @@ orderedlist
 endlist;
 ```
 
-Don't forget to add new string token to the `Strings.uni` file:
+別忘了在 `Strings.uni` 檔案中加入新的字串 Token。
 ```
 #string STRING_DEFAULT         #language en-US  "String default"
 ```
 
-Immediately after form load, you might see that the order of `orderedlist` element was changed to the default value. This looks kinda strage, but I guess it is connected to the fact that the standard value `0x000000` doesn't make any sense to the element.
+表單剛載入時，你可能會發現 `orderedlist` 元素的順序已經變成預設順序。這有點奇怪，原作者推測可能是因為初始值 `0x000000` 對這個元素而言不代表有效的順序。
 
 ![After1](After1.png?raw=true "After1")
 
-Anyway, you can see that it is possible to reset values to defaults with a help of a `F9` key:
+無論如何，可以看到按 `F9` 就能還原預設值。
 
 ![After1_1](After1_1.png?raw=true "After1_1")
 
-If you do so, you will get a confirmation window:
+按下後會出現確認視窗。
 
 ![After2](After2.png?raw=true "After2")
 
-And if you press `Y`, the form values would be updated:
+按 `Y` 就會更新表單的值。
 
 ![After3](After3.png?raw=true "After3")
 
-Off course to change them you actually need to submit the form with `F10`.
+要讓變更實際生效，還得按 `F10` 提交表單。
 
 # IFR
 
-If you look at the IFR code (`Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIFormDataElements/HIIFormDataElements/DEBUG/Form.lst`):
+查看 IFR 程式碼（`Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIFormDataElements/HIIFormDataElements/DEBUG/Form.lst`）。
 ```
     checkbox
       ...
@@ -114,7 +114,7 @@ If you look at the IFR code (`Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsP
     endlist;
 ```
 
-You'll see that all the defaults are presented with a help of a `EFI_IFR_DEFAULT` opcode:
+會發現所有預設值都透過 `EFI_IFR_DEFAULT` 這個 opcode 表示。
 ```
 EFI_IFR_DEFAULT
 
@@ -149,7 +149,7 @@ Description:
 This opcode specifies a default value for the current question. There are two forms. The first (EFI_IFR_DEFAULT) assumes that the default value is a constant, embedded directly in the Value member. The second (EFI_IFR_DEFAULT_2) assumes that the default value is specified using a nested EFI_IFR_VALUE opcode.
 ```
 
-All the statements above use the first form of structure (`EFI_IFR_DEFAULT`), the one with a `Value` field included. In case you forgot, here are possible value types:
+上面的敘述都使用第一種結構（`EFI_IFR_DEFAULT`），也就是包含 `Value` 欄位的形式。以下複習一下可用的值型別。
 ```
 #define EFI_IFR_TYPE_NUM_SIZE_8    0x00
 #define EFI_IFR_TYPE_NUM_SIZE_16   0x01
@@ -168,13 +168,13 @@ All the statements above use the first form of structure (`EFI_IFR_DEFAULT`), th
 #define EFI_IFR_OPTION_DEFAULT_MFG 0x20
 ```
 
-Also you might notice that all the statements above have `DefaultId = 0`. So now it is time to talk about what default storage is.
+你可能也注意到，上面的敘述都設定了 `DefaultId = 0`。現在來看看什麼是 Default Store。
 
-# Default storage
+# Default Store
 
-First of all we need to understand that it is possible to define several default storages in UEFI formset.
+首先要知道，一個 UEFI Formset 可以定義多個 Default Store，分別存放不同組的預設值。
 
-If you look at the `Form.lst` file of our `HIIFormDataElements` application (`Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIFormDataElements/HIIFormDataElements/DEBUG/Form.lst`) you'll see that by default (excuse the pun) our formset already has 2 default storages:
+查看 `Form.lst` 檔案，會發現 `HIIFormDataElements` 的 Formset 已經自動建立兩個 Default Store（檔案路徑為 `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIFormDataElements/HIIFormDataElements/DEBUG/Form.lst`）。
 ```
 formset
 >00000000: 0E A7 07 C5 1B 53 91 91 A2 4F 94 46 B8 44 E3 5D D1 2A 02 00 03 00 01 71 99 03 93 45 85 04 4B B4 5E 32 EB 83 26 04 0E
@@ -182,7 +182,7 @@ formset
 >0000002D: 5C 06 00 00 01 00
 ```
 
-Opcode `0x5c` corresponds to `EFI_IFR_DEFAULTSTORE`:
+opcode `0x5c` 對應到 `EFI_IFR_DEFAULTSTORE`。
 ```
 EFI_IFR_DEFAULTSTORE
 
@@ -209,22 +209,22 @@ Description:
 Declares a class of default which can then have question default values associated with. An EFI_IFR_DEFAULTSTORE with a specified DefaultId must appear in the IFR before it can be referenced by an EFI_IFR_DEFAULT.
 ```
 
-As you can see that the code above defines two default storages without names with IDs equal to `0x0000` and `0x0001`. 
+上面的程式碼定義了兩個沒有名稱的 Default Store，ID 分別是 `0x0000` 和 `0x0001`。
 
-Generally UEFI specification divides all the possible values for default storage ID (`UINT16`) into 4 classes:
-- `0x0000-0x3fff`: reserved by UEFI specification
-- `0x4000-0x7fff`: for platform providers usage
-- `0x8000-0xbfff`: for hardware vendors usage
-- `0xc000-0xffff`: for firmware vendors usage
+UEFI 規格將 Default Store ID（`UINT16`）的取值範圍分成四類。
+- `0x0000-0x3fff` 保留給 UEFI 規格使用
+- `0x4000-0x7fff` 供平台提供者使用
+- `0x8000-0xbfff` 供硬體廠商使用
+- `0xc000-0xffff` 供韌體廠商使用
 
-Within the first group there are 3 predefined classes:
-- `0x0000` - "standard defaults" (defaults used to prepare the system/device for normal operation)
-- `0x0001` - "manufacturing defaults" (defaults used to prepare the system/device for manufacturing)
-- `0x0002` - "safe defaults" (defaults used to boot the system in a "safe" or low-risk mode)
+第一類中有三組預先定義的預設值。
+- `0x0000` 為 Standard Defaults，用於讓系統或裝置正常運作。
+- `0x0001` 為 Manufacturing Defaults，用於系統或裝置的製造流程。
+- `0x0002` 為 Safe Defaults，用於讓系統以安全或低風險模式開機。
 
-So as you can see in our formset we have 2 default storages: "standard defaults" and "manufacturing defaults". They are always created by the VFR compier for every formset.
+本例的 Formset 有兩個 Default Store，分別是 Standard Defaults 和 Manufacturing Defaults。VFR 編譯器會為每個 Formset 自動建立這兩組預設值。
 
-You can find all the defines for the values above in the https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiInternalFormRepresentation.h:
+以上各值的巨集定義都可以在這裡找到 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiInternalFormRepresentation.h
 ```
 #define EFI_HII_DEFAULT_CLASS_STANDARD       0x0000
 #define EFI_HII_DEFAULT_CLASS_MANUFACTURING  0x0001
@@ -237,20 +237,20 @@ You can find all the defines for the values above in the https://github.com/tian
 #define EFI_HII_DEFAULT_CLASS_FIRMWARE_END   0xffff
 ```
 
-# Define default storage in VFR
+# 在 VFR 中定義 Default Store
 
-If you want to support several default storages in VFR you most probably need to define them explicitly.
+要在 VFR 中支援多個 Default Store，通常需要明確定義它們。
 
-VFR has for this special `defaultstore` element https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/26_vfr_default_stores_definition
+VFR 為此提供了專用的 `defaultstore` 元素，詳見 https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/26_vfr_default_stores_definition
 
-Element syntax looks like this:
+元素語法如下。
 ```
 defaultstore <STORAGE NAME>,
   prompt      = <STRING TOKEN>,
   attribute   = <STORAGE ID>;
 ```
 
-So to explicitly define "standard defaults" and "manufacturing defaults" we can use something like this:
+例如，要明確定義 Standard Defaults 和 Manufacturing Defaults，可以這樣寫。
 ```
 defaultstore StandardDefault,
   prompt      = STRING_TOKEN(STANDARD_DEFAULT_PROMPT),
@@ -261,13 +261,13 @@ defaultstore ManufactureDefault,
   attribute   = 0x0001;
 ```
 
-Off course you need to add new string tokens to the UNI file:
+當然，還要在 UNI 檔案中加入新的字串 Token。
 ```
 #string STANDARD_DEFAULT_PROMPT     #language en-US "Standard default"
 #string MFG_DEFAULT_PROMPT          #language en-US "Manufacture default"
 ```
 
-Now you can supply different defines for the storages:
+現在就能為不同的 Default Store 分別指定預設值。
 ```
 numeric
   ...
@@ -278,16 +278,16 @@ endnumeric;
 
 # IFR
 
-You can look at IFR code and see for yourself, how our `defaultstore` code has trasformed `EFI_IFR_DEFAULTSTORE` opcodes:
+查看 IFR 程式碼，就能看出 `defaultstore` 程式碼如何改變 `EFI_IFR_DEFAULTSTORE` 這些 opcode。
 ```
 formset
 >00000000: 0E A7 07 C5 1B 53 91 91 A2 4F 94 46 B8 44 E3 5D D1 2A 02 00 03 00 01 71 99 03 93 45 85 04 4B B4 5E 32 EB 83 26 04 0E
 >00000027: 5C 06 1B 00 00 00
 >0000002D: 5C 06 1E 00 01 00
 ```
-Practically nothing has changed, only the string token for the `DefaultName` field was updated.
+幾乎沒有變化，只有 `DefaultName` 欄位的字串 Token 更新了。
 
-But now you can see how default values reference our storages:
+不過，現在可以看出預設值如何引用各個 Default Store。
 ```
     numeric
        ...
@@ -300,11 +300,11 @@ But now you can see how default values reference our storages:
 
 # resetbutton
 
-Earlier to reset values to the defaults we have used `F9` key in the form browser. How do we do it now, when we have several default storages?
+之前在 Form Browser 中按 `F9` 就能還原預設值。現在有多個 Default Store，該怎麼選擇？
 
-For this kind of functionality VFR offers `resetbutton` element. This elements creates a button on the form that on press will set question values to the values from the approprite defaultstorage.
+VFR 提供了 `resetbutton` 元素，可以在表單上建立按鈕。按下按鈕後，就會將 Question 的值還原為對應 Default Store 中的預設值。
 
-Create two buttons for our two default storages:
+為兩個 Default Store 各建立一個按鈕。
 ```
     resetbutton
       defaultstore = MyStandardDefault,                              // <STORAGE NAME> of the target `defaultstore` element
@@ -319,7 +319,7 @@ Create two buttons for our two default storages:
     endresetbutton;
 ```
 
-Don't forget to add new string tokens to the UNI file:
+別忘了在 UNI 檔案中加入新的字串 Token。
 ```
 #string BTN_STANDARD_DEFAULT_PROMPT #language en-US "Reset to standard default prompt"
 #string BTN_STANDARD_DEFAULT_HELP   #language en-US "Reset to standard default help"
@@ -327,21 +327,21 @@ Don't forget to add new string tokens to the UNI file:
 #string BTN_MFG_DEFAULT_HELP        #language en-US "Reset to manufacture default help"
 ```
 
-With this code our form would look like this:
+加入這段程式碼後，表單如下。
 
 ![ResetButton1](ResetButton1.png?raw=true "ResetButton1")
 
-You can verify that the first button sets `numeric` value to 7:
+可以驗證第一個按鈕會將 `numeric` 的值設為 7。
 
 ![ResetButton2](ResetButton2.png?raw=true "ResetButton2")
 
-And the second one to 8:
+第二個按鈕則會將值設為 8。
 
 ![ResetButton3](ResetButton3.png?raw=true "ResetButton3")
 
 # IFR
 
-In IFR `resetbutton` looks like this:
+`resetbutton` 在 IFR 中的表示方式如下。
 ```
     resetbutton
 >00000146: 0D 88 1F 00 20 00 01 00
@@ -351,7 +351,7 @@ In IFR `resetbutton` looks like this:
     endresetbutton;
 ```
 
-This element is defined by the `EFI_IFR_RESET_BUTTON` opcode:
+這個元素由 `EFI_IFR_RESET_BUTTON` 這個 opcode 定義。
 ```
 EFI_IFR_RESET_BUTTON
 
@@ -379,9 +379,9 @@ Description:
 This opcode creates a user-selectable button that resets the question values for all questions on the current form to the default values specified by DefaultId.
 ```
 
-# Other methods for defining default values
+# 定義預設值的其他方法
 
-`oneof` is the most common element in every HII menu and this element has a possibility to define "standard storage" and "manufacturing storage" values in place of an option with a help of a `flags` field. This improves element readibility:
+`oneof` 是 HII 選單中很常見的元素。可以直接在選項的 `flags` 欄位中指定 Standard Defaults 和 Manufacturing Defaults，讓程式碼更容易閱讀。
 ```
 oneof
   varid = FormData.OneOfValue,
@@ -392,15 +392,15 @@ oneof
   option text = STRING_TOKEN(ONEOF_OPTION3), value = 0x55, flags = DEFAULT;
 endoneof;
 ```
-In this case `0x55` value is set for the "standard storage" and `0x33` value is set for the "manufacturing storage". You can verify this functionality with the resetbuttons that we've created.
+本例將 `0x55` 設為標準預設值，將 `0x33` 設為製造預設值。可以用剛才建立的重設按鈕驗證。
 
-You can mix defaults with `flags` and the ones defined with the `default` keyword, UEFI specification has a strict preference of order in this case. Although this code would look rather strange, so I wouldn't recommend to do it.
+可以混用 `flags` 和 `default` 關鍵字來指定預設值。UEFI 規格明確規定了這種情況下的優先順序，不過混用會讓程式碼比較難讀，因此不建議這樣做。
 
-Keep in mind that the `flags` method can help to create references only to "standard storage" and "manufacturing storage", you can't define references to your custom storages with different defaultStorage IDs.
+請留意，`flags` 只能指定 Standard Defaults 和 Manufacturing Defaults，無法引用使用其他 ID 的自訂 Default Store。
 
-# Non-constant default values
+# 使用運算式設定預設值
 
-Defaults can be defined as expressions. In this case `defaults value = <...>,` syntax is used. Most often it is used when default is dependent on other question value. For example:
+預設值也可以用運算式定義，這時要用 `default value = <...>,` 語法。當預設值取決於另一個 Question 的值時，就經常用到這種寫法。例如以下程式碼。
 
 ```
 oneof
@@ -426,11 +426,11 @@ numeric
 endnumeric;
 ```
 
-With this code you can see that reset to "standard storage" will result to `numeric` value change to `0x55` and reset to "manufacturing storage" will result to `numeric` value change to `0x33`.
+使用這段程式碼時，還原標準預設值會將 `numeric` 的值設為 `0x55`，還原製造預設值則會將 `numeric` 的值設為 `0x33`。
 
-Don't forget that the reference `name` should be defined before the actual `questionref(<name>)` usage.
+別忘了，必須先定義要引用的 `name`，才能使用 `questionref(<name>)`。
 
-If you look at the IFR now, you'll see that it is encoded in a completely different way:
+再次查看 IFR，會發現編碼方式完全不同。
 ```
     numeric
       ...
@@ -440,9 +440,9 @@ If you look at the IFR now, you'll see that it is encoded in a completely differ
 >000000B5: 40 04 02 00		// EFI_IFR_QUESTION_REF1
 ```
 
-You can see that the `Type` field in the `EFI_IFR_DEFAULT_2` structure in this case has `EFI_IFR_TYPE_OTHER` value.
+可以看到，`Type` 欄位位於 `EFI_IFR_DEFAULT_2` 結構中，本例的值為 `EFI_IFR_TYPE_OTHER`。
 
-In case you want to check IFR, here are defines for the `EFI_IFR_VALUE` and `EFI_IFR_QUESTION_REF1` opcodes:
+如果想核對 IFR，以下是 `EFI_IFR_VALUE` 和 `EFI_IFR_QUESTION_REF1` 兩個 opcode 的定義。
 ```
 EFI_IFR_VALUE
 
@@ -489,11 +489,11 @@ Description:
 Push the value of the question specified by QuestionId on to the expression stack
 ```
 
-# Default storages priority
+# Default Store 的優先順序
 
-What will happen if we use `resetbutton` to change settings to the default storage with `ID=0x5555`, but some element only has `default` statements for the storages with different IDs (e.g. `ID=0x3333` and `ID=0x4444`).
+假設用 `resetbutton` 還原 `ID=0x5555` 的 Default Store，但某個元素的 `default` 敘述只為其他 ID（例如 `ID=0x3333` 和 `ID=0x4444`）定義了預設值，結果會如何？
 
-Here is some code to picture the situation:
+以下程式碼示範這種情況。
 ```
 defaultstore FirstDefault,
   prompt      = STRING_TOKEN(FIRST_DEFAULT_PROMPT),
@@ -524,6 +524,6 @@ resetbutton
 endresetbutton;
 ```
 
-In this case `numeric` will get the value from the `defaultstore` with a lowest ID. In this case it is `FirstDefault` storage. So the element value would be set to `7`.
+本例的 `numeric` 會採用 ID 最小的 `defaultstore` 所提供的值。這裡是 `FirstDefault`，因此元素的值會設為 `7`。
 
-This is a general rule that helps to simplify the code. For example if you want to support manufacturing defaults which are differ from standard defaults only for couple of elements, you need to write extra code only for these elements.
+利用這項規則可以簡化程式碼。例如，如果製造預設值和標準預設值只有少數元素不同，就只需要為這些元素額外撰寫程式碼。

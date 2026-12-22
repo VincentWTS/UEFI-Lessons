@@ -1,10 +1,10 @@
-Before we start creating HII forms that would work with non-volatile UEFI variables (i.e. persistent across reboots), we need to check UEFI variable services one more time.
+在建立可存取非揮發性 UEFI 變數（重新開機後仍會保留）的 HII 表單之前，先複習 UEFI Variable Services。
 
-Up until now we've only checked already existing variables with the help of `gRT->GetVariable` and `gRT->GetNextVariableName` services.
+到目前為止，我們只用過 `gRT->GetVariable` 和 `gRT->GetNextVariableName` 服務來查看現有變數。
 
-Let's try to create an application that would create, change and delete our own custom UEFI variables.
+試著寫一個能建立、修改和刪除自訂 UEFI 變數的應用程式。
 
-For this task we will need `gRT->SetVariable` function:
+這次需要用到 `gRT->SetVariable` 函式。
 ```
 SetVariable()
 
@@ -33,7 +33,7 @@ DataSize 	The size in bytes of the Data buffer ... A size of zero causes the var
 Data 		The contents for the variable
 ```
 
-Now let's write a code for our application. It would give a user a possibility to create or delete custom UEFI variables. For the simplicity the variable value would be just a string supplied by user. Here is a help message for our application:
+接著撰寫應用程式，讓使用者可以建立或刪除自訂 UEFI 變數。為了簡化範例，變數值就用使用者提供的字串。以下是使用說明。
 
 ```
 VOID Usage()
@@ -51,14 +51,14 @@ VOID Usage()
 }
 ```
 
-You can see that when variable is created it is necessary to provide variable attributes. They can be a combination of the following flags:
-- `EFI_VARIABLE_NON_VOLATILE` - variable is persistent across reboots
-- `EFI_VARIABLE_BOOTSERVICE_ACCESS` - variable is available in the UEFI stage
-- `EFI_VARIABLE_RUNTIME_ACCESS` - variable is available in the OS stage (after the successfull `EFI_BOOT_SERVICES.ExitBootServices()` call)
+建立變數時必須指定屬性。屬性可以由下列旗標組合而成。
+- `EFI_VARIABLE_NON_VOLATILE` 表示重新開機後仍保留變數。
+- `EFI_VARIABLE_BOOTSERVICE_ACCESS` 表示在 UEFI 階段可以存取變數。
+- `EFI_VARIABLE_RUNTIME_ACCESS` 表示在作業系統階段（成功呼叫 `EFI_BOOT_SERVICES.ExitBootServices()` 後）可以存取變數。
 
-These flags are defined in the https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiMultiPhase.h with the several other flags that we wouldn't cover right now.
+這些旗標和本課暫不討論的其他旗標都定義在 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiMultiPhase.h
 
-With these 3 flags only the following combinations are allowed:
+只考慮這三個旗標時，允許的組合如下。
 
 | NV | BS | RT |
 |---|---|---|
@@ -68,7 +68,7 @@ With these 3 flags only the following combinations are allowed:
 |   | + | + |
 
 
-Sometimes in the code you could encounter variable attribute combinations like these (https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Include/Guid/VariableFormat.h):
+有時會在程式碼中看到這類變數屬性組合（<https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Include/Guid/VariableFormat.h>）。
 ```
 ///
 /// Variable Attribute combinations.
@@ -79,9 +79,9 @@ Sometimes in the code you could encounter variable attribute combinations like t
 ...
 ```
 
-But let's get back to our application. We would need to handle command arguments so it is better to create a shell application.
+回到應用程式。由於需要處理命令列參數，建議建立 Shell 應用程式。
 
-The code is pretty simple.
+程式碼很簡單。
 
 `UefiLessonsPkg/SetVariableExample/SetVariableExample.c`
 ```
@@ -176,15 +176,15 @@ INTN EFIAPI ShellAppMain(IN UINTN Argc, IN CHAR16 **Argv)
   ShellCEntryLib
 ```
 
-When `Argc==4`, we treat incoming arguments as inputs for the variable creation. We parse arguments and call `gRT->SetVariable` service.
+當 `Argc==4` 時，將傳入的參數視為建立變數所需的輸入。解析參數後，呼叫 `gRT->SetVariable` 服務。
 
-When `Argc==2`, it means that the user have supplied only the variable name and according to our help message we have to delete this variable. To do it we call `gRT->SetVariable` with a `DataSize` equal to 0.
+當 `Argc==2` 時，表示使用者只提供變數名稱。依照使用說明，此時應刪除該變數。呼叫 `gRT->SetVariable` 並將 `DataSize` 設為 0 即可。
 
-All the variables would be created under the `gEfiCallerIdGuid` GUID, which in our case means `bb2a829f-7943-4691-a03a-f1f48519d7e6`.
+所有變數都會建立在 `gEfiCallerIdGuid` 這個 GUID 下，本例的值為 `bb2a829f-7943-4691-a03a-f1f48519d7e6`。
 
-Build our application and copy it to the UEFI shared disk folder.
+建置應用程式，並複製到 UEFI 共用磁碟的資料夾。
 
-Don't forget to add `-drive if=pflash,format=raw,file=Build/OvmfX64/RELEASE_GCC5/FV/OVMF_VARS.fd` to the QEMU arguments:
+別忘了在 QEMU 參數中加入 `-drive if=pflash,format=raw,file=Build/OvmfX64/RELEASE_GCC5/FV/OVMF_VARS.fd`。
 ```
 qemu-system-x86_64 \
   -drive if=pflash,format=raw,readonly,file=Build/OvmfX64/RELEASE_GCC5/FV/OVMF_CODE.fd \
@@ -194,13 +194,13 @@ qemu-system-x86_64 \
   -nographic
 ```
 
-To look at the currently present UEFI variables we can use `dmpstore` command from the UEFI shell. This command has an option to print only variables associated with a particular guid. If we try to execute it right from the UEFI shell start we wouldn't get anything associated with our GUID:
+可以用 UEFI Shell 的 `dmpstore` 指令查看現有的 UEFI 變數。這個指令可指定只列出某個 GUID 下的變數。剛進入 UEFI Shell 時執行，應該查不到我們的 GUID 下有任何變數。
 ```
 FS0:\> dmpstore -guid bb2a829f-7943-4691-a03a-f1f48519d7e6
 dmpstore: No matching variables found. Guid BB2A829F-7943-4691-A03A-F1F48519D7E6
 ```
 
-Let's try to create a `MyVar` variable with a `Hello` content:
+試著建立 `MyVar` 變數，內容為 `Hello`。
 ```
 FS0:\> SetVariableExample.efi MyVar b "Hello"
 Variable MyVar was successfully changed
@@ -208,9 +208,9 @@ FS0:\> dmpstore -guid bb2a829f-7943-4691-a03a-f1f48519d7e6
 Variable BS 'BB2A829F-7943-4691-A03A-F1F48519D7E6:MyVar' DataSize = 0x0C
   00000000: 48 00 65 00 6C 00 6C 00-6F 00 00 00              *H.e.l.l.o...*
 ```
-You can indeed see that the variable was created.
+可以看到變數確實已經建立。
 
-You can try to change it:
+試著修改它。
 ```
 FS0:\> SetVariableExample.efi MyVar b "Hello World"
 Variable MyVar was successfully changed
@@ -219,7 +219,7 @@ Variable BS 'BB2A829F-7943-4691-A03A-F1F48519D7E6:MyVar' DataSize = 0x18
   00000000: 48 00 65 00 6C 00 6C 00-6F 00 20 00 57 00 6F 00  *H.e.l.l.o. .W.o.*
   00000010: 72 00 6C 00 64 00 00 00-                         *r.l.d...*
 ```
-Or delete it:
+或是刪除它。
 ```
 FS0:\> SetVariableExample.efi MyVar
 Variable MyVar was successfully deleted
@@ -227,14 +227,14 @@ FS0:\> dmpstore -guid bb2a829f-7943-4691-a03a-f1f48519d7e6
 dmpstore: No matching variables found. Guid BB2A829F-7943-4691-A03A-F1F48519D7E6
 ```
 
-You can see the proof that not all the combination of attributes are supported:
+以下結果證實，並非所有屬性組合都能使用。
 ```
 FS0:\> SetVariableExample.efi MyVar nr "Hello"
 Invalid Parameter
 ```
 
 
-Now let's create two variables with the different attributes: "NV+BS" and "BS"
+現在建立兩個變數，屬性分別為「NV+BS」和「BS」。
 ```
 FS0:\> SetVariableExample.efi MyPersistentVar nb "Persistent variable"
 Variable MyPersistentVar was successfully changed
@@ -249,7 +249,7 @@ Variable BS 'BB2A829F-7943-4691-A03A-F1F48519D7E6:MyVar' DataSize = 0x20
   00000000: 4D 00 65 00 6D 00 6F 00-72 00 79 00 20 00 76 00  *M.e.m.o.r.y. .v.*
   00000010: 61 00 72 00 69 00 61 00-62 00 6C 00 65 00 00 00  *a.r.i.a.b.l.e...*
 ```
-Restart QEMU and issue `dmpstore` command:
+重新啟動 QEMU，執行 `dmpstore` 指令。
 ```
 FS0:\> dmpstore -guid bb2a829f-7943-4691-a03a-f1f48519d7e6
 Variable NV+BS 'BB2A829F-7943-4691-A03A-F1F48519D7E6:MyPersistentVar' DataSize = 0x28
@@ -257,22 +257,22 @@ Variable NV+BS 'BB2A829F-7943-4691-A03A-F1F48519D7E6:MyPersistentVar' DataSize =
   00000010: 6E 00 74 00 20 00 76 00-61 00 72 00 69 00 61 00  *n.t. .v.a.r.i.a.*
   00000020: 62 00 6C 00 65 00 00 00-                         *b.l.e...*
 ```
-As you can see only the `MyPersistentVar` is present.
+可以看到只剩下 `MyPersistentVar`。
 
-Also your can check that is not possible to change attributes of an already created variable.
+也可以自行驗證，已建立的變數無法直接變更屬性。
 ```
 FS0:\> SetVariableExample.efi MyPersistentVar b "Persistent variable"
 Invalid Parameter
 ```
 
-`dmpstore` command also can be used to delete variable
+`dmpstore` 指令也能用來刪除變數。
 ```
 FS0:\> dmpstore -d -guid bb2a829f-7943-4691-a03a-f1f48519d7e6 MyPersistentVar
 Delete variable 'BB2A829F-7943-4691-A03A-F1F48519D7E6:MyPersistentVar': Success
 ```
 
-You can delete all the variables behind the GUID with a `dmpstore -d <GUID>` command.
+用 `dmpstore -d -guid <GUID>` 指令就能刪除該 GUID 下的所有變數。
 
-In our application the variable content is a simple string. But keep in mind that this is just an example. Often variables have complicated structures stored in them.
+本例的變數內容只是簡單的字串。實務上，變數裡常存放複雜的資料結構。
 
 

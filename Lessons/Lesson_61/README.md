@@ -1,6 +1,6 @@
-UEFI shell has a `dmpstore` command that helps to see content of UEFI variables.
+UEFI Shell 提供 `dmpstore` 指令，可用來查看 UEFI 變數的內容。
 
-If you'll look at the help of the `dmpstore` command you could see one more useful feature that this command presents. With this command it is possible to save UEFI variables to a file and load them back from such files:
+查看 `dmpstore` 的使用說明，會發現另一項實用功能。這個指令能將 UEFI 變數儲存到檔案，也能從檔案載回變數。
 ```
 FS0:\> dmpstore -?
 ...
@@ -11,9 +11,9 @@ DMPSTORE [-all | ([variable] [-guid guid])] [-l file]
   -l       - Loads and sets variables from a file.
 ...
 ```
-Let's try to use this mechanics to modify content of an existing UEFI variable. It can be a useful feature for the debug.
+試著用這個功能修改現有的 UEFI 變數。除錯時可能會用得上。
 
-In some earlier lesson we've created the `ShowBootVariables.efi` application that displays boot sources based on the content of UEFU boot variables:
+前面建立的 `ShowBootVariables.efi` 應用程式會依據 UEFI 開機變數的內容顯示開機來源。
 ```
 FS0:\> ShowBootVariables.efi
 Boot0000
@@ -33,7 +33,7 @@ UEFI QEMU HARDDISK QM00001
 PciRoot(0x0)/Pci(0x1,0x1)/Ata(0x0)
 ```
 
-One of the variables that were parsed in this application is a `BootOrder` variable. Just in case you forgot:
+應用程式解析的變數之一是 `BootOrder`。先複習一下它的定義。
 ```
 The BootOrder variable contains an array of UINT16’s that make up an ordered list of the Boot####
 options. The first element in the array is the value for the first logical boot option, the second element is
@@ -41,39 +41,39 @@ the value for the second logical boot option, etc. The BootOrder order list is u
 boot manager as the default boot order.
 ```
 
-Print the content of the BootOrder variable
+印出 BootOrder 變數的內容。
 ```
 FS0:\> dmpstore BootOrder
 Variable NV+RT+BS 'EFIGlobalVariable:BootOrder' DataSize = 0x08
   00000000: 00 00 01 00 02 00 03 00-                         *........*
 ```
-This means that the order is:
+這表示開機順序如下。
 ```
 Boot0000
 Boot0001
 Boot0002
 Boot0003
 ```
-Everything is like our `ShowBootVariables` application shows.
+結果與 `ShowBootVariables` 應用程式顯示的一致。
 
-With a help of the `dmpstore` command we can dump the content of a `BootOrder` variable to a file:
+用 `dmpstore` 指令把 `BootOrder` 變數的內容匯出到檔案。
 ```
 FS0:\> dmpstore BootOrder -s BootOrder.bin
 Save variable to file: BootOrder.bin.
 Variable NV+RT+BS '8BE4DF61-93CA-11D2-AA0D-00E098032B8C:BootOrder' DataSize = 0x08
 ```
 
-UEFI shell contains `hexedit` command in itself. With it we can see the content of a created file:
+UEFI Shell 內建 `hexedit` 指令，可以用來查看剛才建立的檔案。
 
 ![hexediti_1.png](hexedit_1.png?raw=true "BootOrder.bin before modifications")
 
-`hexedit` is a hex editor, you can see its help message with a `Ctrl+E` command:
+`hexedit` 是十六進位編輯器，按 `Ctrl+E` 可查看使用說明。
 
 ![hexedit_help.png](hexedit_help.png?raw=true "hexedit help")
 
-Exit help with `Ctrl-W`.
+按 `Ctrl-W` 離開說明畫面。
 
-`dmpstore` command represents each variable with a following structure in a file:
+`dmpstore` 在檔案中以下列結構儲存每個變數。
 ```
 {
   UINT32 NameSize;           // Size of the variable name in bytes
@@ -86,11 +86,11 @@ Exit help with `Ctrl-W`.
 }
 ```
 
-Here is a file content with a highlight for the structure fileds:
+以下在檔案內容中標出各結構欄位。
 
 ![bootorder.png](bootorder.png?raw=true "bootorder")
 
-Let's try to modify the file content changing the boot order to:
+試著修改檔案內容，將開機順序改成以下順序。
 ```
 Boot0001
 Boot0000
@@ -100,20 +100,20 @@ Boot0003
 
 ![hexedit_2.png](hexedit_2.png?raw=true "hexedit after modification")
 
-Type `Ctrl+Q` to quit and enter `y` to save our modifications.
+按 `Ctrl+Q` 離開，輸入 `y` 儲存變更。
 
-If you'll try to load the changed settings you would get an error:
+嘗試載入修改後的設定時，會收到錯誤訊息。
 ```
 FS0:\> dmpstore -l BootOrder.bin
 Load and set variables from file: BootOrder.bin.
 dmpstore: Incorrect file format.
 dmpstore: No matching variables found. Guid 8BE4DF61-93CA-11D2-AA0D-00E098032B8C
 ```
-This is happening because `UINT32 Crc` field of the record is not longer valid for the current record content.
+這是因為記錄中的 `UINT32 Crc` 欄位已經與目前的記錄內容不符。
 
-Let's create an application `UpdateDmpstoreDump` to update CRC fields in the `dmpstore` dumps.
+建立 `UpdateDmpstoreDump` 應用程式，更新 `dmpstore` 匯出檔中的 CRC 欄位。
 
-Once again as we would parse command shell arguments it is better to create a shell application. We would read and write files, therefore include `ShellLib` to the `LibraryClasses`:
+這次也要解析命令列參數，因此一樣建立 Shell 應用程式。由於會讀寫檔案，請將 `ShellLib` 加入 `LibraryClasses`。
 `UefiLessonsPkg/UpdateDmpstoreDump/UpdateDmpstoreDump.inf`:
 ```
 [Defines]
@@ -137,7 +137,7 @@ Once again as we would parse command shell arguments it is better to create a sh
   ShellLib
 ```
 
-In the `UefiLessonsPkg/UpdateDmpstoreDump/UpdateDmpstoreDump.c` we start from reading dump file name from the command argument and opening the file with read and write attributes:
+在 `UefiLessonsPkg/UpdateDmpstoreDump/UpdateDmpstoreDump.c` 中，先從命令列參數取得匯出檔名稱，再以可讀寫的模式開啟檔案。
 ```
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
@@ -183,7 +183,7 @@ INTN EFIAPI ShellAppMain(IN UINTN Argc, IN CHAR16 **Argv)
 }
 ```
 
-The dump file can have many records in itself and the size of a record is not a constant, but depends on the record fields. Therefore the only way to fix all record CRCs is to step throught the file records until the file end:
+匯出檔可以包含多筆記錄，每筆記錄的大小取決於欄位內容。要修正所有記錄的 CRC，就得逐筆處理到檔案結尾。
 ```
   UINT64 FileSize;
   Status = ShellGetFileSize(FileHandle, &FileSize);
@@ -198,7 +198,7 @@ The dump file can have many records in itself and the size of a record is not a 
   }
 ```
 
-Here is a code to read record data and calculate its CRC32. It is pretty similar to the one that `dmpstore` command has it its `LoadVariablesFromFilefunction` (https://github.com/tianocore/edk2/blob/master/ShellPkg/Library/UefiShellDebug1CommandsLib/DmpStore.c):
+以下程式碼會讀取記錄資料並計算 CRC32，寫法與 `dmpstore` 指令的 `LoadVariablesFromFilefunction` 函式很相似（<https://github.com/tianocore/edk2/blob/master/ShellPkg/Library/UefiShellDebug1CommandsLib/DmpStore.c>）。
 ```
 UINTN ToReadSize;
 UINT32 NameSize;
@@ -254,7 +254,7 @@ gBS->CalculateCrc32 (
 FreePool(Buffer);
 ```
 
-To calculate the CRC32 checksum here we use `EFI_BOOT_SERVICES.CalculateCrc32()` function:
+這裡用 `EFI_BOOT_SERVICES.CalculateCrc32()` 函式計算 CRC32 檢查碼。
 ```
 EFI_BOOT_SERVICES.CalculateCrc32()
 
@@ -279,7 +279,7 @@ Description:
 This function computes the 32-bit CRC for the data buffer specified by Data and DataSize. If the 32-bit CRC is computed, then it is returned in Crc32 and EFI_SUCCESS is returned.
 ```
 
-When we have our CRC32 checksum we can update file content with a help of a `ShellWriteFile` function:
+算出 CRC32 檢查碼後，用 `ShellWriteFile` 函式更新檔案內容。
 ```
 UINTN ToWriteSize = sizeof(Crc32);
 Status = ShellWriteFile(
@@ -295,30 +295,30 @@ if (EFI_ERROR(Status) || (ToWriteSize != sizeof(Crc32))) {
 FilePos += ToWriteSize;
 ```
 
-Build our application and use it on the `dmpstore` dump:
+建置應用程式，用它處理 `dmpstore` 匯出的檔案。
 ```
 FS0:\> UpdateDmpstoreDump.efi BootOrder.bin
 ```
 
-If you look at the file content again you would see that the CRC field has changed.
+再次查看檔案內容，可以看到 CRC 欄位已經改變。
 
 ![hexedit_3.png](hexedit_3.png?raw=true "hexedit after CRC modification")
 
-Now `dmpstore -l` would finish without errors:
+現在執行 `dmpstore -l` 就不會出錯了。
 ```
 FS0:\> dmpstore -l BootOrder.bin
 Load and set variables from file: BootOrder.bin.
 Variable NV+RT+BS '8BE4DF61-93CA-11D2-AA0D-00E098032B8C:BootOrder' DataSize = 0x08
 ```
 
-You can see that variable content was modified:
+可以看到變數內容已經更新。
 ```
 FS0:\> dmpstore BootOrder
 Variable NV+RT+BS 'EFIGlobalVariable:BootOrder' DataSize = 0x08
   00000000: 01 00 00 00 02 00 03 00-                         *........*
 ```
 
-You can also use our `ShowBootVariables.efi` application to see the changes:
+也可以用 `ShowBootVariables.efi` 應用程式查看變更。
 ```
 FS0:\> ShowBootVariables.efi
 Boot0001
@@ -339,16 +339,16 @@ PciRoot(0x0)/Pci(0x1,0x1)/Ata(0x0)
 ```
 __________________________
 
-We can also verify that our program works in case when there are multiple variables in the dump file.
+再來驗證匯出檔包含多個變數時，程式能否正常運作。
 
-Just in case you have some persistent variables from the previous lesson delete all the variables under our GUID with a `dmpstore -d -guid <GUID>` command:
+如果上一課留下了非揮發性變數，先用 `dmpstore -d -guid <GUID>` 指令刪除本例 GUID 下的所有變數。
 ```
 FS0:\> dmpstore -d -guid bb2a829f-7943-4691-a03a-f1f48519d7e6
 dmpstore: No matching variables found. Guid 7C04A583-9E3E-4F1C-AD65-E05268D0B4D1
 
 ```
 
-Create new variables and save them to a file:
+建立新變數並儲存到檔案。
 ```
 FS0:\> SetVariableExample.efi HelloVar nb "Hello World"
 Variable HelloVar was successfully changed
@@ -360,9 +360,9 @@ Variable NV+RT+BS 'BB2A829F-7943-4691-A03A-F1F48519D7E6:ByeVar' DataSize = 0x16
 Variable NV+BS 'BB2A829F-7943-4691-A03A-F1F48519D7E6:HelloVar' DataSize = 0x1A
 ```
 
-Use hexedit to modify `World` string in both records of a dump file. Here I've just increased each letter code with 1.
+用 hexedit 修改匯出檔中兩筆記錄的 `World` 字串。這裡把每個字母的字元碼都加 1。
 
-Before:
+修改前
 ```
 00000000 0E 00 00 00 14 00 00 00  42 00 79 00 65 00 56 00  ........B.y.e.V.
 00000010 61 00 72 00 00 00 9F 82  2A BB 43 79 91 46 A0 3A  a.r...??*?Cy?F?:
@@ -374,7 +374,7 @@ Before:
 00000070 48 00 65 00 6C 00 6C 00  6F 00 20 00 57 00 6F 00  H.e.l.l.o. .W.o.
 00000080 72 00 6C 00 64 00 00 00  97 82 10 13              r.l.d...??..
 ```
-After:
+修改後
 ```
 00000000 0E 00 00 00 14 00 00 00  42 00 79 00 65 00 56 00  ........B.y.e.V.
 00000010 61 00 72 00 00 00 9F 82  2A BB 43 79 91 46 A0 3A  a.r...??*?Cy?F?:
@@ -387,12 +387,12 @@ After:
 00000080 73 00 6D 00 65 00 00 00  97 82 10 13              s.m.e...??..
 ```
 
-Use our program to update checksums:
+執行我們的程式更新檢查碼。
 ```
 FS0:\> UpdateDmpstoreDump.efi MyVar.bin
 ```
 
-Now you can verify that our new dump indeed have changed both variables content:
+現在可以驗證，載入新的匯出檔後，兩個變數的內容確實都改變了。
 ```
 FS0:\> dmpstore -guid bb2a829f-7943-4691-a03a-f1f48519d7e6
 Variable NV+RT+BS 'BB2A829F-7943-4691-A03A-F1F48519D7E6:ByeVar' DataSize = 0x14
@@ -416,4 +416,4 @@ Variable NV+RT+BS 'BB2A829F-7943-4691-A03A-F1F48519D7E6:ByeVar' DataSize = 0x14
   00000010: 65 00 00 00                                      *e...*
 ```
 
-Keep in mind that if you change size of the variable data, you need to change the `UINT32 DataSize` field as well.
+請留意，如果變更了變數資料的大小，也要一併修改 `UINT32 DataSize` 欄位。

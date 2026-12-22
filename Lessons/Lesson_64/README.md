@@ -1,8 +1,8 @@
-# Create UEFI variable
+# 建立 UEFI 變數
 
-In our `efivarstore` we refer to a particular UEFI variable. HII subsystem can manage access to this variable, but it is necessary that this variable already exists in the system.
+我們在 `efivarstore` 中指定了特定的 UEFI 變數。HII 子系統可以管理這個變數的存取，但前提是系統中已經有這個變數。
 
-So let's create this variable in the driver entry point. To keep this variable between reboots we need to first check if the variable already exists with a help of a `gRT->GetVariable` call. And only if the variable is not present create one with a default value. This mechanics is used many times in the edk2 codebase.
+在 Driver 的 Entry Point 建立這個變數。為了讓設定在重新開機後仍能保留，要先呼叫 `gRT->GetVariable` 檢查變數是否存在，只有找不到時才用預設值建立。EDK II 原始碼中經常可以看到這種做法。
 ```
 #include <Library/UefiRuntimeServicesTableLib.h>
 #include <Library/BaseMemoryLib.h>
@@ -47,7 +47,7 @@ HIIFormCheckboxEntryPoint (
 }
 ```
 
-Check how variable is now created on driver load:
+檢查載入 Driver 時是否已經建立變數。
 ```
 FS0:\> dmpstore -guid ef2acc91-7b50-4ab9-ab67-2b04f8bc135e
 dmpstore: No matching variables found. Guid EF2ACC91-7B50-4AB9-AB67-2B04F8BC135E
@@ -58,14 +58,14 @@ Variable NV+BS 'EF2ACC91-7B50-4AB9-AB67-2B04F8BC135E:CheckboxValue' DataSize = 0
   00000000: 00                                               *.*
 ```
 
-You can restart OVMF and check that now the variable present in the system even without a loaded driver:
+重新啟動 OVMF 後可以確認，即使還沒載入 Driver，系統中依然有這個變數。
 ```
 FS0:\> dmpstore -guid ef2acc91-7b50-4ab9-ab67-2b04f8bc135e
 Variable NV+BS 'EF2ACC91-7B50-4AB9-AB67-2B04F8BC135E:CheckboxValue' DataSize = 0x01
   00000000: 00                                               *.*
 ```
 
-But our driver is not included in the boot process, it is an optional driver. So if the user truly wants to remove all the things connected to the driver we can add code to the `HIIFormCheckboxUnload` for the UEFI variable deletion:
+我們的 Driver 是選用的，開機時不會自動載入。若希望使用者能徹底移除與 Driver 相關的資源，可以在 `HIIFormCheckboxUnload` 加入刪除 UEFI 變數的程式碼。
 ```
 EFI_STATUS
 EFIAPI
@@ -104,7 +104,7 @@ HIIFormCheckboxUnload (
 }
 ```
 
-Let's verify our code. For the driver unload we can use shell `unload` command.
+來驗證程式碼。可以用 Shell 的 `unload` 指令卸載 Driver。
 ```
 FS0:\> unload -?
 Unloads a driver image that was already loaded.
@@ -131,13 +131,13 @@ EXAMPLES:
     Shell> unload 27
 ```
 
-As you can see from its help message we need to find the driver handle to unload it. And to do this we can use `dh` command. If you'll execute it after the driver load you'll see something like this at the end of the output:
+從使用說明可以得知，卸載前要先找出 Driver Handle。載入 Driver 後執行 `dh` 指令，輸出末尾會看到類似以下的內容。
 ```
 FS0:\> dh
 ...
 A9: ImageDevicePath(..xFBFC1)/\HIIFormCheckbox.efi) LoadedImage(\HIIFormCheckbox.efi)
 ```
-So nn this particular case the driver handle number is `A9`:
+在本例中，Driver Handle 編號是 `A9`。
 ```
 FS0:\> unload A9
 Unload - Handle [688E218].  [y/n]?
@@ -145,17 +145,17 @@ y
 Unload - Handle [688E218] Result Success.
 ```
 
-After that UEFI variable would be deleted:
+卸載後，UEFI 變數也會被刪除。
 ```
 FS0:\> dmpstore -guid ef2acc91-7b50-4ab9-ab67-2b04f8bc135e
 dmpstore: No matching variables found. Guid EF2ACC91-7B50-4AB9-AB67-2B04F8BC135E
 ```
 
-Ok, all works fine, but what is about our form? Unfortunately this is not enough for the checkbox to function correctly. The form wouldn't let to submit itself with the same error message. We need to do one more thing.
+變數的建立和刪除都正常了，表單呢？核取方塊仍然無法正常運作，提交表單時會看到相同的錯誤訊息。還差最後一步。
 
-# Add Device Path
+# 加入 Device Path
 
-If you'll look at the output of our `ShowHII.efi` application you might notice that every `PackageList` that has a `FORMS` package also has a `DEVICE_PATH` package. For example:
+查看 `ShowHII.efi` 應用程式的輸出時，可以注意到每個 `PackageList` 只要包含 `FORMS` Package，也會有 `DEVICE_PATH` Package。以下是一個例子。
 ```
 PackageList[9]: GUID=D9DCC5DF-4007-435E-9098-8970935504B2; size=0x855
         Package[0]: type=FORMS; size=0x1F6
@@ -163,9 +163,9 @@ PackageList[9]: GUID=D9DCC5DF-4007-435E-9098-8970935504B2; size=0x855
         Package[2]: type=DEVICE_PATH; size=0x1C
         Package[3]: type=END; size=0x4
 ```
-This is not an accident. It is necessary to provide device path along with a form for the HII subsystem to function correctly. This is the last thing that we need to do for our checkbox form.
+這是有原因的。要讓本例的 HII 子系統正常運作，必須一併提供表單和 Device Path。這就是核取方塊表單還缺的最後一步。
 
-As you might remember there are several possible types of the DevicePath nodes:
+還記得 Device Path 節點有好幾種類型嗎？
 ```
 typedef struct {
   UINT8    Type;    ///< 0x01 Hardware Device Path.
@@ -180,9 +180,9 @@ typedef struct {
   UINT8    Length[2];
 } EFI_DEVICE_PATH_PROTOCOL;
 ```
-And every type has several subtypes. A combination of the `type + subtype` defines a structure of an actual data that follows. All the data formatting is strictly defined by the UEFI spec. But some types leave a possibility for the vendor to provide its own custom structures in the Device Path. Off course edk2 lib wouldn't be able to print your special path, but at least it wouldn't fail on it, since the library can simply skip the unknown DeviceNode using the `EFI_DEVICE_PATH_PROTOCOL.Length` field.
+每個類型又有多個子類型。`type + subtype` 的組合決定後續資料的結構。UEFI 規格明確定義了資料格式，部分類型也允許廠商在 Device Path 中加入自訂結構。EDK II Library 雖然無法完整印出自訂路徑的內容，仍可以依據 `EFI_DEVICE_PATH_PROTOCOL.Length` 欄位跳過未知的 Device Node，繼續處理。
 
-All this is possible because of special SubTypes like:
+能這樣做，靠的是以下幾種特殊的 SubType。
 ```
 #define HW_VENDOR_DP  0x04	// vendor subtype for the Hardware Device Path type
 
@@ -191,7 +191,7 @@ All this is possible because of special SubTypes like:
 #define MEDIA_VENDOR_DP  0x03   // vendor subtype for the Media Device Path type
 ```
 
-In every case vendor supplies special GUID that would define a data that follows (https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/DevicePath.h):
+各種情況下，廠商都會提供專用的 GUID，識別後續資料的格式（<https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/DevicePath.h>）。
 ```
 ///
 /// The Vendor Device Path allows the creation of vendor-defined Device Paths. A vendor must
@@ -210,11 +210,11 @@ typedef struct {
 } VENDOR_DEVICE_PATH;
 ```
 
-Device paths for forms in the edk2 codebase are represented with this method. Usually `HARDWARE_DEVICE_PATH` and `HW_VENDOR_DP` are used as Type and SubType for such vendor node.
+EDK II 原始碼中的表單也用這種方式表示 Device Path。這類廠商自訂節點通常以 `HARDWARE_DEVICE_PATH` 和 `HW_VENDOR_DP` 分別作為 Type 和 SubType。
 
-With this in mind let's create our own device path. Our special device node would have `Guid = FORMSET_GUID`. This is not mandatory, our path can have its own GUID, I just don't want to produce unnecessary amount of GUIDs.
+依照這個做法來建立自己的 Device Path。自訂節點採用 `Guid = FORMSET_GUID`。這條路徑也可以有專屬的 GUID，這裡只是為了避免產生太多 GUID。
 
-Our special GUID would define a Device Path node with no valuable data, so we can statically define full Device Path structure as this:
+本例的 GUID 代表一個沒有額外資料的 Device Path 節點，因此可以靜態定義完整的 Device Path 結構。
 ```
 #pragma pack(1)
 ///
@@ -250,9 +250,9 @@ HII_VENDOR_DEVICE_PATH  mHiiVendorDevicePath = {
 ```
 
 
-Now we need to install `EFI_DEVICE_PATH_PROTOCOL` to our driver. As you might remember `InstallProtocolInterface` is now considered obsolete, so let's use `InstallMultipleProtocolInterfaces`.
+現在要為 Driver 安裝 `EFI_DEVICE_PATH_PROTOCOL`。還記得 `InstallProtocolInterface` 已經過時了嗎？這裡改用 `InstallMultipleProtocolInterfaces`。
 
-API remainder:
+先複習 API。
 ```
 EFI_BOOT_SERVICES.InstallMultipleProtocolInterfaces()
 
@@ -281,7 +281,7 @@ Handle. If Handle is NULL on entry, then a new handle will be allocated. The pai
 removed in order from the variable argument list until a NULL protocol GUID value is found.
 ```
 
-So let's declare `EFI_HANDLE mDriverHandle` for our driver and install our device path to it. 
+為 Driver 宣告 `EFI_HANDLE mDriverHandle`，並在這個 Handle 上安裝 Device Path。
 ```
 EFI_HANDLE      mDriverHandle = NULL;
 
@@ -309,7 +309,7 @@ HIIFormCheckboxEntryPoint (
 }
 ```
 
-Don't forget to uninstall protocol in the driver unload:
+別忘了在卸載 Driver 時移除 Protocol。
 ```
 EFI_STATUS
 EFIAPI
@@ -330,7 +330,7 @@ HIIFormCheckboxUnload (
 }
 ```
 
-Let's verify that everything work correctly. With the help of `dh` command we can see that now our driver creates another handle with a `DevicePath` protocol installed:
+來驗證結果。用 `dh` 指令可以看到，Driver 現在會另外建立一個 Handle，並在上面安裝 `DevicePath` Protocol。
 ```
 FS0:\> load HIIFormCheckbox.efi
 Image 'FS0:\HIIFormCheckbox.efi' loaded at 6887000 - Success
@@ -340,7 +340,7 @@ A8: Shell ShellParameters SimpleTextOut ImageDevicePath(..9E3E-4F1C-AD65-E05268D
 A9: ImageDevicePath(..xFBFC1)/\HIIFormCheckbox.efi) LoadedImage(\HIIFormCheckbox.efi)
 AA: DevicePath(..7B50-4AB9-AB67-2B04F8BC135E))
 ```
-And on driver unload both handles uninstalled successfully:
+卸載 Driver 後，兩個 Handle 也都順利移除了。
 ```
 FS0:\> unload a9
 Unload - Handle [688D818].  [y/n]?
@@ -352,7 +352,7 @@ A8: Shell ShellParameters SimpleTextOut ImageDevicePath(..9E3E-4F1C-AD65-E05268D
 ```
 
 
-Now we need to actually add `Device Path Package` to the HII Database. Remember Packages and Package Lists in the HII Database?
+現在要將 `Device Path Package` 加入 HII Database。還記得 HII Database 中的 Package 和 Package List 嗎？
 ```
 typedef struct _EFI_HII_DEVICE_PATH_PACKAGE {
  EFI_HII_PACKAGE_HEADER Header;
@@ -363,9 +363,9 @@ Header 		The standard package header, where Header.Type = EFI_HII_PACKAGE_DEVICE
 DevicePath	The Device Path description associated with the driver handle that provided the content sent to the HII database.
 ```
 
-Fortunately the `HiiAddPackages` from the `HiiLib` that we constantly use to register forms and strings can easily be used to install Device Path as well. All we need to do is to provide `EFI_HANDLE` with the `EFI_DEVICE_PATH_PROTOCOL` installed (which we already have created).
+我們經常用來註冊表單和字串的 `HiiAddPackages` 函式來自 `HiiLib`，也能用來安裝 Device Path。只要傳入已安裝 Device Path Protocol 的 `EFI_HANDLE` 即可。我們剛才已經為它安裝了 `EFI_DEVICE_PATH_PROTOCOL`。
 
-Take a look at `HiiAddPackages` description again and pay attention to the highlighted argument:
+再看一次 `HiiAddPackages` 的說明，特別留意標示的引數。
 
 https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Include/Library/HiiLib.h
 
@@ -411,7 +411,7 @@ HiiAddPackages (
 ;
 ```
 
-Before that we've always used `NULL` in place of the `DeviceHandle` argument. So all we need to do now is to make this patch:
+先前一律傳入 `NULL` 作為 `DeviceHandle` 引數。現在只要做以下修改。
 ```
 mHiiHandle = HiiAddPackages(
                &gEfiCallerIdGuid,
@@ -423,9 +423,9 @@ mHiiHandle = HiiAddPackages(
                );
 ```
 
-Now our form should work correctly.
+這樣表單應該就能正常運作了。
 
-But before testing let's do one more thing. Our static device path includes `FORMSET_GUID` in itself. So we can simplify `GetVariable`/`SetVariable` code a little bit. Instead of creating and referencing local `EFI_GUID Guid = FORMSET_GUID` variables we can simple use `&mHiiVendorDevicePath.VendorDevicePath.Guid`:
+測試前再做一項調整。靜態定義的 Device Path 已經包含 `FORMSET_GUID`，因此可以簡化 `GetVariable` 和 `SetVariable` 的程式碼。省去建立和引用區域 `EFI_GUID Guid = FORMSET_GUID` 變數的步驟，直接使用 `&mHiiVendorDevicePath.VendorDevicePath.Guid` 即可。
 
 ```
 - EFI_GUID Guid = FORMSET_GUID;
@@ -439,18 +439,18 @@ But before testing let's do one more thing. Our static device path includes `FOR
               &EfiVarstore);
 ```
 
-Ok, now it is time to build and verify that everything works correctly now.
+現在建置並驗證各項功能。
 ```
 FS0:\> load HIIFormCheckbox.efi
 Image 'FS0:\HIIFormCheckbox.efi' loaded at 683A000 - Success
 FS0:\> DisplayHIIByGuid.efi 771A4631-43BA-4852-9593-919D9DE079F1
 ```
 
-By default checkbox would be unchecked. But now you can successfully modify it and save it.
-You can verify that your change is persistent. If you reboot OVMF and load our driver once again you'll see that now form starts with the checkbox in a checked state.
+核取方塊預設未勾選。現在已經可以變更並儲存勾選狀態。
+試著勾選後儲存，重新啟動 OVMF 並再次載入 Driver。開啟表單時，核取方塊仍會保持勾選。
 
 ![CheckboxWithVarstore5](CheckboxWithVarstore5.png?raw=true "CheckboxWithVarstore5")
 
-But if you unload our driver manually the code in our application would delete UEFI variable. So when you load it again the checkbox would in the default empty state.
+如果手動卸載 Driver，程式就會刪除 UEFI 變數。下次載入時，核取方塊會回到預設的未勾選狀態。
 
 ![CheckboxWithVarstore1](CheckboxWithVarstore1.png?raw=true "CheckboxWithVarstore1")

@@ -1,26 +1,26 @@
-In this lesson we will look at several built-in VFR conditionals.
+本課介紹幾種 VFR 內建的條件敘述。
 
-Before we go deep into these new keywords, let's look one more time at our form:
+深入了解這些新關鍵字之前，再看一次目前的表單。
 
 ![Before](Before.png?raw=true "Before")
 
-Remember it as a reference as we would change the look of our form in this lesson.
+本課會改變表單的外觀，請記住這個畫面，方便稍後比較。
 
-Also each of the built-in\`s in this lesson works with a conditional statement. But we want to show how the element works, so we would simply use a constant `TRUE` in the place of a conditional.
+本課的每種內建敘述都需要條件運算式。為了直接展示各元素的效果，範例一律用常數 `TRUE` 作為條件。
 
 # suppressif
 
-The suppress tag causes the nested objects to be hidden from the user if the expression appearing as the
-first nested object evaluates to TRUE.
+如果第一個巢狀物件的運算式求值結果為 TRUE，
+suppress 標記就會隱藏內部的物件，讓使用者看不到它們。
 
-Opcode for this operation is:
+這項操作的 opcode 如下。
 ```
 #define EFI_IFR_SUPPRESS_IF_OP 0x0a
 ```
 
-VFR token definition can be found under a link https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/211_vfr_form_definition#2.11.7.3-vfr-statement-suppressif-definition
+VFR Token 的定義請參閱 https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/211_vfr_form_definition#2.11.7.3-vfr-statement-suppressif-definition
 
-As an example let's suppress our `orderedlist` element:
+以隱藏 `orderedlist` 元素為例。
 ```
 suppressif TRUE;
     orderedlist
@@ -29,19 +29,19 @@ suppressif TRUE;
 endif;
 ```
 
-After that the form would look like this:
+修改後的表單如下。
 
 ![SuppressIf](SuppressIf.png?raw=true "SuppressIf")
 
-So the element simply has become invisible for the user.
+使用者已經看不到這個元素了。
 
-One more use of `suppressif` is in the fact that you can hide options inside the question.
+`suppressif` 也可以用來隱藏 Question 中的個別選項。
 
-For example currently our `oneof` question looks like this:
+例如，目前的 `oneof` Question 如下。
 
 ![SuppressIf_oneof1](SuppressIf_oneof1.png?raw=true "SuppressIf_oneof1")
 
-But adding `suppressif` to the option 3:
+在第 3 個選項外加上 `suppressif`。
 ```
 oneof
   varid = FormData.OneOfValue,
@@ -55,23 +55,23 @@ oneof
 endoneof;
 ```
 
-Would hide it for the selection:
+這個選項就不會出現在清單中。
 
 ![SuppressIf_oneof2](SuppressIf_oneof2.png?raw=true "SuppressIf_oneof2")
 
 # grayoutif
 
-All nested statements or questions will be grayed out (not selectable and visually distinct) if the expression appearing as the first nested object evaluates to TRUE.
+如果第一個巢狀物件的運算式求值結果為 TRUE，內部的所有敘述或 Question 都會呈現灰色，外觀與其他項目不同，也無法選取。
 
-Opcode for this operation is:
+這項操作的 opcode 如下。
 ```
 #define EFI_IFR_GRAY_OUT_IF_OP 0x19
 ```
 
-VFR token definition can be found under a link https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/211_vfr_form_definition#2.11.7.4-vfr-statement-grayoutif-definition
+VFR Token 的定義請參閱 https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/211_vfr_form_definition#2.11.7.4-vfr-statement-grayoutif-definition
 
 
-As an example let's grayout our `orderedlist` element:
+試著讓 `orderedlist` 元素變成灰色。
 ```
 grayoutif TRUE;
     orderedlist
@@ -80,22 +80,22 @@ grayoutif TRUE;
 endif;
 ```
 
-As a result the element becomes unselectable like subtitle:
+這個元素就會像副標題一樣無法選取。
 
 ![GrayoutIf](GrayoutIf.png?raw=true "GrayoutIf")
 
 # disableif
 
-All nested statements, questions, options or expressions will not be processed if the expression appearing as the first nested object evaluates to TRUE.
+如果第一個巢狀物件的運算式求值結果為 TRUE，就會略過內部的所有敘述、Question、選項和運算式。
 
-Opcode for this operation is:
+這項操作的 opcode 如下。
 ```
 #define EFI_IFR_DISABLE_IF_OP 0x1E
 ```
 
-VFR token definition can be found under a link https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/211_vfr_form_definition#2.11.7.2-vfr-statement-disalbeif-definition
+VFR Token 的定義請參閱 https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/211_vfr_form_definition#2.11.7.2-vfr-statement-disalbeif-definition
 
-As an example let's disable our `orderedlist` element:
+試著停用 `orderedlist` 元素。
 ```
 disableif TRUE;
     orderedlist
@@ -104,23 +104,23 @@ disableif TRUE;
 endif
 ```
 
-With this condition our form looks like in a `suppressif` example, the element is simply not present in the view:
+在這個條件下，表單外觀和 `suppressif` 範例相同，畫面上看不到這個元素。
 
 ![DisableIf](DisableIf.png?raw=true "DisableIf")
 
 # warningif
 
-Creates a validation expression and warning message for a question.
+為 Question 建立驗證運算式和警告訊息。
 
-Opcode for this operation is:
+這項操作的 opcode 如下。
 ```
 #define EFI_IFR_WARNING_IF_OP 0x63
 ```
 
-VFR token definition can be found under a link https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/211_vfr_form_definition#2.11.6.1.7-vfr-question-tag-warningif-definition-vfrstatement
+VFR Token 的定義請參閱 https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/211_vfr_form_definition#2.11.6.1.7-vfr-question-tag-warningif-definition-vfrstatement
 
 
-This built-in is supposed to be used inside a question. Let's add it to the `orderedlist`:
+這個內建敘述要放在 Question 裡。將它加入 `orderedlist`。
 ```
 orderedlist
   varid = FormData.OrderedListValue,
@@ -136,18 +136,18 @@ orderedlist
 endlist;
 ```
 
-Add new string to the `UefiLessonsPkg/HIIFormDataElements/Strings.uni`
+在 `UefiLessonsPkg/HIIFormDataElements/Strings.uni` 加入新字串。
 ```
 #string WARNING_IF_PROMPT      #language en-US  "WarningIf prompt"
 ```
 
-The warning message appear when you change the variable and hit `enter`:
+變更變數後按 `enter`，就會顯示警告訊息。
 
 ![WarningIf](WarningIf.png?raw=true "WarningIf")
 
-But it is important to notice, that you can ignore the warning and still save the updated data with `F10`.
+請注意，即使忽略警告，仍然可以按 `F10` 儲存變更後的資料。
 
-With `warningif` it is possible to set timeout value for the warning message:
+`warningif` 可以設定警告訊息的顯示時間。
 ```
 warningif
   prompt = STRING_TOKEN(WARNING_IF_PROMPT),
@@ -156,22 +156,22 @@ warningif
 endif;
 ```
 
-In this case warning will dissapear after 5 seconds (or earlier if user presses a kay to acknowledge change). The ticking timer will be displayed on the popup window:
+本例的警告會在 5 秒後消失，使用者也可以提早按鍵確認變更。彈出視窗中會顯示倒數計時。
 
 ![WarningIf_timeout](WarningIf_timeout.png?raw=true "WarningIf_timeout")
 
 # nosubmitif
 
-Creates a conditional expression which will be evaluated when the form is submitted. If the conditional evaluates to TRUE, then the error message Error will be displayed to the user and the user will be prevented from submitting the form.
+建立一個在提交表單時才求值的條件運算式。若結果為 TRUE，就會顯示 Error 指定的錯誤訊息，並阻止使用者提交表單。
 
-Opcode for this operation is:
+這項操作的 opcode 如下。
 ```
 #define EFI_IFR_NO_SUBMIT_IF_OP 0x10
 ```
 
-VFR token definition can be found under a link https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/211_vfr_form_definition#2.11.6.1.2-vfr-question-tag-nosubmitif-definition
+VFR Token 的定義請參閱 https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/211_vfr_form_definition#2.11.6.1.2-vfr-question-tag-nosubmitif-definition
 
-This built-in is supposed to be used inside a question. Let's add it to the `orderedlist`:
+這個內建敘述要放在 Question 裡。將它加入 `orderedlist`。
 ```
 orderedlist
   varid = FormData.OrderedListValue,
@@ -187,27 +187,27 @@ orderedlist
 endlist;
 ```
 
-Add new string to the `UefiLessonsPkg/HIIFormDataElements/Strings.uni`
+在 `UefiLessonsPkg/HIIFormDataElements/Strings.uni` 加入新字串。
 ```
 #string NOSUBMIT_IF_PROMPT     #language en-US  "NoSubmitIf prompt"
 ```
 
-With this code you can still change the variable and hit `enter` and the form would display updated value with `Configuration changed` message. But the form submit (`F10`) would fail. It is not possible to save variable if `nosubmitif` condition evaluates to `TRUE`.
+使用這段程式碼後，仍然可以修改變數並按 `enter`。表單會顯示新值和 `Configuration changed` 訊息，但提交表單（`F10`）時會失敗。只要 `nosubmitif` 條件的求值結果為 `TRUE`，就無法儲存變數。
 
 ![NosubmitIf](NosubmitIf.png?raw=true "NosubmitIf")
 
 # inconsistentif
 
-Creates a validation expression and error message for a question. The user should not be allowed to submit the results of a form inconsistency.
+為 Question 建立驗證運算式和錯誤訊息。表單內容不一致時，應阻止使用者提交結果。
 
-VFR token definition can be found under a link https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/211_vfr_form_definition#2.11.6.1.1-vfr-question-tag-inconsistentif-definition
+VFR Token 的定義請參閱 https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/211_vfr_form_definition#2.11.6.1.1-vfr-question-tag-inconsistentif-definition
 
-Opcode for this operation is:
+這項操作的 opcode 如下。
 ```
 #define EFI_IFR_INCONSISTENT_IF_OP 0x011
 ```
 
-This built-in is supposed to be used inside a question. Let's add it to the `orderedlist`:
+這個內建敘述要放在 Question 裡。將它加入 `orderedlist`。
 ```
 orderedlist
   varid = FormData.OrderedListValue,
@@ -223,11 +223,11 @@ orderedlist
 endlist;
 ```
 
-Add new string to the `UefiLessonsPkg/HIIFormDataElements/Strings.uni`
+在 `UefiLessonsPkg/HIIFormDataElements/Strings.uni` 加入新字串。
 ```
 #string INCONSISTENT_IF_PROMPT #language en-US  "InconsistentIf prompt"
 ```
 
-This code won't allow to change a variable to the value when `inconsistentif` evaluates to TRUE. Form will simply show popup message and won't change values.
+如果新值會讓 `inconsistentif` 的求值結果為 TRUE，表單就會立即跳出訊息並保留原值。
 
 ![InconsistentIf](InconsistentIf.png?raw=true "InconsistentIf")

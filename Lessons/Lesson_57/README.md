@@ -1,15 +1,15 @@
-The main purpose of HII is to present to the user configuration menus to control UEFI settings.
+HII 的主要用途是提供設定選單，讓使用者調整 UEFI 設定。
 
-We've already covered HII strings and HII fonts. Now it is time to talk about HII forms - the final element, that glues everything together.
+前面介紹過 HII 字串和字型。現在來看整合這些元素的最後一環，也就是 HII 表單。
 
-The data in HII form packages is encoded in a special IFR format where IFR stands for the Internal Form Representation. It is not easy to construct forms packages by hand, as IFR is not very human readable. It is a series of operational codes (opcodes), and its parsing process can be very tedious.
+HII Form Package 的資料採用 IFR（Internal Form Representation）格式。IFR 由一連串操作碼（opcode）組成，閱讀和解析都很費工，因此很難手動建立 Form Package。
 
-To ease things EDKII offers a way to write HII forms in a special human friendly language called VFR. Here VFR stands for Visual Form Representation (opposed to Internal Form Representation) and its specification can be found under the https://edk2-docs.gitbook.io/edk-ii-vfr-specification/
-EDKII has a special utility called `VfrCompile` to transorm VFR code to C arrays with IFR opcodes https://github.com/tianocore/edk2/tree/master/BaseTools/Source/C/VfrCompile
+為了方便撰寫 HII 表單，EDK II 提供了較容易閱讀的 VFR 語言。VFR 是 Visual Form Representation 的縮寫，與 Internal Form Representation 相對。規格請參閱 https://edk2-docs.gitbook.io/edk-ii-vfr-specification/
+EDK II 提供 `VfrCompile` 工具，將 VFR 程式碼轉換成含有 IFR opcode 的 C 陣列。原始碼見 https://github.com/tianocore/edk2/tree/master/BaseTools/Source/C/VfrCompile
 
-Let's try to create an application that would show us a simple form.
+試著寫一個能顯示簡單表單的應用程式。
 
-Create new `HIISimpleForm` application with a HiiLib.
+建立使用 HiiLib 的 `HIISimpleForm` 應用程式。
 ```
 [Defines]
   INF_VERSION                    = 1.25
@@ -47,14 +47,14 @@ UefiMain (
   return EFI_SUCCESS;
 }
 ```
-Add it to the DSC file UefiLessonsPkg/UefiLessonsPkg.dsc:
+將它加入 DSC 檔案 UefiLessonsPkg/UefiLessonsPkg.dsc。
 ```
 [Components]
   ...
   UefiLessonsPkg/HIISimpleForm/HIISimpleForm.inf
 ```
 
-And this is our first VFR `UefiLessonsPkg/HIISimpleForm/Form.vfr`:
+以下是第一個 VFR 檔案 `UefiLessonsPkg/HIISimpleForm/Form.vfr`。
 ```
 #define HIISIMPLEFORM_FORMSET_GUID  {0xef2acc91, 0x7b50, 0x4ab9, {0xab, 0x67, 0x2b, 0x4, 0xf8, 0xbc, 0x13, 0x5e}}
 
@@ -65,15 +65,15 @@ formset
 endformset;
 ```
 
-Everything in VFR must be encoded inside the `formset` component. This component starts with the `formset` keyword and ends with the `endformset` keyword. The `formset` component must have the 3 mandatory fields: `guid`, `title` and `help`.
+VFR 的內容都要寫在 `formset` 元件內。這個元件以 `formset` 關鍵字開頭，以 `endformset` 關鍵字結尾。`formset` 有三個必填欄位，分別是 `guid`、`title` 和 `help`。
 
-We can encode `guid` either in place:
+可以直接填入 `guid` 的值。
 ```
 guid     = {0xef2acc91, 0x7b50, 0x4ab9, {0xab, 0x67, 0x2b, 0x4, 0xf8, 0xbc, 0x13, 0x5e}}
 ```
-Or with a help of a define statement which is similar to C syntax like we did above.
+也可以像上例一樣，用類似 C 語法的 define 敘述來定義。
 
-The `title` and `help` fields should contain string IDs of the strings. Therefore to get them we use `STRING_TOKEN(...)`, and the strings itself should be encoded in the UNI file (in our case `UefiLessonsPkg/HIISimpleForm/Strings.uni`):
+`title` 和 `help` 欄位要填入字串 ID。我們用 `STRING_TOKEN(...)` 取得 ID，並在 UNI 檔案（本例為 `UefiLessonsPkg/HIISimpleForm/Strings.uni`）中定義字串。
 ```
 #langdef en-US "English"
 
@@ -81,7 +81,7 @@ The `title` and `help` fields should contain string IDs of the strings. Therefor
 #string HIISIMPLEFORM_FORMSET_HELP           #language en-US  "This is a very simple formset"
 ```
 
-The `title` and `help` fields would be visible if our formset would be included into another formset. For example look at the https://github.com/tianocore/edk2/blob/master/OvmfPkg/PlatformDxe/PlatformForms.vfr:
+當其他 Formset 引用這個 Formset 時，就會顯示 `title` 和 `help` 欄位。請看 https://github.com/tianocore/edk2/blob/master/OvmfPkg/PlatformDxe/PlatformForms.vfr
 ```
 formset
   guid  = OVMF_PLATFORM_CONFIG_GUID,
@@ -90,18 +90,18 @@ formset
   ...
 endformset;
 ```
-And https://github.com/tianocore/edk2/blob/master/OvmfPkg/PlatformDxe/Platform.uni
+以及 https://github.com/tianocore/edk2/blob/master/OvmfPkg/PlatformDxe/Platform.uni
 ```
 #langdef en-US "English"
 
 #string STR_FORMSET_TITLE        #language en-US "OVMF Platform Configuration"
 #string STR_FORMSET_HELP         #language en-US "Change various OVMF platform settings."
 ```
-This would produce this output in the BIOS menu:
+在 BIOS 選單中會看到以下畫面。
 
 ![Formset_title_help](Formset_title_help.png?raw=true "Formset_title_help")
 
-Okay, now that we have VFR and UNI files it is time to publish our form to the HII. Add VFR and UNI files to the `Sources` section in the `UefiLessonsPkg/HIISimpleForm/HIISimpleForm.inf`:
+有了 VFR 和 UNI 檔案，就可以將表單發布到 HII。請將這兩個檔案加入 `UefiLessonsPkg/HIISimpleForm/HIISimpleForm.inf` 的 `Sources` 區段。
 ```
 [Sources]
   ...
@@ -109,7 +109,7 @@ Okay, now that we have VFR and UNI files it is time to publish our form to the H
   Form.vfr
 ```
 
-Here is a code that would populate our form and its strings to the HII database `UefiLessonsPkg/HIISimpleForm/HIISimpleForm.c`:
+以下是 `UefiLessonsPkg/HIISimpleForm/HIISimpleForm.c` 的程式碼，負責將表單和字串加入 HII Database。
 ```
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
@@ -140,10 +140,10 @@ UefiMain (
 }
 ```
 
-As you can see here we use `FormBin` array to publish our form data. EDKII build system generates HII form package from every VFR file, and puts its data into the `<VFR name>Bin` array. Like with the UNI files this array is prependend with a 4-byte packages size header. Therefore it can be use with `HiiAddPackages` library function as-is.
-Also as this array would be declared in the autogenerated *.c file (and not in *.h file), we also need to declare it as an `extern` in our file.
+這裡用 `FormBin` 陣列發布表單資料。EDK II 建置系統會為每個 VFR 檔案產生一個 HII Form Package，並把資料放進 `<VFR name>Bin` 陣列。與 UNI 檔案一樣，陣列開頭有 4 個位元組的標頭，記錄 Package 大小，因此可直接交給 `HiiAddPackages` 函式使用。
+由於建置系統會在自動產生的 `*.c` 檔案中定義陣列，對應的 `*.h` 裡沒有宣告，我們還得在自己的檔案中用 `extern` 宣告它。
 
-But let's see it ourself. Build module and look at the `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIISimpleForm/HIISimpleForm/DEBUG/Form.c`
+實際建置 Module，再查看 `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIISimpleForm/HIISimpleForm/DEBUG/Form.c`
 ```
 unsigned char FormBin[] = {
   // ARRAY LENGTH
@@ -164,7 +164,7 @@ unsigned char FormBin[] = {
 };
 ```
 
-Build system also produces one more interesting file. Look at the content of the `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIISimpleForm/HIISimpleForm/DEBUG/Form.lst`:
+建置系統還會產生另一個值得一看的檔案。請查看 `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIISimpleForm/HIISimpleForm/DEBUG/Form.lst`
 ```
 //
 //  VFR compiler version  2.01 (UEFI 2.4) Developer Build based on Revision: Unknown
@@ -190,13 +190,13 @@ endformset;
 
 Total Size of all record is 0x00000035
 ```
-Here you can see how the `PACKAGE DATA` part in the `FormBin` array is constructed from the IFR opcodes with some comments about relations to the responsible VFR code.
+從這裡可以看出 `PACKAGE DATA` 部分如何由 IFR opcode 組成。這些資料位於 `FormBin` 陣列中，註解也標出了對應的 VFR 程式碼。
 
-# IFR data parsing
+# 解析 IFR 資料
 
-Our data currently consist of 4 components: `EFI_IFR_FORM_SET`, two `EFI_IFR_DEFAULTSTORE` and `EFI_IFR_END`. Each of these take one string of data in the `Form.lst`.
+目前的資料包含 4 個元件，分別是 1 個 `EFI_IFR_FORM_SET`、2 個 `EFI_IFR_DEFAULTSTORE` 和 1 個 `EFI_IFR_END`，在 `Form.lst` 中各占一行。
 
-Like with String packages every possible component has a common header. So let's look at its definition first:
+和 String Package 一樣，各種元件都有共用的標頭。先來看它的定義。
 ```
 EFI_IFR_OP_HEADER:
 
@@ -220,7 +220,7 @@ Forms are represented in a binary format roughly similar to processor instructio
 If Scope indicator is set, the scope exists until it reaches a corresponding EFI_IFR_END opcode. Scopes may be nested within other scopes.
 ```
 
-Now here is a definition of a `EFI_IFR_FORM_SET`:
+接著看 `EFI_IFR_FORM_SET` 的定義。
 ```
 EFI_IFR_FORM_SET
 
@@ -251,17 +251,17 @@ ClassGuid       Zero to four class identifiers.
 Description
 The form set consists of a header and zero or more forms.
 ```
-We didn't declare any class guid in our VFR. But nevertheless in the opcode output you can see that this IFR has one `ClassGuid` equal to `93039971-8545-4b04-b45e-32eb8326040e`. It is assigned by default by the build system if we haven't provided any other GUID for the class. https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Guid/HiiPlatformSetupFormset.h
+雖然 VFR 中沒有宣告 Class GUID，但輸出的 opcode 中仍有一個 `ClassGuid`，值為 `93039971-8545-4b04-b45e-32eb8326040e`。若未指定其他 Class GUID，建置系統就會指定這個預設值。詳見 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Guid/HiiPlatformSetupFormset.h
 ```
 #define EFI_HII_PLATFORM_SETUP_FORMSET_GUID \
   { 0x93039971, 0x8545, 0x4b04, { 0xb4, 0x5e, 0x32, 0xeb, 0x83, 0x26, 0x4, 0xe } }
 ```
-If we would want to declare any other GUID for the class, VFR syntax is:
+若要指定其他 Class GUID，VFR 語法如下。
 ```
 classguid = <...>
 ```
 
-Next there are couple of `EFI_IFR_DEFAULTSTORE` elements:
+接著有兩個 `EFI_IFR_DEFAULTSTORE` 元素。
 ```
 EFI_IFR_DEFAULTSTORE
 
@@ -287,7 +287,7 @@ Description:
 Declares a class of default which can then have question default values associated with. An EFI_IFR_DEFAULTSTORE with a specified DefaultId must appear in the IFR before it can be referenced by an EFI_IFR_DEFAULT.
 ```
 
-As we've opened a scope in the `EFI_IFR_FORM_SET`, we need to close it with a `EFI_IFR_END`:
+由於 `EFI_IFR_FORM_SET` 開啟了作用域，需要用 `EFI_IFR_END` 結束。
 ```
 EFI_IFR_END
 
@@ -309,9 +309,9 @@ Description:
 Marks the end of the current scope.
 ```
 
-# Show form
+# 顯示表單
 
-To actually show form we need to utilize `EFI_FORM_BROWSER2_PROTOCOL` function `SendForm`:
+要顯示表單，需要呼叫 `EFI_FORM_BROWSER2_PROTOCOL` 的 `SendForm` 函式。
 ```
 EFI_FORM_BROWSER2_PROTOCOL.SendForm()
 
@@ -350,7 +350,7 @@ This function is the primary interface to the Forms Browser. The Forms Browser d
 forms in addition to that provided by cross-references in the forms themselves.
 ```
 
-As you can see most of the parameters are optional. So we can call this function as simple as:
+大部分參數都可省略，因此可以這樣呼叫。
 ```
 EFI_STATUS Status;
 EFI_FORM_BROWSER2_PROTOCOL* FormBrowser2;
@@ -370,23 +370,23 @@ Status = FormBrowser2->SendForm (
                          );
 ```
 
-Don't forget to add `gEfiFormBrowser2ProtocolGuid` to the application INF file:
+別忘了將 `gEfiFormBrowser2ProtocolGuid` 加入應用程式的 INF 檔案。
 ```
 [Protocols]
   gEfiFormBrowser2ProtocolGuid
 ```
-And add necessary include:
+也要引入必要的標頭檔。
 ```
 #include <Protocol/FormBrowser2.h>
 ```
 
-Also at the end of our program we need to remove our HII packages as they are no longer needed:
+程式結束前，記得移除已經用不到的 HII Package。
 ```
 HiiRemovePackages(Handle);
 ```
 
-If we build and run our application now we would see that Form browser doesn't display anything for us and immediately returns control to the shell.
-This is happening because there is nothing to display in our formset. The core element for the formset is form. Therefore let's add the most simple form to our formset `UefiLessonsPkg/HIISimpleForm/Form.vfr`:
+現在建置並執行應用程式，會發現 Form Browser 沒有顯示任何內容，立刻就將控制權交還給 Shell。
+這是因為 Formset 裡還沒有可顯示的內容。表單是 Formset 的核心元素，先在 `UefiLessonsPkg/HIISimpleForm/Form.vfr` 中加入最簡單的表單。
 ```
 formset
   guid     = HIISIMPLEFORM_FORMSET_GUID,
@@ -397,29 +397,29 @@ formset
   endform;
 endformset;
 ```
-Each form must have at least `formid` and `title`. You can say that they are mandatory fields. `title` would be used for the page title when the form is displayed and `formid` is used to reference form from other code.
+每個表單至少要有 `formid` 和 `title` 這兩個必填欄位。`title` 是顯示表單時的頁面標題，`formid` 則供其他程式碼引用這個表單。
 
-Also I want to note that it is possible to write `formid` attribute on a separate string like all the other form attributes:
+和其他表單屬性一樣，`formid` 可以單獨寫成一行。
 ```
 form
   formid = 1,
   title = STRING_TOKEN(HIISIMPLEFORM_FORMID1_TITLE);
 endform;
 ```
-But usually `formid` is written at the same string as the `form` keyword. Both syntax are equivalent in VFR.
+一般會把 `formid` 和 `form` 關鍵字寫在同一行。這兩種寫法在 VFR 中等效。
 
-Don't forget to add new string to the `UefiLessonsPkg/HIISimpleForm/Strings.uni`:
+別忘了在 `UefiLessonsPkg/HIISimpleForm/Strings.uni` 加入新字串。
 ```
 ...
 #string HIISIMPLEFORM_FORMID1_TITLE          #language en-US  "Simple Form"
 ```
 
-If you build and execute our application now you would get folowing output:
+重新建置並執行應用程式，就會看到以下畫面。
 ![SimpleForm](SimpleForm.png?raw=true "SimpleForm")
 
-# IFR data parsing
+# 解析 IFR 資料
 
-If you look at the `Form.lst` now you would see:
+再查看 `Form.lst`，會看到以下內容。
 ```
 //
 //  VFR compiler version  2.01 (UEFI 2.4) Developer Build based on Revision: Unknown
@@ -442,7 +442,7 @@ endformset;
 >0000003B: 29 02
 ```
 
-Two IFRs were added. First is `EFI_IFR_FORM`.
+這次多了兩個 IFR opcode。第一個是 `EFI_IFR_FORM`。
 ```
 EFI_IFR_FORM
 
@@ -467,6 +467,6 @@ FormTitle 	The string token reference to the title of this particular form.
 Description:
 A form is the encapsulation of what amounts to a browser page. The header defines a FormId, which is referenced by the form set, among others. It also defines a FormTitle, which is a string to be used as the title for the form.
 ```
-But also as this opcode opens another scope we also now have one more `EFI_IFR_END` opcode.
+這個 opcode 也會開啟作用域，因此還多了一個 `EFI_IFR_END` opcode。
 
 

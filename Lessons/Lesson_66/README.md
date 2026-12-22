@@ -1,8 +1,8 @@
-Let's look at another data input VFR element - `string` (https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/211_vfr_form_definition#2.11.6.7.1-vfr-string-statement-definition)
+來看另一個可輸入資料的 VFR 元素 `string`（<https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/211_vfr_form_definition#2.11.6.7.1-vfr-string-statement-definition>）。
 
-This element is intended to store `CHAR16` strings.
+這個元素用來儲存 `CHAR16` 字串。
 
-Here is minimal code that we need to add to our VFR code. `minsize`/`maxsize` elements are mandatory for the `string` element:
+以下是要加入 VFR 的最精簡程式碼。`minsize` 和 `maxsize` 是 `string` 元素的必填欄位。
 ```
 string
   varid = FormData.StringValue,
@@ -13,13 +13,13 @@ string
 endstring;
 ```
 
-Off course add new tokens to the `UefiLessonsPkg/HIIFormDataElements/Strings.uni`:
+也要在 `UefiLessonsPkg/HIIFormDataElements/Strings.uni` 加入新的 Token。
 ```
 #string STRING_PROMPT          #language en-US  "String prompt"
 #string STRING_HELP            #language en-US  "String help"
 ```
 
-As for our `UEFI_VARIABLE_STRUCTURE`, we need to add array of `UINT16` elements with a size at least of `maxsize`:
+至於 `UEFI_VARIABLE_STRUCTURE`，需要加入一個元素型別為 `UINT16` 的陣列，元素數量至少要達到 `maxsize` 的值。
 ```
 typedef struct {
   UINT8 CheckboxValue;
@@ -28,31 +28,31 @@ typedef struct {
 } UEFI_VARIABLE_STRUCTURE;
 ```
 
-If array size is lower than `maxsize` EDKII build system would fail:
+如果陣列的元素數量小於 `maxsize`，EDK II 就會建置失敗。
 ```
 ERROR 12288: String MaxSize can't be larger than the max number of elements in string array.
 ```
 
-Don't forget to delete old UEFI Variable before loading our updated driver:
+別忘了在載入新版 Driver 前刪除舊的 UEFI 變數。
 ```
 Shell> dmpstore -guid 531bc507-9191-4fa2-9446-b844e35dd12a -d
 Delete variable '531BC507-9191-4FA2-9446-B844E35DD12A:FormData': Success
 Shell> load fs0:HIIFormDataElements.efi
 ```
 
-By default element looks like this:
+元素的預設外觀如下。
 ![String1](String1.png?raw=true "String1")
 
-As we have `minsize` string limit, it is not possible to enter string smaller than 5 characters:
+由於有 `minsize` 限制，輸入的字串不能少於 5 個字元。
 ![String2](String2.png?raw=true "String2")
 
-It is also not possible to enter string longer than 10 characters. HII simply won't allow you to type symbols beyond the limit:
+也不能超過 10 個字元。達到上限後，HII 就不允許繼續輸入。
 ![String3](String3.png?raw=true "String3")
 
-But if everything is in limits, you can successfully save data:
+長度符合限制就能成功儲存資料。
 ![String4](String4.png?raw=true "String4")
 
-After that you can check our UEFI variable storage:
+接著查看 UEFI 變數的儲存內容。
 ```
 Shell> dmpstore -guid 531bc507-9191-4fa2-9446-b844e35dd12a
 Variable NV+BS '531BC507-9191-4FA2-9446-B844E35DD12A:FormData' DataSize = 0x17
@@ -60,10 +60,10 @@ Variable NV+BS '531BC507-9191-4FA2-9446-B844E35DD12A:FormData' DataSize = 0x17
   00000010: 00 73 00 73 00 6F 00                             *.s.s.o.*
 ```
 
-As you can see the string doesn't contain `\0` terminating symbol. So for simplicity maybe it is better to declare array size one element larger than the value in the VFR `maxsize` field.
- field (i.e. `CHAR16 StringValue[11]`).
+可以看到，填滿陣列的字串沒有 `\0` 結尾字元。為方便處理，建議宣告陣列時，比 VFR 的 `maxsize` 欄位值多保留一個元素。
+也就是宣告為 `CHAR16 StringValue[11]`。
 
-This way it would be easier to parse string field from our UEFI variable:
+這樣就更容易解析 UEFI 變數中的字串欄位。
 ```
 Shell> dmpstore -guid 531bc507-9191-4fa2-9446-b844e35dd12a
 Variable NV+BS '531BC507-9191-4FA2-9446-B844E35DD12A:FormData' DataSize = 0x19
@@ -71,9 +71,9 @@ Variable NV+BS '531BC507-9191-4FA2-9446-B844E35DD12A:FormData' DataSize = 0x19
   00000010: 00 73 00 73 00 6F 00 00-00                       *.s.s.o...*
 ```
 
-# MULTI_LINE
+# MULTI_LINE 旗標
 
-VFR specification defines a `MULTI_LINE` flag for the `string` element:
+VFR 規格定義了 `MULTI_LINE` 旗標，供 `string` 元素使用。
 ```
 string
   varid = FormData.StringValue,
@@ -85,11 +85,11 @@ string
 endstring;
 ```
 
-This flag should work as a hint for the form browser that multi-line text can be allowed. But currently OVMF form broswer doesn't use this flag.
+這個旗標用來提示 Form Browser 可以允許多行文字。撰寫原文時，OVMF 的 Form Browser 尚未使用這個旗標。
 
 # IFR
 
-You can look at IFR code `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIFormDataElements/HIIFormDataElements/DEBUG/Form.lst`:
+可以查看 `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIFormDataElements/HIIFormDataElements/DEBUG/Form.lst` 中的 IFR 程式碼。
 ```
     string
 >00000082: 1C 90 09 00 0A 00 03 00 01 00 03 00 00 05 0A 00
@@ -102,7 +102,7 @@ You can look at IFR code `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/H
 >00000092: 29 02
 ```
 
-The data encodes `EFI_IFR_STRING` structure:
+這些資料對應到 `EFI_IFR_STRING` 結構。
 ```
 Summary:
 Defines the string question.
@@ -130,8 +130,8 @@ Description:
 This creates a string question. The minimum length is MinSize and the maximum length is MaxSize
 ```
 
-You can parse the data, but really there is nothing new for us.
+可以自行解析，做法和前面相同。
 
-# Note
+# 注意事項
 
-At the time of this writing you can cheat EDKII build system and declare `StringValue` array with the size of 10, but with a type of `UINT8`. The code would compile, but as you can guess, you shouldn't expect anything good from this. Right now because of this error HII system would allow you to "save" form and wouldn't even complain. But as an actual value data still wouldn't be equal to the form data, HII would you suggest to save form data endlessly.
+撰寫原文時，即使將 `StringValue` 宣告成 10 個元素的陣列，卻把型別寫成 `UINT8`，EDK II 建置系統仍然可以編譯成功。但執行時會出問題。HII 會讓你「儲存」表單，也不會報錯。由於實際儲存的值始終與表單資料不同，HII 會反覆提示你儲存表單。

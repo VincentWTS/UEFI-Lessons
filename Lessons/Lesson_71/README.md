@@ -2,7 +2,7 @@
 
 https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/212_vfr_expression_statement_definition#2.12.11.4.7-stringref
 
-`stringref` statement helps to get string values to the VFR code:
+`stringref` 敘述可以在 VFR 程式碼中取得字串值。
 ```
 EFI_IFR_STRING_REF1
 
@@ -27,7 +27,7 @@ Description:
 Push the string specified by StringId on to the expression stack. If the string does not exist, then push an empty string.
 ```
 
-For example this condition in a `suppressif` statement is TRUE only if a string element has a specific data in itself:
+例如，以下 `suppressif` 敘述的條件只有在字串元素含有指定內容時才會是 TRUE。
 ```
 string
   name = StringQuestion,
@@ -39,12 +39,12 @@ suppressif questionref(StringQuestion) == stringref(STRING_TOKEN(TEST_STRING));
 endif;
 ```
 
-Off course you need to define this new token that we use here for comparision:
+當然，還要定義這裡用來比較的新 Token。
 ```
 #string TEST_STRING            #language en-US  "EDKII"
 ```
 
-Another example of potential `stringref` usage:
+以下是 `stringref` 的另一種用法。
 ```
 string
   varid = FormData.StringValue,
@@ -59,7 +59,7 @@ string
 endstring;
 ```
 
-This code outputs a warning message if input string is equal to "EDKII".
+輸入的字串等於「EDKII」時，這段程式碼會顯示警告訊息。
 
 # toupper/tolower
 
@@ -67,9 +67,9 @@ https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/2
 
 https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/212_vfr_expression_statement_definition#2.12.11.6.9-tolower
 
-The `toupper` and `tolower` builtin functions are encoded in `EFI_IFR_TO_UPPER` (=0x21) and `EFI_IFR_TO_LOWER` (=0x20) opcodes and help to change case-register of the string data.
+內建函式 `toupper` 和 `tolower` 可以轉換字串的大小寫，分別編碼為 `EFI_IFR_TO_UPPER`（0x21）和 `EFI_IFR_TO_LOWER`（0x20）兩個 opcode。
 
-For example this code will output warning on "EDKII" input as well as on "Edkii", "EDkii", "EDKii", "eDKii" and so on:
+例如下列程式碼，無論輸入「EDKII」、「Edkii」、「EDkii」、「EDKii」或「eDKii」等大小寫組合，都會顯示警告。
 ```
 string
   varid = FormData.StringValue,
@@ -84,7 +84,7 @@ string
 endstring;
 ```
 
-And this code outputs warning only on "edkii" input:
+以下程式碼則只會在輸入「edkii」時顯示警告。
 ```
 string
   name = StringQuestion,
@@ -104,19 +104,19 @@ endstring;
 
 https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/212_vfr_expression_statement_definition#2.12.11.6.1-length
 
-The `length` keyword help get length of a buffer or a string. It is encoded with the `EFI_IFR_LENGTH_OP = 0x56` opcode.
+`length` 關鍵字可以取得緩衝區或字串的長度，對應的 opcode 為 `EFI_IFR_LENGTH_OP = 0x56`。
 
-For example here the code suppressed only if the string question data is a string exactly of 7 symbols:
+例如，只有當字串 Question 的內容剛好有 7 個字元時，才會隱藏以下區段的內容。
 ```
 suppressif length(questionref(StringQuestion)) == 7;
   ...
 endif;
 ```
 
-# More advanced string builtins
+# 進階字串內建函式
 
 
-| keyword | IFR opcode | link |
+| 關鍵字 | IFR opcode | 連結 |
 | --------| -----------| ---- |
 | `catenate` | `EFI_IFR_CATENATE` | https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/212_vfr_expression_statement_definition#2.12.11.1-catenate |
 | `match` | `EFI_IFR_MATCH` | https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/212_vfr_expression_statement_definition#2.12.11.2-match |

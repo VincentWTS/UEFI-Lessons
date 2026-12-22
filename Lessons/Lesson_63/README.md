@@ -1,10 +1,10 @@
-Now let's try to actually save some user input with a form.
+現在試著用表單儲存使用者輸入的資料。
 
-For the data we will choose the most simple element - checkbox (https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/211_vfr_form_definition#2.11.6.5.1-vfr-checkbox-statement-definition)
+先從最簡單的 checkbox（核取方塊）開始（<https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/211_vfr_form_definition#2.11.6.5.1-vfr-checkbox-statement-definition>）。
 
-# Starting point
+# 起始範例
 
-Let's create an application `HIIFormCheckbox` which is based on the code of our `HIIStaticFormDriver` application:
+以 `HIIStaticFormDriver` 的程式碼為基礎，建立 `HIIFormCheckbox`。
 
 `UefiLessonsPkg/HIIFormCheckbox/HIIFormCheckbox.inf`:
 ```
@@ -105,13 +105,13 @@ formset
 endformset;
 ```
 
-Now if you build our driver you can load it with the `load HIIFormCheckbox` command.
+建置 Driver 後，就能用 `load HIIFormCheckbox` 指令載入。
 ```
 FS0:\> load HIIFormCheckbox.efi
 Image 'FS0:\HIIFormCheckbox.efi' loaded at 688B000 - Success
 ```
 
-Verify that HII resources were created with a help of our `ShowHII.efi` application:
+用 `ShowHII.efi` 應用程式確認 HII 資源已經建立。
 ```
 FS0:\> ShowHII.efi
 ...
@@ -121,18 +121,18 @@ PackageList[20]: GUID=771A4631-43BA-4852-9593-919D9DE079F1; size=0x114
         Package[2]: type=END; size=0x4
 ```
 
-And if you use our `DisplayHIIByGuid.efi` application, you could see the form:
+再用 `DisplayHIIByGuid.efi` 應用程式查看表單。
 ```
 FS0:\> DisplayHIIByGuid.efi 771A4631-43BA-4852-9593-919D9DE079F1
 ```
 
 ![Start](Start.png?raw=true "Starting Form")
 
-# Add checkbox element
+# 加入 checkbox 元素
 
-Now let's start to add new functionality.
+現在開始加入新功能。
 
-Insert the following code inside the form:
+在表單內插入以下程式碼。
 ```
 checkbox
   prompt = STRING_TOKEN(CHECKBOX_PROMPT),
@@ -140,27 +140,27 @@ checkbox
 endcheckbox;
 ```
 
-And define the strings in our UNI file:
+並在 UNI 檔案中定義字串。
 ```
 #string CHECKBOX_PROMPT        #language en-US  "Checkbox prompt"
 #string CHECKBOX_HELP          #language en-US  "Checkbox help"
 ```
 
-This will give you the following element on the form
+表單上會出現以下元素。
 
 ![Checkbox1](Checkbox1.png?raw=true "Checkbox1")
 
-Which you can toggle with a spacebar
+按空白鍵就能切換勾選狀態。
 
 ![Checkbox2](Checkbox2.png?raw=true "Checkbox2")
 
-But unfortunately our Form doesn't save any data. No matter in what state you will leave the checkbox on the form exit, once you launch the form again, the checkbox will be cleared. So right now our form is useless.
+可惜表單還無法儲存資料。無論離開表單時有沒有勾選，重新開啟後，核取方塊一律會清空。目前這個表單還派不上用場。
 
-# IFR code
+# IFR 程式碼
 
-Let's investigate IFR code from our new element (`Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIFormCheckbox/HIIFormCheckbox/DEBUG/Form.lst`).
+來分析新元素的 IFR 程式碼（`Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIFormCheckbox/HIIFormCheckbox/DEBUG/Form.lst`）。
 
-The checkbox element will produce `EFI_IFR_CHECKBOX` and `EFI_IFR_END` opcodes:
+checkbox 元素會產生 `EFI_IFR_CHECKBOX` 和 `EFI_IFR_END` 兩個 opcode。
 ```
     checkbox
 >00000039: 06 8E 05 00 06 00 01 00 00 00 FF FF 00 00
@@ -170,7 +170,7 @@ The checkbox element will produce `EFI_IFR_CHECKBOX` and `EFI_IFR_END` opcodes:
 >00000047: 29 02
 ```
 
-Here is a definition for the `EFI_IFR_CHECKBOX`:
+以下是 `EFI_IFR_CHECKBOX` 的定義。
 ```
 EFI_IFR_CHECKBOX
 
@@ -197,7 +197,7 @@ Creates a Boolean checkbox question and adds it to the current form. The checkbo
 FALSE if the box is not checked and TRUE if it is. 
 ```
 
-Just in case you've forgot, `EFI_IFR_OP_HEADER` takes 2 bytes, so it would take `06 8E` from the `06 8E 05 00 06 00 01 00 00 00 FF FF 00 00`:
+複習一下，`EFI_IFR_OP_HEADER` 占 2 個位元組，因此 `06 8E` 就是 `06 8E 05 00 06 00 01 00 00 00 FF FF 00 00` 開頭的兩個位元組。
 ```
 typedef struct _EFI_IFR_OP_HEADER {
  UINT8 OpCode;
@@ -206,7 +206,7 @@ typedef struct _EFI_IFR_OP_HEADER {
 } EFI_IFR_OP_HEADER;
 ```
 
-Now let's start checking the `EFI_IFR_QUESTION_HEADER` field which is represented by the rest `05 00 06 00 01 00 00 00 FF FF 00 00` data:
+接著檢查 `EFI_IFR_QUESTION_HEADER` 欄位，對照剩下的資料 `05 00 06 00 01 00 00 00 FF FF 00 00`。
 ```
 EFI_IFR_QUESTION_HEADER
 
@@ -239,7 +239,7 @@ Description:
 This is the standard header for questions.
 ```
 
-First the `EFI_IFR_STATEMENT_HEADER`:
+先看 `EFI_IFR_STATEMENT_HEADER`。
 ```
 EFI_IFR_STATEMENT_HEADER
 
@@ -259,26 +259,26 @@ Help 	The string identifier of the help string for this particular statement. Th
 Description:
 This is the standard header for statements, including questions
 ```
-According to the https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiInternalFormRepresentation.h:
+根據 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiInternalFormRepresentation.h
 ```
 typedef UINT16  EFI_STRING_ID;
 ```
-So basically it means this (remember we've left with `05 00 06 00 01 00 00 00 FF FF 00 00` data):
+對應關係如下（別忘了，目前還剩下 `05 00 06 00 01 00 00 00 FF FF 00 00`）。
 ```
 EFI_STRING_ID Prompt = 00 05
 EFI_STRING_ID Help = 00 06
 ```
-This is just references to the strings in the HII String package.
+這些欄位只是用來引用 HII String Package 中的字串。
 
-Now we've left with a `01 00 00 00 FF FF 00 00` code.
+現在還剩下 `01 00 00 00 FF FF 00 00`。
 
-According to the same `UefiInternalFormRepresentation.h` file:
+依據同一份 `UefiInternalFormRepresentation.h` 檔案的定義，繼續往下看。
 ```
 typedef UINT16  EFI_QUESTION_ID;
 typedef UINT16  EFI_VARSTORE_ID;
 ```
 
-So if we continue to match data to fields we would get:
+將資料逐一對照欄位，結果如下。
 ```
 EFI_QUESTION_ID QuestionId;   = 00 01
 EFI_VARSTORE_ID VarStoreId;   = 00 00
@@ -289,18 +289,18 @@ union {
 UINT8 Flags;                  = 00
 ```
 
-And the last `00` byte that is left (in case you track it) a `UINT8 Flags` field from the end of the `EFI_IFR_CHECKBOX` structure.
+如果一直跟著算，會發現最後還有一個位元組 `00`。它就是 `UINT8 Flags` 欄位，位於 `EFI_IFR_CHECKBOX` 結構的末端。
 
-You might guess already the source of our problem. To save something we need to create a link to some variable storage. Because right now `VarStoreId = 0`, which according to the docs above means `no associated variable store`.
+你可能已經猜到問題出在哪裡。要儲存資料，必須先連結到某個變數儲存區。目前 `VarStoreId = 0`，依照上面的說明，代表 `no associated variable store`，也就是沒有關聯的儲存區。
 
-There are several possible variable storages. You can even even create you callback logic on form submit and don't use any variable storage at all. 
-We need to start with something, so in this lesson we are going to look at most simple storage `efivarstore`.
+變數儲存區有好幾種。甚至可以自行撰寫提交表單時的回呼邏輯，完全不用變數儲存區。
+本課先從最簡單的 `efivarstore` 開始。
 
-# Add `efivarstore` to VFR
+# 在 VFR 中加入 `efivarstore`
 
-`efivarstore` is a simple UEFI variable storage. Basically you supply `GUID+name` combination for the UEFI variable and its type and flags (https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/27_vfr_variable_store_definition#2.7.2-vfr-efi-variable-store-definition):
+`efivarstore` 是一種簡單的 UEFI 變數儲存區。只要提供 UEFI 變數的 `GUID+name` 組合、型別和旗標即可（<https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/27_vfr_variable_store_definition#2.7.2-vfr-efi-variable-store-definition>）。
 
-For example if you want to represent UEFI variable with your special `MyCustomStructure` type which exist under `MyVariableGuid` with a name `MyVariableName` in the system and has `EFI_VARIABLE_BOOTSERVICE_ACCESS` flag, you should declare it like this:
+例如，假設某個 UEFI 變數使用自訂型別 `MyCustomStructure`，所屬 GUID 為 `MyVariableGuid`，名稱為 `MyVariableName`，旗標為 `EFI_VARIABLE_BOOTSERVICE_ACCESS`，就可以這樣宣告。
 ```
 efivarstore MyCustomStructure
   attribute = EFI_VARIABLE_BOOTSERVICE_ACCESS,
@@ -308,11 +308,11 @@ efivarstore MyCustomStructure
   guid      = MyVariableGuid;
 ```
 
-We don't need any special structure, simple `UINT8` will do for the checkbox.
+核取方塊不需要特殊結構，用 `UINT8` 就夠了。
 
-Let's declare our variable `EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_NON_VOLATILE` and place it under the `FORMSET_GUID` with a name `CheckboxValue`.
+將變數屬性設為 `EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_NON_VOLATILE`，放在 `FORMSET_GUID` 下，命名為 `CheckboxValue`。
 
-To link checkbox value with this variable we can use `varid = CheckboxValue` syntax 
+用 `varid = CheckboxValue` 語法就能將核取方塊的值與這個變數連結。
 ```
 formset
   guid     = FORMSET_GUID,
@@ -336,11 +336,11 @@ formset
 endformset;
 ```
 
-# IFR changes
+# IFR 的變化
 
-Let's investigate how this new VFR code have changed our IFR sructures.
+看看這段新的 VFR 程式碼如何改變 IFR 結構。
 
-First we've added `efivarstore`, it have produced the following code:
+首先，新增的 `efivarstore` 會產生以下程式碼。
 ```
   efivarstore UINT8,
 >00000033: 26 28 01 00 91 CC 2A EF 50 7B B9 4A AB 67 2B 04 F8 BC 13 5E 03 00 00 00 01 00 43 68 65 63 6B 62 6F 78 56 61 6C 75 65 00
@@ -349,13 +349,13 @@ First we've added `efivarstore`, it have produced the following code:
     guid = {0xef2acc91, 0x7b50, 0x4ab9, {0xab, 0x67, 0x2b, 0x4, 0xf8, 0xbc, 0x13, 0x5e}};
 ```
 
-It starts with an opcode 0x26 which is:
+開頭是 opcode 0x26，定義如下。
 ```
 #define EFI_IFR_VARSTORE_EFI_OP         0x26
 ```
-So the first 2 bytes is the `EFI_IFR_OP_HEADER`.
+因此前 2 個位元組是 `EFI_IFR_OP_HEADER`。
 
-The rest of data is the `EFI_IFR_VARSTORE_EFI` structure:
+其餘資料對應到 `EFI_IFR_VARSTORE_EFI` 結構中剩下的欄位。
 ```
 EFI_IFR_VARSTORE_EFI
 
@@ -392,7 +392,7 @@ Description:
 This opcode describes an EFI Variable Variable Store within a form set. The Guid and Name specified here will be used with GetVariable() and SetVariable().
 ```
 
-Let's look how binary data fills structure fields:
+來看二進位資料如何對應到各個欄位。
 ```
 EFI_VARSTORE_ID VarStoreId    // 01 00
 EFI_GUID Guid;                // 91 CC 2A EF 50 7B B9 4A AB 67 2B 04 F8 BC 13 5E (= FORMSET_GUID) 
@@ -401,9 +401,9 @@ UINT16 Size;                  // 01 00
 //UINT8 Name[];               // 43 68 65 63 6B 62 6F 78 56 61 6C 75 65 00  (= "C h e c k b o x V a l u e") 
 ```
 
-As you see the code provides `GUID+name` combination for the UEFI variable and its type and flags like it should.
+可以看到，程式碼確實提供了 UEFI 變數的 `GUID+name` 組合，以及型別所占的大小和旗標。
 
-Now let's look at the reference to this storage. We've added `varid = CheckboxValue` to our form:
+再看表單如何引用這個儲存區。我們在表單中加入了 `varid = CheckboxValue`。
 ```
 >00000061: 06 8E 05 00 06 00 01 00 01 00 00 00 00 00
       varid = CheckboxValue,
@@ -412,13 +412,13 @@ Now let's look at the reference to this storage. We've added `varid = CheckboxVa
     endcheckbox;
 ```
 
-Basically the data has changed like this:
+資料的變化如下。
 ```
 - 06 8E 05 00 06 00 01 00 00 00 FF FF 00 00
 + 06 8E 05 00 06 00 01 00 01 00 00 00 00 00
 ```
 
-Which means this:
+代表的意義如下。
 ```
                                   -          +                              
 EFI_VARSTORE_ID VarStoreId;   = 00 00	// 01 00
@@ -428,11 +428,11 @@ union {
 } VarStoreInfo;
 ```
 
-So now checkbox code points to the varstore with an id = 1 (which is the id of the storage that we've declared above).
+現在核取方塊指向 ID 為 1 的 VarStore，也就是剛才宣告的儲存區。
 
-# HII checkbox form with varstore
+# 使用 VarStore 的 HII 核取方塊表單
 
-If you look at the form from our application again, you'll see, that now it has several new help messages in the bottom panel, particularly:
+再次查看應用程式的表單，會發現下方多了幾則操作提示，尤其是以下幾項。
 
 - `F9=Reset to Defaults`
 
@@ -440,16 +440,16 @@ If you look at the form from our application again, you'll see, that now it has 
 
 ![CheckboxWithVarstore1](CheckboxWithVarstore1.png?raw=true "CheckboxWithVarstore1")
 
-Now when you change configuration there are would be `Configuration changed` message:
+現在變更設定時會出現 `Configuration changed` 訊息。
 
 ![CheckboxWithVarstore2](CheckboxWithVarstore2.png?raw=true "CheckboxWithVarstore2")
 
-To save the settings you can use `F10` like it is described in the bottom panel. It would produce the following confirmation window:
+依照下方的提示，按 `F10` 儲存設定，會出現以下確認視窗。
 
 ![CheckboxWithVarstore3](CheckboxWithVarstore3.png?raw=true "CheckboxWithVarstore3")
 
-But if you try to press `Y` the form will fail with the following message:
+但如果按 `Y`，表單就會顯示以下錯誤訊息。
 
 ![CheckboxWithVarstore4](CheckboxWithVarstore4.png?raw=true "CheckboxWithVarstore4")
 
-To make things work we need to add some modifications to our driver code.
+要讓表單正常運作，還得修改 Driver 的程式碼。

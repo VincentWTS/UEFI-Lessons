@@ -1,8 +1,8 @@
-Let's start to investigate form elements.
+開始探索表單元素吧。
 
-Create new app `HIIStaticForm` with a content similar to our `HIISimpleForm` app. I won't repeat all the steps, as in this lesson we would only change form content.
+建立 `HIIStaticForm` 應用程式，內容比照先前的 `HIISimpleForm`。本課只會修改表單內容，建立步驟就不再重複。
 
-So we start with this VFR:
+先從以下 VFR 開始。
 ```
 #define HIISTATICFORM_FORMSET_GUID  {0x32783cc5, 0xe551, 0x4b61, {0xb7, 0xbd, 0x41, 0xba, 0x71, 0x7f, 0xba, 0x81}}
 
@@ -16,7 +16,7 @@ formset
   endform;
 endformset;
 ```
-And it produces the folowing code:
+它會產生以下程式碼。
 ```
 formset
 >00000000: 0E A7 C5 3C 78 32 51 E5 61 4B B7 BD 41 BA 71 7F BA 81 02 00 03 00 01 71 99 03 93 45 85 04 4B B4 5E 32 EB 83 26 04 0E
@@ -34,24 +34,24 @@ formset
 endformset;
 >0000003B: 29 02
 ```
-And as you remember this creates an empty form with a title.
+還記得嗎？這會建立一個只有標題的空白表單。
 
-# Subtitle
+# 副標題
 
-The most simple form element is subtitle (https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/211_vfr_form_definition#2.11.5.1-vfr-subtitle-definition). It is a non-interactive text to display some information to the user. Is is not possible to select this element. In EDKII form browser it is also displayed in a blue color (opposed to the interactive elements, that would be displayed in black color).
+最簡單的表單元素是 subtitle（<https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/211_vfr_form_definition#2.11.5.1-vfr-subtitle-definition>）。這段文字用來顯示資訊，使用者無法選取。在 EDK II Form Browser 中，副標題以藍色顯示，可互動的元素則以黑色顯示。
 
-You can add subtitle with this code:
+可以用以下程式碼加入副標題。
 ```
 subtitle
   text = STRING_TOKEN(SUBTITLE1),
 endsubtitle;
 ```
-But it is most common to use a short form:
+更常見的是以下簡寫。
 ```
 subtitle text = STRING_TOKEN(SUBTITLE1);
 ```
 
-Simply embed this string inside our form code:
+把這一行放進表單程式碼即可。
 ```
 ...
 form
@@ -63,12 +63,12 @@ endform;
 ...
 ```
 
-Off course you should declare this string in the UNI file:
+當然，還要在 UNI 檔案中宣告這個字串。
 ```
 #string SUBTITLE1                            #language en-US  "Subtitle1"
 ```
 
-This VFR would produce following picture:
+這段 VFR 會產生以下畫面。
 
 ![Subtitle1](Subtitle1.png?raw=true "Subtitle1")
 
@@ -95,14 +95,14 @@ endformset;
 >00000044: 29 02
 ```
 
-If you compare output before and after you could see that the difference is:
+比較修改前後的輸出，可以看到以下差異。
 ```
     subtitle text = STRING_TOKEN(0x0005);
 >00000039: 02 87 05 00 00 00 00
 >00000040: 29 02
 ```
 
-It is two opcodes: `EFI_IFR_SUBTITLE` and our `EFI_IFR_END`. We've already seen the structure for the `EFI_IFR_END`, so let's look at the `EFI_IFR_SUBTITLE`:
+這裡多了兩個 opcode，分別是 `EFI_IFR_SUBTITLE` 和 `EFI_IFR_END`。前面已經看過 `EFI_IFR_END` 的結構，現在來看 `EFI_IFR_SUBTITLE`。
 ```
 EFI_IFR_SUBTITLE
 
@@ -126,9 +126,9 @@ Flags 		Identifies specific behavior for the sub-title.
 ```
 
 
-# Another subtitle
+# 再加一個副標題
 
-If you add another subtitle similar to like we did it above:
+用相同的方式再加入一個副標題。
 ```
 ...
 form
@@ -141,17 +141,17 @@ endform;
 ...
 ```
 
-This subtitle will be simply printed on the next string. This principle is true for all form elements. Next element by default will simply go to another string.
+新的副標題會顯示在下一行。所有表單元素都遵循這個原則，預設會換行顯示下一個元素。
 
 ![Subtitle2](Subtitle2.png?raw=true "Subtitle2")
 
-# Utilizing subtitle scope
+# 運用副標題的作用域
 
-As we saw above, `EFI_IFR_SUBTITLE` opens a scope which is later closed by the `EFI_IFR_END`.
+如前所見，`EFI_IFR_SUBTITLE` 會開啟作用域，之後由 `EFI_IFR_END` 結束。
 
-It is possible to define elements inside subtitle scope which will indent all the elements inside the scope.
+在副標題的作用域內定義元素，裡面的所有元素都會縮排。
 
-Add this construction to our form:
+將以下結構加入表單。
 ```
 subtitle
   text = STRING_TOKEN(SUBTITLE3),
@@ -160,7 +160,7 @@ subtitle
 endsubtitle;
 ```
 
-If you look at the `Form.lst` you would see that 
+查看 `Form.lst`，會看到以下內容。
 ```
     subtitle
 >0000004B: 02 87 07 00 00 00 00
@@ -171,12 +171,12 @@ If you look at the `Form.lst` you would see that
     endsubtitle;
 >0000005B: 29 02
 ```
-Here you can see opcodes `EFI_IFR_SUBTITLE`-`EFI_IFR_SUBTITLE`-`EFI_IFR_END`-`EFI_IFR_END`. If we didn't put `SUBTITLE4` in the `SUBTITLE3` scope, the output would be `EFI_IFR_SUBTITLE`-`EFI_IFR_END`-`EFI_IFR_SUBTITLE`-`EFI_IFR_END`.
+這裡的 opcode 順序是 `EFI_IFR_SUBTITLE`、`EFI_IFR_SUBTITLE`、`EFI_IFR_END`、`EFI_IFR_END`。如果沒有把 `SUBTITLE4` 放進 `SUBTITLE3` 的作用域，輸出順序就會是 `EFI_IFR_SUBTITLE`、`EFI_IFR_END`、`EFI_IFR_SUBTITLE`、`EFI_IFR_END`。
 
 
 ![Subtitle3](Subtitle3.png?raw=true "Subtitle3")
 
-To get more deeper understanding add another subtitle inside the scope of `SUBTITLE3` and another after the scope:
+想更清楚看出差異，可以在 `SUBTITLE3` 的作用域內再加一個副標題，並在作用域結束後再加一個。
 ```
 subtitle
   text = STRING_TOKEN(SUBTITLE3),
@@ -190,33 +190,33 @@ subtitle text = STRING_TOKEN(SUBTITLE6);
 
 ![Subtitle4](Subtitle4.png?raw=true "Subtitle4")
 
-# Empty string
+# 空字串
 
-Subtitle element is an easy way to add an empty string to your form.
+用副標題就能輕鬆在表單中加入空白行。
 
-Insert this code right before the `SUBTITLE6` definition
+在 `SUBTITLE6` 定義之前插入以下程式碼。
 ```
 subtitle text = STRING_TOKEN(STR_NULL);
 ```
-And define `STR_NULL` as:
+將 `STR_NULL` 定義如下。
 ```
 #string STR_NULL                             #language en-US  ""
 ```
 
-This would give you:
+結果如下。
 
 ![Subtitle5](Subtitle5.png?raw=true "Subtitle5")
 
-# Text element
+# Text 元素
 
-The next element that we will discuss is `text` (https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/211_vfr_form_definition#2.11.5.2-vfr-text-definition). Add following code to our form right after the last subtitle:
+接著介紹 `text`（<https://edk2-docs.gitbook.io/edk-ii-vfr-specification/2_vfr_description_in_bnf/211_vfr_form_definition#2.11.5.2-vfr-text-definition>）。在表單最後一個副標題後加入以下程式碼。
 ```
 text
   help = STRING_TOKEN(TEXT1_help),
   text = STRING_TOKEN(TEXT1_text);
 ```
 
-If you would look at the `Form.lst`, you'll see that `text` doesn't open a scope, therefore only one IFR is produced - `EFI_IFR_TEXT`:
+查看 `Form.lst` 會發現 `text` 沒有開啟作用域，因此只產生一個 IFR opcode，也就是 `EFI_IFR_TEXT`。
 ```
     text
 >00000078: 03 08 0C 00 0D 00 00 00
@@ -249,7 +249,7 @@ TextTwo 	The string token reference to the secondary string for this opcode.
 Description:
 This is a static text/image statement.
 ```
-And here is a definition for the `EFI_IFR_STATEMENT_HEADER` field:
+以下是 `EFI_IFR_STATEMENT_HEADER` 欄位的定義。
 ```
 EFI_IFR_STATEMENT_HEADER
 
@@ -270,30 +270,30 @@ Description:
 This is the standard header for statements, including questions.
 ```
 
-On the screen `text` element looks like this:
+`text` 元素在畫面上看起來像這樣。
 
 ![Text1](Text1.png?raw=true "Text1")
 
-The main difference of the `text` element from the `subtitle` element is that you can select `text` elements.
+`text` 和 `subtitle` 的主要差異在於使用者可以選取 `text` 元素。
 
-This is more obvious if you'll add another text element right after the first one:
+緊接著再加一個 text 元素，差異就更明顯了。
 
 ![Text2](Text2.png?raw=true "Text2")
 
-Now you can use arrow keys to select either `Text1 title` or `Text2 title`. And when you would do this help text for title would change automatically.
+現在可以用方向鍵選取 `Text1 title` 或 `Text2 title`，說明文字也會隨著選取的標題自動切換。
 
-# Another text field
+# 再加一個文字欄位
 
-It is possible to add another text field to the text element:
+還可以在 text 元素中加入第二個文字欄位。
 ```
 text
   help = STRING_TOKEN(TEXT3_HELP),
   text = STRING_TOKEN(TEXT3_TEXT);
   text = STRING_TOKEN(TEXT3_TEXT_TWO);
 ```
-Its string would go to the `EFI_IFR_TEXT.TextTwo` field.
+它的字串 ID 會放在 `EFI_IFR_TEXT.TextTwo` 欄位中。
 
-In the browser it would like this. The second string is placed in a choice place for the menu item:
+Form Browser 的顯示結果如下。第二個字串會出現在選單項目通常顯示選項的位置。
 
 ![Text3](Text3.png?raw=true "Text3")
 

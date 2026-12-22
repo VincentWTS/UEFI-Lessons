@@ -1,10 +1,10 @@
-In this lesson we will talk about `DevicePath` concept in UEFI.
+本課介紹 UEFI 中的 `DevicePath` 概念。
 
-A Device Path is used to define the programmatic path to a device in UEFI environment.
+Device Path 讓程式可以在 UEFI 環境中描述通往裝置的路徑。
 
-Internally `Device path` consists from the so called `Device Path nodes` which directly follow each other in memory. At the very end of every `Device path` there is a `Device Path node` of a special `End` type.
+`Device path` 由一連串在記憶體中緊密相連的 `Device Path nodes` 組成。每個 `Device path` 的最後都有一個 `Device Path node`，其類型為特殊的 `End`。
 
-Basically it looks something like this:
+基本結構如下。
 ```
 Device path = 
   <Device Path node>
@@ -12,7 +12,7 @@ Device path =
   <Device Path node>
   <Device Path node with the End type>
 ```
-There is a possibility to encode several so called `Device Path instances` in the Device path. In this case Device Path would look a little bit more complicated:
+一個 Device Path 可以包含多個 `Device Path instances`。這時結構就稍微複雜一些。
 ```
 Device path = 
   <Device Path node>
@@ -29,7 +29,7 @@ Device path =
   <Device Path node with the End type>
 ```
 
-Now let's look at the definition of the `<Device Path node>`. Each `<Device Path node>` has a `EFI_DEVICE_PATH_PROTOCOL` header. The size of this header is only 4 bytes. And after it immediately follows data in a format that is dictated by the values of the header Type/SubType's fields.
+來看 `<Device Path node>` 的定義。每個 `<Device Path node>` 都有一個 `EFI_DEVICE_PATH_PROTOCOL` 標頭，大小只有 4 個位元組。標頭後面緊接著資料，格式由標頭中的 Type 和 SubType 欄位決定。
 
 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/DevicePath.h
 ```
@@ -50,18 +50,18 @@ typedef struct {
 } EFI_DEVICE_PATH_PROTOCOL;
 ```
 
-Currently there are 6 main types of Device Paths. You can see them in the Type field comment above. Each of these types has several subtypes. And each of these subtypes has a unique well defined format for its data. And all of them are defined in the UEFI specification.
+目前 Device Path 有 6 個主要類型，如上方 Type 欄位的註解所示。每個類型又分成多個子類型，各自有明確的資料格式，都定義在 UEFI 規格中。
 
-For the glance you could look at the structures in the https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/DevicePath.h
-Most of the structures in this file corresponds to different data formatting based on the Type/SybType fields.
+可以先瀏覽這個檔案中的結構 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/DevicePath.h
+檔案裡大部分的結構都對應到不同 Type 和 SubType 組合的資料格式。
 
-The `Length` field defines full size of the `Device Node` including the header. `Length[0]` defines the lower byte and `Length[1]` defines higher byte of the length.
+`Length` 欄位記錄整個 `Device Node` 的大小，包含標頭。`Length[0]` 是長度的低位元組，`Length[1]` 則是高位元組。
 
-For example PCI device has:
-- a type `#define HARDWARE_DEVICE_PATH  0x01` 
-- a subtype `#define HW_PCI_DP  0x01`
+以 PCI 裝置為例。
+- 類型為 `#define HARDWARE_DEVICE_PATH  0x01`
+- 子類型為 `#define HW_PCI_DP  0x01`
 
-And the full path is encoded as this:
+完整的節點編碼如下。
 ```
 ///
 /// PCI Device Path.
@@ -78,7 +78,7 @@ typedef struct {
   UINT8                       Device;
 } PCI_DEVICE_PATH;
 ```
-If we'll unwind the `EFI_DEVICE_PATH_PROTOCOL` structure it would look like this:
+展開 `EFI_DEVICE_PATH_PROTOCOL` 結構後會是這樣。
 ```
 {
   UINT8    Type      = HARDWARE_DEVICE_PATH = 0x01
@@ -90,16 +90,16 @@ If we'll unwind the `EFI_DEVICE_PATH_PROTOCOL` structure it would look like this
 }
 ```
 
-# Create Device Path/Device Node statically and dynamically
+# 靜態與動態建立 Device Path 和 Device Node
 
-Let's try to write an application to investigate how it is possible to work with `Device Path` in UEFI.
+試著寫一個應用程式，探索在 UEFI 中操作 `Device Path` 的方法。
 
-Create an application, and include `<Library/DevicePathLib.h>` header to the source code. This is the header for the UEFI Device Path library (https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/DevicePathLib.h).
+建立應用程式，並在原始碼中引入 `<Library/DevicePathLib.h>` 標頭檔。這是 UEFI Device Path Library 的標頭檔（<https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/DevicePathLib.h>）。
 
-Let's assume that we want to create a device path for the PCI device with just a single node of a type `PCI_DEVICE_PATH`. Our theoretical path would refer to the PCI device `Function=5`/`Device=3`.
+假設要為 PCI 裝置建立一條只有一個 `PCI_DEVICE_PATH` 節點的路徑。本例假設 PCI 裝置的位置是 `Function=5`、`Device=3`。
 
 
-The code for the static device node with such characteristics can look like this:
+靜態定義這個 Device Node 的程式碼可以這樣寫。
 ```
 #define EXAMPLE_PCI_FUNCTION 5
 #define EXAMPLE_PCI_DEVICE 3
@@ -112,7 +112,7 @@ PciDevicePathNodeStatic.Header.Length[1] = 0;
 PciDevicePathNodeStatic.Function = EXAMPLE_PCI_FUNCTION;
 PciDevicePathNodeStatic.Device = EXAMPLE_PCI_DEVICE;
 ```
-or like this (which is effectively the same):
+也可以用以下等效的寫法。
 ```
 #define EXAMPLE_PCI_FUNCTION 5
 #define EXAMPLE_PCI_DEVICE 3
@@ -132,7 +132,7 @@ PCI_DEVICE_PATH PciDevicePathNodeStatic = {
 };
 ```
 
-A DevicePathLib has a function to print DeviceNodes in a human readable text form:
+DevicePathLib 提供一個函式，能將 Device Node 轉換為易讀的文字。
 ```
 /**
   Converts a device node to its string representation.
@@ -154,17 +154,17 @@ ConvertDeviceNodeToText (
   IN BOOLEAN                         AllowShortcuts
   );
 ```
-If we would use it to print our Device node like this:
+試著這樣印出 Device Node。
 ```
 Print(L"PciDevicePathNodeStatic: %s\n", ConvertDeviceNodeToText((EFI_DEVICE_PATH_PROTOCOL*) &PciDevicePathNodeStatic, FALSE, FALSE));
 ```
-We would get:
+結果如下。
 ```
 FS0:\> DevicePath.efi
 PciDevicePathNodeStatic: Pci(0x3,0x5)
 ```
 
-Now let's try to create Device Path node dynamically. For this we can utilize `CreateDeviceNode` function from the library:
+現在試著動態建立 Device Path 節點。可以使用 Library 中的 `CreateDeviceNode` 函式。
 ```
 /**
   Creates a device node.
@@ -189,23 +189,23 @@ CreateDeviceNode (
   )
 ```
 
-The code would look like this:
+程式碼如下。
 ```
 EFI_DEVICE_PATH_PROTOCOL* PciDevicePathNodeDynamic = CreateDeviceNode(HARDWARE_DEVICE_PATH, HW_PCI_DP, sizeof(PCI_DEVICE_PATH));
 ((PCI_DEVICE_PATH*)PciDevicePathNodeDynamic)->Function = EXAMPLE_PCI_FUNCTION;
 ((PCI_DEVICE_PATH*)PciDevicePathNodeDynamic)->Device = EXAMPLE_PCI_DEVICE;
 Print(L"PciDevicePathNodeDynamic: %s\n", ConvertDeviceNodeToText((EFI_DEVICE_PATH_PROTOCOL*) PciDevicePathNodeDynamic, FALSE, FALSE));
 ```
-And it would gave us exactly the same result:
+結果完全相同。
 ```
 FS0:\> DevicePath.efi
 PciDevicePathNodeStatic: Pci(0x3,0x5)
 PciDevicePathNodeDynamic: Pci(0x3,0x5)
 ```
 
-Now let's try to create complete Device Path. For this we need to add Device Node with the End type right after the current one that we've created.
+接著建立完整的 Device Path。在剛建立的節點後面加上一個類型為 End 的 Device Node 即可。
 
-Once again we start with a static declaration method. We need to create our own structure type which would include both `PCI_DEVICE_PATH` node and the `End` node:
+先從靜態宣告開始。我們需要自訂一個結構型別，同時包含 `PCI_DEVICE_PATH` 節點與 `End` 節點。
 ```
 #pragma pack(1)
 typedef struct {
@@ -239,7 +239,7 @@ FULL_PCI_DEVICE_PATH  PciDevicePathStatic = {
 };
 ```
 
-To print Device path as a string we can use `ConvertDevicePathToText` function. This function looks pretty similar to the `ConvertDeviceNodeToText` but do not confuse them! If you'll try to perform `ConvertDevicePathToText` not on the device path, but on the device node, the system would probably hang.
+要將 Device Path 轉成字串，可以用 `ConvertDevicePathToText` 函式。它和 `ConvertDeviceNodeToText` 的名稱很像，請留意兩者的差異。若只傳入單一節點，沒有提供完整路徑，就呼叫 `ConvertDevicePathToText`，系統可能會當機。
 ```
 /**
   Converts a device path to its text representation.
@@ -262,16 +262,16 @@ ConvertDevicePathToText (
   );
 ```
 
-Usage as simple as before:
+用法和之前一樣簡單。
 ```
 Print(L"PciDevicePathStatic: %s\n", ConvertDevicePathToText((EFI_DEVICE_PATH_PROTOCOL*) &PciDevicePathStatic, FALSE, FALSE));
 ```
-Which would once again give us the same result (as we've only added the `End` node, which has no valuable string representation):
+結果仍然相同，因為只多了 `End` 節點，這個節點沒有要顯示的文字。
 ```
 PciDevicePathStatic: Pci(0x3,0x5)
 ```
 
-At last let's create Device Path dynamically. For this task we can utilize `AppendDevicePathNode` function:
+最後試著動態建立 Device Path。可以用 `AppendDevicePathNode` 函式。
 ```
 /**
   Creates a new path by appending the device node to the device path.
@@ -301,22 +301,22 @@ AppendDevicePathNode (
   IN CONST EFI_DEVICE_PATH_PROTOCOL  *DevicePathNode  OPTIONAL
   );
 ```
-As the comment says, if we'll supply NULL in place of the first argument, the function can add the necessary Device Node End to our Device Node. Thus effectively creating Device Path from the Device Node.
+如註解所述，第一個引數傳入 NULL 時，函式會在提供的 Device Node 後面補上必要的 End 節點，形成完整的 Device Path。
 ```
 EFI_DEVICE_PATH_PROTOCOL* PciDevicePathDynamic = AppendDevicePathNode((EFI_DEVICE_PATH_PROTOCOL*)NULL, (EFI_DEVICE_PATH_PROTOCOL*)PciDevicePathNodeDynamic);
 ```
-If you'll try to print it:
+試著印出來。
 ```
 Print(L"PciDevicePathDynamic: %s\n", ConvertDevicePathToText((EFI_DEVICE_PATH_PROTOCOL*) PciDevicePathDynamic, FALSE, FALSE));
 ```
-Once again you would get the same result:
+結果依然相同。
 ```
 PciDevicePathDynamic: Pci(0x3,0x5)
 ```
 
-# Multinode Device Paths
+# 包含多個節點的 Device Path
 
-When you boot UEFI shell it prints mapping table which shows Device Paths for mappings:
+啟動 UEFI Shell 時會印出對應表，列出各個對應名稱的 Device Path。
 ```
 UEFI Interactive Shell v2.2
 EDK II
@@ -331,25 +331,25 @@ Mapping table
 Press ESC in 5 seconds to skip startup.nsh or any other key to continue.
 ```
 
-In the `PciRoot(0x0)/Pci(0x1,0x1)/Ata(0x0)/HD(1,MBR,0xBE1AFDFA,0x3F,0xFBFC1)` path each text between the `/` corresponds to the Device Path node. For example this particular path consist from 5 Device nodes (don't forget the Device End node).
+在 `PciRoot(0x0)/Pci(0x1,0x1)/Ata(0x0)/HD(1,MBR,0xBE1AFDFA,0x3F,0xFBFC1)` 這條路徑中，`/` 分隔的每一段文字都對應一個 Device Path 節點。這條路徑共有 5 個節點，別忘了算入最後的 End 節點。
 
-Sane path for the PCI device would have `PciRoot` node before the `Pci` node. But it is not an UEFI specification task to check these things. UEFI specification only defines a structure for the Device Path that was analyzed in the beginning of the lesson.
+合理的 PCI 裝置路徑會在 `PciRoot` 節點之後才出現 `Pci` 節點。UEFI 規格定義了本課一開始分析的 Device Path 結構，至於節點組合是否符合實際硬體，還要另外確認。
 
-Therefore is is possible to create Device Path from any Device Nodes.
+因此，可以用任意 Device Node 組成 Device Path。
 
-Let's use the `AppendDevicePathNode` function that we've already know to add 3 more PCI nodes to our path:
+用剛學過的 `AppendDevicePathNode` 函式，在路徑中再加入 3 個 PCI 節點。
 ```
 PciDevicePathDynamic = AppendDevicePathNode((EFI_DEVICE_PATH_PROTOCOL*)PciDevicePathDynamic, (EFI_DEVICE_PATH_PROTOCOL*)PciDevicePathNodeDynamic);
 PciDevicePathDynamic = AppendDevicePathNode((EFI_DEVICE_PATH_PROTOCOL*)PciDevicePathDynamic, (EFI_DEVICE_PATH_PROTOCOL*)PciDevicePathNodeDynamic);
 PciDevicePathDynamic = AppendDevicePathNode((EFI_DEVICE_PATH_PROTOCOL*)PciDevicePathDynamic, (EFI_DEVICE_PATH_PROTOCOL*)PciDevicePathNodeDynamic);
 Print(L"Complicated DevicePath (AppendDevicePathNode): %s\n", ConvertDevicePathToText((EFI_DEVICE_PATH_PROTOCOL*) PciDevicePathDynamic, FALSE, FALSE));
 ```
-As you might guess the `Print` statement would print this:
+可以猜到，`Print` 會印出以下內容。
 ```
 Complicated DevicePath (AppendDevicePathNode): Pci(0x3,0x5)/Pci(0x3,0x5)/Pci(0x3,0x5)/Pci(0x3,0x5)
 ```
 
-We can even concatenate two Device Paths with a help of the similar `AppendDevicePath` function. This function would correctly concatenate Device Path data nodes, so there would be only one Device Path End node in the final path:
+也能用類似的 `AppendDevicePath` 函式串接兩條 Device Path。它會正確串接資料節點，讓合併後的路徑只保留一個 End 節點。
 ```
 /**
   Creates a new device path by appending a second device path to a first device path.
@@ -377,17 +377,17 @@ AppendDevicePath (
   IN CONST EFI_DEVICE_PATH_PROTOCOL  *SecondDevicePath  OPTIONAL
   );
 ```
-We can use it like this to double the data nodes in our path:
+以下將路徑與自身串接，讓資料節點數量加倍。
 ```
 PciDevicePathDynamic = AppendDevicePath((EFI_DEVICE_PATH_PROTOCOL*)PciDevicePathDynamic, (EFI_DEVICE_PATH_PROTOCOL*)PciDevicePathDynamic);
 Print(L"Complicated DevicePath (AppendDevicePath): %s\n", ConvertDevicePathToText((EFI_DEVICE_PATH_PROTOCOL*) PciDevicePathDynamic, FALSE, FALSE));
 ```
-And this would give us 8 PCI nodes instead of 4:
+PCI 節點就從 4 個增加到 8 個。
 ```
 Complicated DevicePath (AppendDevicePath): Pci(0x3,0x5)/Pci(0x3,0x5)/Pci(0x3,0x5)/Pci(0x3,0x5)/Pci(0x3,0x5)/Pci(0x3,0x5)/Pci(0x3,0x5)/Pci(0x3,0x5)
 ```
 
-We should not forget the internals of the `AppendDevicePathNode`/`AppendDevicePath` functions! Every call creates a new buffer, but we shouldn't forget to free the old buffer, that we no longer need. Else we would have a memory leak on every call. So the more correct code would look like this:
+別忘了 `AppendDevicePathNode` 和 `AppendDevicePath` 的內部運作方式。每次呼叫都會配置新的緩衝區，舊的緩衝區用完就要釋放，否則每次呼叫都會造成記憶體洩漏。較妥當的寫法如下。
 ```
 EFI_DEVICE_PATH_PROTOCOL* PciDevicePathDynamicMulti;
 EFI_DEVICE_PATH_PROTOCOL* TempPath;
@@ -407,9 +407,9 @@ FreePool(TempPath);
 Print(L"Complicated DevicePath (AppendDevicePath): %s\n", ConvertDevicePathToText((EFI_DEVICE_PATH_PROTOCOL*) PciDevicePathDynamicMulti, FALSE, FALSE));
 ```
 
-# Iterate over Device Path
+# 走訪 Device Path
 
-The library presents several functions to iterate throught the device paths. Since the only way to iterate Device Path is to walk through its Device Nodes one by one until the Device End Node would be found, the library presents two functions: `IsDevicePathEnd` and `NextDevicePathNode`.
+走訪 Device Path 時，要逐一檢查 Device Node，直到遇到 End 節點。Library 提供 `IsDevicePathEnd` 和 `NextDevicePathNode` 兩個函式來完成這項工作。
 ```
 /**
   Determines if a device path node is an end node of an entire device path.
@@ -442,7 +442,7 @@ NextDevicePathNode (
   );
 ```
 
-Let's count how many PCI nodes our current Device Path has:
+算算目前的 Device Path 有幾個 PCI 節點。
 ```
 EFI_DEVICE_PATH_PROTOCOL* TempDevicePathNode = PciDevicePathDynamicMulti;
 UINT8 PciNodeCount = 0;
@@ -453,18 +453,18 @@ while (!IsDevicePathEnd(TempDevicePathNode)) {
 }
 Print(L"Last device path has %d PCI nodes\n", PciNodeCount);
 ```
-Here we've used `DevicePathType` and `DevicePathSubType` functions which are simple functions to access Node fields.
+這裡用 `DevicePathType` 和 `DevicePathSubType` 函式讀取節點欄位。
 
-If you'll try this code you would see the same result that we've calculated earlier:
+執行後會看到和先前計算相同的結果。
 ```
 Last device path has 8 PCI nodes
 ```
 
-# Create DevicePath/DeviceNode from text
+# 從文字建立 DevicePath 和 DeviceNode
 
-All along this lesson we've converted device paths and nodes to text strings with a help of `ConvertDevicePathToText`/`ConvertDeviceNodeToText` functions.
+本課一直用 `ConvertDevicePathToText` 和 `ConvertDeviceNodeToText` 函式將路徑與節點轉換為字串。
 
-But actually library represent an opposite way of things. We can initialize Device Path/Device node from the text strings. For this task library has `ConvertTextToDevicePath` and `ConvertTextToDeviceNode` functions.
+Library 也提供反向轉換，可以用 `ConvertTextToDevicePath` 和 `ConvertTextToDeviceNode` 函式從字串建立 Device Path 和 Device Node。
 ```
 /**
   Convert text to the binary representation of a device path.
@@ -496,22 +496,22 @@ ConvertTextToDeviceNode (
   );
 ```
 
-We don't need to check UEFI specification, we've already know how our path looks in string representation, so let's use our knowledge:
+我們已經知道這條路徑的字串格式，可以直接用來測試，不必再查 UEFI 規格。
 ```
 EFI_DEVICE_PATH_PROTOCOL*  PciDevicePathNodeFromText = ConvertTextToDeviceNode(L"Pci(0x3,0x5)");
 Print(L"PciDevicePathNodeFromText: %s\n", ConvertDeviceNodeToText((EFI_DEVICE_PATH_PROTOCOL*) PciDevicePathNodeFromText, FALSE, FALSE));
 EFI_DEVICE_PATH_PROTOCOL*  PciDevicePathFromText = ConvertTextToDevicePath(L"Pci(0x3,0x5)");
 Print(L"PciDevicePathFromText: %s\n", ConvertDevicePathToText((EFI_DEVICE_PATH_PROTOCOL*) PciDevicePathFromText, FALSE, FALSE));
 ```
-This would get us the expected result:
+結果符合預期。
 ```
 PciDevicePathNodeFromText: Pci(0x3,0x5)
 PciDevicePathFromText: Pci(0x3,0x5)
 ```
 
-# Don't forget to free allocated memory
+# 記得釋放已配置的記憶體
 
-This section is just a remainder that you shouldn't forget to free memory that was allocated for dynamically created paths and nodes:
+最後提醒，動態建立路徑和節點時所配置的記憶體，用完後記得釋放。
 ```
 FreePool(PciDevicePathNodeDynamic);
 FreePool(PciDevicePathDynamic);

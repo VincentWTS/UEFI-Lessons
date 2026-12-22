@@ -1,20 +1,20 @@
-In this lesson we are going to look how to embed content in HII forms dynamically.
+本課介紹如何動態將內容加入 HII 表單。
 
-For example it can help to display things like:
-- current possible boot sources
-- currently present PCI devices
-- currently present memory
+例如，可以用來顯示下列資訊。
+- 目前可用的開機來源
+- 目前偵測到的 PCI 裝置
+- 目前安裝的記憶體
 - ...
 
-All these things are determined in the UEFI boot process and can differ from boot to boot depending on the current hardware configuration. Therefore if you want to add such information to the HII Forms you need to do it dynamically.
+這些資訊要等到 UEFI 開機過程中才能確定。每次開機時，硬體組態可能不同，結果也可能跟著改變。因此，若要在 HII 表單中顯示這類資訊，就需要動態加入內容。
 
-For this operation EDKII uses labels mechanics.
+EDK II 使用 Label 機制來完成這項工作。
 
-But first let's create `HIIFormLabel` application with an empty form. For simplicity we wouldn't use any storage in this example (as we would embed simple elements that don't use storage at all).
+先建立含有空白表單的 `HIIFormLabel`。為了簡化範例，這次只加入不需要儲存資料的簡單元素，因此不使用任何儲存區。
 
-# Initial code
+# 初始程式碼
 
-Here is code for the driver that adds an empty form.
+以下是加入空白表單的 Driver 程式碼。
 
 `UefiLessonsPkg/HIIFormLabel/HIIFormLabel.inf`:
 ```
@@ -123,15 +123,15 @@ endformset;
 #string FORMID1_TITLE          #language en-US  "Simple Form"
 ```
 
-All this code would give us this form:
+這些程式碼會產生以下表單。
 
 ![Before](Before.png?raw=true "Before")
 
-# Add label
+# 加入 Label
 
-Now let's try add content dynamically to our form.
+現在試著動態將內容加入表單。
 
-Add two `label` elements to our form in `UefiLessonsPkg/HIIFormDataElements/Form.vfr`:
+在 `UefiLessonsPkg/HIIFormLabel/Form.vfr` 的表單中加入兩個 `label` 元素。
 ```
 formset
   guid     = FORMSET_GUID,
@@ -147,18 +147,18 @@ formset
 endformset;
 ```
 
-These two elements define the start and the end of the section for the dynamic content.
+這兩個元素分別標示動態內容區段的起點和終點。
 
-Values under `LABEL_START` and `LABEL_END` are just `UINT16` numbers. Place some defines for them to the `UefiLessonsPkg/HIIFormDataElements/Data.h`:
+`LABEL_START` 和 `LABEL_END` 的值都是 `UINT16` 數值。請在 `UefiLessonsPkg/HIIFormLabel/Data.h` 中加入以下定義。
 ```
 #define LABEL_START 0x1111
 #define LABEL_END   0x2222
 ```
-The actual label numbers are not important. The only limitation is that label numers must be unique in a scope of a target form.
+Label 的實際編號不重要，只要在目標表單內不重複即可。
 
 # IFR
 
-Build module and look at the IFR `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIFormDataElements/HIIFormDataElements/DEBUG/Form.lst`:
+建置 Module，再查看 IFR 檔案 `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIFormLabel/HIIFormLabel/DEBUG/Form.lst`。
 ```
     label 0x1111;
 >00000117: 5F 15 35 17 0B 0F A0 87 93 41 B2 66 53 8C 38 AF 48 CE 00 11 11
@@ -166,7 +166,7 @@ Build module and look at the IFR `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLess
 >0000012C: 5F 15 35 17 0B 0F A0 87 93 41 B2 66 53 8C 38 AF 48 CE 00 22 22
 ```
 
-Labels are encoded with a help of `EFI_IFR_GUID_OP` opcode. This opcode helps vendors to add new IFR opcodes that are not defined in the UEFI specification. This is a method for UEFI specification extension.
+Label 使用 `EFI_IFR_GUID_OP` 這個 opcode 編碼。廠商可以透過這個機制擴充 UEFI 規格，加入規格中尚未定義的 IFR opcode。
 ```
 EFI_IFR_GUID
 
@@ -190,24 +190,24 @@ Guid 	The GUID value for this op-code. This field is intended to define a partic
 	and the format of the data which immediately follows the Guid field (if any) is defined by that particular GUID.
 ```
 
-If you parse our binary data you could see that in our case `Guid` is equal to:
+解析二進位資料後，可以看到本例的 `Guid` 值如下。
 ```
 35 17 0B 0F A0 87 93 41 B2 66 53 8C 38 AF 48 CE
 ```
-This value defines a format of all the rest of the opcode data that follows next until the opcode end (which is determined by `Header.Length`). In this case it is `00 11 11` or `00 22 22`.
+這個值決定了後續資料的格式，直到 opcode 結尾為止。結尾位置由 `Header.Length` 決定。本例的後續資料為 `00 11 11` 或 `00 22 22`。
 
 
-The GUID in the IFR is defined in the `./MdeModulePkg/MdeModulePkg.dec`:
+IFR 中的 GUID 定義在 `./MdeModulePkg/MdeModulePkg.dec`。
 ```
 gEfiIfrTianoGuid      = { 0xf0b1735, 0x87a0, 0x4193, {0xb2, 0x66, 0x53, 0x8c, 0x38, 0xaf, 0x48, 0xce }}
 ```
-Or in the `./MdeModulePkg/Include/Guid/MdeModuleHii.h`:
+也可以在 `./MdeModulePkg/Include/Guid/MdeModuleHii.h` 中找到。
 ```
 #define EFI_IFR_TIANO_GUID \
   { 0xf0b1735, 0x87a0, 0x4193, {0xb2, 0x66, 0x53, 0x8c, 0x38, 0xaf, 0x48, 0xce} }
 ```
 
-EDKII has several special IFR opcodes. All of them are defined under the same `EFI_IFR_TIANO_GUID`. To differ them between each other the first byte after the GUID defines an opcode:
+EDK II 有幾個特殊的 IFR opcode，都使用相同的 `EFI_IFR_TIANO_GUID`。為了區分這些 opcode，GUID 後面的第一個位元組會指定擴充操作碼。
 ```
 ///
 /// EDKII implementation extension opcodes, new extension can be added here later.
@@ -219,9 +219,9 @@ EDKII has several special IFR opcodes. All of them are defined under the same `E
 #define EFI_IFR_EXTEND_OP_SUBCLASS    0x4
 ```
 
-In our case the next byte is `0x00` which corresponds to the `EFI_IFR_EXTEND_OP_LABEL`.
+本例中，下一個位元組是 `0x00`，對應到 `EFI_IFR_EXTEND_OP_LABEL`。
 
-In this case the full opcode is defined with this structure:
+這個 opcode 的完整結構如下。
 ```
 ///
 /// Label opcode.
@@ -243,9 +243,9 @@ typedef struct _EFI_IFR_GUID_LABEL {
 } EFI_IFR_GUID_LABEL;
 ```
 
-# C code
+# C 程式碼
 
-To insert content from the C code into the section defined by labels we need to utilize `HiiUpdateForm` function from the `HiiLib`
+要從 C 程式碼將內容插入 Label 標示的區段，需要使用 `HiiUpdateForm` 函式。這個函式由 `HiiLib` 提供。
 
 
 https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Include/Library/HiiLib.h
@@ -312,12 +312,12 @@ HiiUpdateForm (
   );
 ```
 
-As you can see this function needs two opcode handles:
-- `StartOpCodeHandle` - handle to opcode buffer that contains IFR that marks a start of a replace section + all the opcodes that are needed to be inserted,
-- `EndOpCodeHandle` - handle to opcode buffer that contains IFR that marks an end of a replace section
+可以看到，這個函式需要兩個 OpCode Handle。
+- `StartOpCodeHandle` 指向的 opcode 緩衝區包含標示替換區段起點的 IFR，以及所有要插入的 opcode。
+- `EndOpCodeHandle` 指向的 opcode 緩衝區包含標示替換區段終點的 IFR。
 
 
-How to create these OpCode Handles? `HiiLib` has a special function for that:
+如何建立這些 OpCode Handle？`HiiLib` 提供了專用函式。
 ```
 /**
   Allocates and returns a new OpCode Handle.  OpCode Handles must be freed with
@@ -332,7 +332,7 @@ HiiAllocateOpCodeHandle (
   );
 ```
 
-The important thing to note here is that this function doesn't accept any size. Because in this operation the buffer is always fixed. `HiiAllocateOpCodeHandle` returns a pointer to the newly allocated structure `HII_LIB_OPCODE_BUFFER` that is defined as follow:
+請留意，這個函式不接受大小參數，因為初始配置的緩衝區大小固定。`HiiAllocateOpCodeHandle` 會傳回指向新配置結構的指標，結構 `HII_LIB_OPCODE_BUFFER` 定義如下。
 ```
 #define HII_LIB_OPCODE_ALLOCATION_SIZE  0x200	// (=512)
 
@@ -343,9 +343,9 @@ typedef struct {
 } HII_LIB_OPCODE_BUFFER;
 ```
 
-All our dynamically allocated opcodes should fit into the preallocated buffer.
+本例動態建立的所有 opcode 都應能放進預先配置的緩衝區。
 
-Off course we need to free all the buffers allocated with the `HiiAllocateOpCodeHandle`:
+當然，所有用 `HiiAllocateOpCodeHandle` 配置的緩衝區，用完都要釋放。
 
 ```
 /**
@@ -362,7 +362,7 @@ HiiFreeOpCodeHandle (
   );
 ```
 
-So in our driver we should add this code:
+因此要在 Driver 中加入以下程式碼。
 ```
 VOID* StartOpCodeHandle = HiiAllocateOpCodeHandle();
 VOID* EndOpCodeHandle = HiiAllocateOpCodeHandle();
@@ -387,7 +387,7 @@ HiiFreeOpCodeHandle(EndOpCodeHandle);
 return Status;
 ```
 
-Now we need to create correct data under `StartOpCodeHandle` and `EndOpCodeHandle`. First we need to add `label` IFR to them. For this task we can utilize `HiiCreateGuidOpCode` function:
+接著要填入 `StartOpCodeHandle` 和 `EndOpCodeHandle` 對應的資料。先在兩邊加入 `label` 的 IFR，可以使用 `HiiCreateGuidOpCode` 函式。
 ```
 /**
   Create EFI_IFR_GUID opcode.
@@ -418,7 +418,7 @@ HiiCreateGuidOpCode (
   )
 ```
 
-This function returns a pointer to the opcode buffer. In our case it is a buffer that starts with a `EFI_IFR_GUID_LABEL` opcode. So we need to cast the buffer to the `EFI_IFR_GUID_LABEL` structure and fill it with correct data. If `HiiCreateGuidOpCode` returns `NULL` we need to report an error and free all the previously allocated resources:
+這個函式會傳回指向新 opcode 的指標。本例的緩衝區以 `EFI_IFR_GUID_LABEL` 開頭，因此要將指標轉型為指向 `EFI_IFR_GUID_LABEL` 結構的指標，再填入正確的資料。如果 `HiiCreateGuidOpCode` 傳回 `NULL`，就要回報錯誤，並釋放先前配置的所有資源。
 ```
 EFI_IFR_GUID_LABEL* StartLabel = (EFI_IFR_GUID_LABEL*) HiiCreateGuidOpCode(StartOpCodeHandle,
                                                                            &gEfiIfrTianoGuid,
@@ -448,13 +448,13 @@ if (EndLabel == NULL) {
 EndLabel->ExtendOpCode = EFI_IFR_EXTEND_OP_LABEL;
 EndLabel->Number = LABEL_END;
 ```
-As we are using `gEfiIfrTianoGuid` here, don't forget to add `#include <Guid/MdeModuleHii.h>` to our code and add proper `Guids` section to the INF file:
+這裡用到了 `gEfiIfrTianoGuid`，別忘了在程式碼中加入 `#include <Guid/MdeModuleHii.h>`，並在 INF 檔案中加入對應的 `Guids` 區段。
 ```
 [Guids]
   gEfiIfrTianoGuid
 ```
 
-Our final task is to embed new code to the IFR. So besides the markers (=labels) we need to add actually new IFR codes to the buffer referenced by the `StartOpCodeHandle`. Let's add a VFR `text` element with a help of a `HiiCreateTextOpCode` function:
+最後要將新內容加入 IFR。除了作為標記的 Label，還要把新的 IFR opcode 加入 `StartOpCodeHandle` 指向的緩衝區。試著加入 VFR 的 `text` 元素，這裡使用 `HiiCreateTextOpCode` 函式。
 ```
 /**
   Create EFI_IFR_TEXT_OP opcode.
@@ -476,9 +476,9 @@ HiiCreateTextOpCode (
   );
 ```
 
-As you can see this function needs `EFI_STRING_ID` for the new `text` element. As we are generating our new element dynamically, let's also add new strings dynamically to the HII database:
+這個函式需要提供 `EFI_STRING_ID` 給新的 `text` 元素。既然要動態產生新元素，就一併在 HII Database 中動態加入新字串。
 
-For this task we can utilize `HiiSetString` function from the https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Library/UefiHiiLib/HiiString.c:
+可以使用 `HiiSetString` 函式，詳見 https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Library/UefiHiiLib/HiiString.c
 ```
 /**
   This function create a new string in String Package or updates an existing
@@ -525,7 +525,7 @@ HiiSetString (
   )
 ```
 
-With this function we can create new strings as simple as this:
+用這個函式建立新字串很簡單。
 ```
 EFI_STRING_ID text_prompt = HiiSetString(mHiiHandle,
                                          0,
@@ -537,7 +537,7 @@ EFI_STRING_ID text_help = HiiSetString(mHiiHandle,
                                        NULL);
 ```
 
-Now we can use `HiiCreateTextOpCode` function to add more opcodes to the opcode buffer referenced by the `StartOpCodeHandle`:
+接著就能用 `HiiCreateTextOpCode` 函式，在 `StartOpCodeHandle` 指向的緩衝區中加入更多 opcode。
 ```
 UINT8* Result = HiiCreateTextOpCode(StartOpCodeHandle,
                                     text_prompt,
@@ -552,7 +552,7 @@ if (Result == NULL) {
 }
 ```
 
-Let's add another `text` element for our example. Once again the `HiiCreateTextOpCode` would use the same `StartOpCodeHandle`:
+範例中再加入一個 `text` 元素。這次呼叫 `HiiCreateTextOpCode` 時沿用相同的 `StartOpCodeHandle`。
 ```
 text_prompt = HiiSetString(mHiiHandle,
                            0,
@@ -576,15 +576,15 @@ if (Result == NULL) {
 }
 ```
 
-Now when we have `StartOpCodeHandle` and `EndOpCodeHandle` filled, `HiiUpdateForm` call should succeed. So let's build and load our driver.
+填好 `StartOpCodeHandle` 和 `EndOpCodeHandle` 後，應該就能成功呼叫 `HiiUpdateForm`。現在建置並載入 Driver。
 
-If you look at our form, you will see that now that it has 2 `text` elements like we have intended:
+查看表單，可以看到預期的兩個 `text` 元素。
 
 ![Label](Label.png?raw=true "Label")
 
 # `HIICreate*`
 
-In our example we've used `HiiCreateTextOpCode` function to create `EFI_IFR_TEXT_OP` opcode (i.e. `text` element). But `HiiLib` offers many functions to create all kinds of elements. Most of them we are already know:
+本例用 `HiiCreateTextOpCode` 函式建立 `EFI_IFR_TEXT_OP` 這個 opcode（也就是 `text` 元素）。`HiiLib` 還提供許多建立各類元素的函式，其中多數元素都已經介紹過。
 
 https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Include/Library/HiiLib.h
 
@@ -610,7 +610,7 @@ HiiCreateGotoExOpCode		EFI_IFR_REF_OP, EFI_IFR_REF2_OP, EFI_IFR_REF3_OP and EFI_
 HiiCreateEndOpCode		EFI_IFR_END_OP
 ```
 
-And if this is not enough for you `HiiLib` library has a function to add raw opcode buffer:
+如果這些函式還不夠用，`HiiLib` 也提供能直接附加原始 opcode 緩衝區內容的函式。
 ```
 /**
   Append raw opcodes to an OpCodeHandle.
