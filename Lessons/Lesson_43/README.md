@@ -1,27 +1,27 @@
-Let's talk about the `Human Interface Infrastructure (HII)` in the UEFI.
+這一課來認識 UEFI 中的 `Human Interface Infrastructure (HII)`。
 
-Every BIOS has some form of interaction with a user. For example it can have an `image` that you see on boot. If you press a special key on boot you would go to the BIOS menu, which would have some `forms` to control BIOS settings. Text in those forms can be written with custom `fonts`. If you change language setting in BIOS, all the `strings` in the interface should be translated to the new language.
+每套 BIOS 都有和使用者互動的方式。例如，開機時可能會顯示一張圖片（`image`）。按下特定按鍵就會進入 BIOS 選單，透過表單（`forms`）調整 BIOS 設定。表單中的文字可以使用自訂字型（`fonts`）。變更 BIOS 的語言設定後，介面上的所有字串（`strings`）都應該切換成新語言。
 
-The main goal of HII is to provide a standartizied interface to retreive and extend all these different parts of human interface. With HII external driver/application has an easy way to install new elements (such as fonts, strings, images and forms) to the platfrom or get the ones that are currently available for its internal use.
+HII 的主要目標是提供標準化的介面，讓程式取得及擴充這些使用者介面元素。透過 HII，外部 Driver 或 Application 可以為 Platform 加入字型、字串、圖片和表單等元素，也能取得現有的元素供自己使用。
 
-This is possible because all the HII data is getting stored in a special database - HII Database, which acts as a central repository for the entire platform.
+這是因為所有 HII 資料都集中存放在 HII Database，供整個 Platform 共用。
 
-In the end a so called `Form Browser` would use HII Database data to display user interface and interact with a user.
+最後，由稱為 `Form Browser` 的元件使用 HII Database 中的資料顯示介面，與使用者互動。
 
-Let's create an application that would explore the HII Database content.
+接著寫一個 Application，查看 HII Database 的內容。
 
-We've created new apps many times already, so I've decided to create a template script to ease this repetative task. Put script `createNewApp.sh` in the root of `edk2` folder and initialize new app `ShowHII`:
+前面已經建立過很多次 Application，為了簡化重複的步驟，我寫了一支產生範本的指令碼。將 `createNewApp.sh` 放在 `edk2` 根目錄下，再建立新的 Application `ShowHII`。
 ```
 ./createNewApp.sh ShowHII
 ```
-This would create `UefiLessonsPkg/ShowHII` app folder with an INF and *.c file.
-Add newly created app to the `UefiLessonsPkg/UefiLessonsPkg.dsc`
+這會建立 `UefiLessonsPkg/ShowHII` 資料夾，裡面有一份 INF 檔和一份 *.c 檔。
+將新建的 Application 加入 `UefiLessonsPkg/UefiLessonsPkg.dsc`。
 ```
 [Components]
   ...
   UefiLessonsPkg/ShowHII/ShowHII.inf
 ```
-To access HII database we need to get `EFI_HII_DATABASE_PROTOCOL`:
+要存取 HII Database，必須先取得 `EFI_HII_DATABASE_PROTOCOL`。
 ```
 EFI_HII_DATABASE_PROTOCOL
 
@@ -44,7 +44,7 @@ typedef struct _EFI_HII_DATABASE_PROTOCOL {
 } EFI_HII_DATABASE_PROTOCOL;
 ```
 
-Right now we are interested in the function `ExportPackageLists`:
+目前要用的是 `ExportPackageLists` 函式。
 ```
 EFI_HII_DATABASE_PROTOCOL.ExportPackageLists()
 
@@ -69,9 +69,9 @@ BufferSize	On input, a pointer to the length of the buffer. On output, the lengt
 		that is required for the exported data.
 Buffer		A pointer to a buffer that will contain the results of the export function. 
 ```
-As you can see as a result of this function we would get `package lists`. That is because data in the HII database is organized in these package lists identified by GUID. In turn each package list can have several packages of different types (form/font/strings/...).
+這個函式會傳回多份 Package List（`package lists`）。HII Database 使用 GUID 識別各份 Package List，每份清單又可以包含多個不同類型的 Package，例如 Form、Font 和 Strings。
 
-First we need to locate the `EFI_HII_DATABASE_PROTOCOL` in our application:
+首先在 Application 中找出 `EFI_HII_DATABASE_PROTOCOL`。
 ```
   EFI_STATUS Status;
   EFI_HII_DATABASE_PROTOCOL* HiiDbProtocol;
@@ -83,23 +83,23 @@ First we need to locate the `EFI_HII_DATABASE_PROTOCOL` in our application:
     return Status;
   }
 ```
-For correct build don't forget to add `gEfiHiiDatabaseProtocolGuid` to the `ShowHII.inf` file:
+為了讓建置順利完成，別忘了將 `gEfiHiiDatabaseProtocolGuid` 加入 `ShowHII.inf`。
 ```
 [Protocols]
   gEfiHiiDatabaseProtocolGuid
 ```
-And add necessary include in the `ShowHII.c` file:
+也要在 `ShowHII.c` 引入必要的標頭檔。
 ```
 #include <Protocol/HiiDatabase.h>
 ```
 
-Now let's use the protocol `ExportPackageLists` function. Couple of things to mention:
-- we would use `NULL` for the `Handle` parameter to get not some package list from the database, but all the package lists from the database,
-- we don't know the size of the output array beforehand. To get it `ExportPackageLists` use the standard UEFI mechanics:
-1) first we call `ExportPackageLists` with a `BufferSize=0`. As a result we should get `EFI_BUFFER_TOO_SMALL` as a return value, but the `BufferSize` would be filled with a necessary size value,
-2) we allocate buffer of necessary size with a `gBS->AllocatePool` call,
-3) we call `ExportPackageLists` one more time, now with correct buffer and size.
-- don't forget to free allocated buffer when it is necessay. For this you can utilize `FreePool` function from the `Library/MemoryAllocationLib.h`
+接著使用這個 Protocol 的 `ExportPackageLists` 函式。有幾點要注意。
+- 將 `NULL` 傳給 `Handle` 參數，就能取得資料庫中所有的 Package List。
+- 由於事先不知道輸出陣列的大小，呼叫 `ExportPackageLists` 時可以採用 UEFI 常見的做法。
+1) 第一次呼叫 `ExportPackageLists` 時設定 `BufferSize=0`。函式應傳回 `EFI_BUFFER_TOO_SMALL`，並將所需大小寫入 `BufferSize`。
+2) 呼叫 `gBS->AllocatePool`，配置所需大小的緩衝區。
+3) 再次呼叫 `ExportPackageLists`，這次傳入已配置的緩衝區和正確的大小。
+- 緩衝區用完後記得釋放，可以使用 `FreePool` 函式，它宣告在 `Library/MemoryAllocationLib.h` 中。
 ```
   UINTN PackageListSize = 0;
   EFI_HII_PACKAGE_LIST_HEADER* PackageList = NULL;
@@ -137,7 +137,7 @@ Now let's use the protocol `ExportPackageLists` function. Couple of things to me
   FreePool(PackageList);
 ```
 
-Now let's process data that we've acquired. Our data is a set of package lists, each of which has a special header `EFI_HII_PACKAGE_LIST_HEADER`:
+接著處理取得的資料。這些資料由多份 Package List 組成，每份都有專屬的標頭 `EFI_HII_PACKAGE_LIST_HEADER`。
 ```
 EFI_HII_PACKAGE_LIST_HEADER
 Summary:
@@ -154,7 +154,7 @@ PackageListGuid		The unique identifier applied to the list of packages which fol
 PackageLength 		The size of the package list (in bytes), including the header. 
 ```
 
-Let's create a function with a loop that would parse the data and print all the info from these package list headers:
+寫一個函式，用迴圈解析資料，印出每份 Package List 標頭中的所有資訊。
 ```
 VOID ParseHiiPackageLists(EFI_HII_PACKAGE_LIST_HEADER* HiiDatabase, UINTN HiiDatabaseSize)
 {
@@ -176,12 +176,12 @@ VOID ParseHiiPackageLists(EFI_HII_PACKAGE_LIST_HEADER* HiiDatabase, UINTN HiiDat
 }
 ```
 
-Call this function with a:
+以下列方式呼叫這個函式。
 ```
 ParseHiiPackageLists(PackageList, PackageListSize);
 ```
 
-If we build and execute our application right now, we would get something like this:
+現在建置並執行 Application，會看到類似以下的輸出。
 ```
 FS0:\> ShowHII.efi
 PackageList[0]: GUID=A487A478-51EF-48AA-8794-7BEE2A0562F1; size=0x1ADC
@@ -206,7 +206,7 @@ PackageList[18]: GUID=F3D301BB-F4A5-45A8-B0B7-FA999C6237AE; size=0x26B5
 PackageList[19]: GUID=7C04A583-9E3E-4F1C-AD65-E05268D0B4D1; size=0x5CB
 ```
 
-Now let's investigate our PackageLists. Each `PackageList` consist of several packages which starts right after the `EFI_HII_PACKAGE_LIST_HEADER`. Each package in turn would have its own `EFI_HII_PACKAGE_HEADER`:
+接著細看每份 Package List。每個 `PackageList` 都包含多個 Package，緊接在 `EFI_HII_PACKAGE_LIST_HEADER` 之後。每個 Package 也有自己的 `EFI_HII_PACKAGE_HEADER`。
 ```
 EFI_HII_PACKAGE_HEADER
 
@@ -226,7 +226,7 @@ Type 		The package type. See EFI_HII_PACKAGE_TYPE_x, below.
 Data 		The package data, the format of which is determined by Type.
 ```
 
-Here are descriptions for some of the available package types:
+以下列出部分 Package 類型的說明。
 ```
 Package Type Description:
 #define EFI_HII_PACKAGE_TYPE_ALL     0x00 		// Pseudo-package type used when exporting package lists.
@@ -243,9 +243,9 @@ Package Type Description:
 #define EFI_HII_PACKAGE_END          0xDF 		// Used to mark the end of a package list.
 ```
 
-Package list can have as many packages as needed. All of them would be concatenated together. After all the data packages in a package list there should be a package of type `EFI_HII_PACKAGE_END` that mark the end of the package list.
+每份 Package List 可以依需要容納任意數量的 Package，依序串接在一起。所有資料放完後，還要加上一個類型為 `EFI_HII_PACKAGE_END` 的 Package，標示清單結尾。
 
-With all this info in mind let's add code that would parse all the packages inside the package list:
+了解格式後，就可以加入程式碼，解析每份 Package List 中的所有 Package。
 ```
 EFI_HII_PACKAGE_HEADER* HiiPackageHeader = (EFI_HII_PACKAGE_HEADER*)((UINTN) HiiPackageListHeader + sizeof(EFI_HII_PACKAGE_LIST_HEADER));
 UINTN j=0;
@@ -256,7 +256,7 @@ while ((UINTN) HiiPackageHeader < ((UINTN) HiiPackageListHeader + HiiPackageList
   HiiPackageHeader = (EFI_HII_PACKAGE_HEADER*)((UINTN) HiiPackageHeader + HiiPackageHeader->Length);
 }
 ```
-Here I've used `PackageType` function to transform package type value to a printable string. This function can be defined like this:
+這裡用 `PackageType` 函式將 Package 類型的數值轉換成可印出的字串。函式可以這樣定義。
 ```
 CHAR16* PackageType(UINTN Type)
 {
@@ -292,7 +292,7 @@ CHAR16* PackageType(UINTN Type)
 }
 ```
 
-Now it is time to build our app and execute it under OVMF:
+現在建置 Application 並在 OVMF 中執行。
 ```
 FS0:\> ShowHII.efi
 PackageList[0]: GUID=A487A478-51EF-48AA-8794-7BEE2A0562F1; size=0x1ADC
@@ -375,7 +375,7 @@ PackageList[19]: GUID=7C04A583-9E3E-4F1C-AD65-E05268D0B4D1; size=0x5CB
 
 ________________________
 
-Let's put some context to the GUIDs from the output. We would return to it later, when we investigate more about diferent HII packages.
+以下列出輸出中各個 GUID 的來源。後續深入研究不同類型的 HII Package 時，還會再用到這些資訊。
 
 https://github.com/tianocore/edk2/blob/master/ShellPkg/DynamicCommand/TftpDynamicCommand/TftpDynamicCommand.inf
 ```

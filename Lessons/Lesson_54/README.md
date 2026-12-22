@@ -1,6 +1,6 @@
-In this lesson we would try to add UNI translations dynamically to the system.
+這一課要試著在系統執行期間動態加入 UNI 翻譯字串。
 
-For example we have a `PlatformDxe` which has strings only for the English language https://github.com/tianocore/edk2/blob/master/OvmfPkg/PlatformDxe/Platform.uni:
+例如，`PlatformDxe` 只提供英文字串，詳見 https://github.com/tianocore/edk2/blob/master/OvmfPkg/PlatformDxe/Platform.uni
 ```
 #langdef en-US "English"
 
@@ -15,17 +15,17 @@ For example we have a `PlatformDxe` which has strings only for the English langu
 #string STR_DISCARD_EXIT         #language en-US "Discard Changes and Exit"
 ```
 
-This means that even if we change our language preference to French in the BIOS menu, these strings still would be printed in English. You can verify it.
+這表示即使在 BIOS 選單中將偏好語言改成法文，這些字串仍會以英文顯示。可以動手驗證看看。
 
-With a help of a `Select Language` option change language to `Francais`
+使用 `Select Language` 選項，將語言改成 `Francais`。
 
 ![Translations1](Translations1.png?raw=true "Translations1")
 
-Then look at the `Device Manager->OVMF Platform Configuration`:
+接著查看 `Device Manager->OVMF Platform Configuration`。
 
 ![Translations2](Translations2.png?raw=true "Translations2")
 
-As you remember one string package has translation strings only for one language. If HII element supports multiple languages it would have multiple STRING packages in its package list. As for the `PlatformDxe` it has only one string package in its package list: 
+前面提過，每個 String Package 只存放一種語言的翻譯字串。如果 HII 元素支援多種語言，它的 Package List 就會有多個 STRING Package。`PlatformDxe` 的 Package List 則只有一個 String Package。
 https://github.com/tianocore/edk2/blob/master/OvmfPkg/PlatformDxe/Platform.inf
 ```
 PackageList[9]: GUID=D9DCC5DF-4007-435E-9098-8970935504B2; size=0x855
@@ -35,9 +35,9 @@ PackageList[9]: GUID=D9DCC5DF-4007-435E-9098-8970935504B2; size=0x855
         Package[3]: type=END; size=0x4
 ```
 
-First let's print all possible strings from the package list. We saw the UNI source, but it is better to check this, as some strings can be added dynamilly in the system.
+先印出這份 Package List 中的所有字串。雖然已經看過 UNI 原始檔，但有些字串可能是在系統執行期間動態加入的，最好再確認一次。
 
-To print strings from the package list we need `EFI_HII_HANDLE` of the package list. For this we can utilize `ListPackageLists` function from the `EFI_HII_DATABASE_PROTOCOL`:
+要印出字串，必須先取得這份 Package List 的 `EFI_HII_HANDLE`。可以使用 `ListPackageLists` 函式，它由 `EFI_HII_DATABASE_PROTOCOL` 提供。
 
 ```
 EFI_HII_DATABASE_PROTOCOL.ListPackageLists()
@@ -72,9 +72,9 @@ This function returns a list of the package handles of the specified type that a
 database. The pseudo-type EFI_HII_PACKAGE_TYPE_ALL will cause all package handles to be listed
 ```
 
-With this function we need to call it once with a `HandleBufferLength=0`, receive `EFI_BUFFER_TOO_SMALL` error, but get the value for the `HandleBufferLength`. Allocate necessary size and call this function again. Standard UEFI mechanics which is already tedious.
+第一次呼叫時設定 `HandleBufferLength=0`，函式會傳回 `EFI_BUFFER_TOO_SMALL`，並將所需大小寫入 `HandleBufferLength`。配置足夠的空間後再呼叫一次。這是 UEFI 常見的做法，反覆寫這些步驟有點繁瑣。
 
-To make things easier let's utilize `HiiGetHiiHandles` function from the `HiiLib`:
+為了簡化程式碼，改用 `HiiGetHiiHandles` 函式，它由 `HiiLib` 提供。
 
 ```
 /**
@@ -101,7 +101,7 @@ HiiGetHiiHandles (
   )
 ```
 
-With it our application can be as simple as this:
+這樣一來，Application 只要寫成以下形式即可。
 ```
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
@@ -129,9 +129,9 @@ UefiMain (
   return EFI_SUCCESS;
 }
 ```
-Here you can see that to get strings we simply loop over all possible string tokens and call `HiiGetString` function.
+這裡用迴圈逐一走訪所有可能的字串 Token，呼叫 `HiiGetString` 函式取得字串。
 
-If you build and execute this application now, you would get this:
+現在建置並執行 Application，會看到以下結果。
 ```
 FS0:\> HIIAddLocalization.efi
 ID=1, English
@@ -176,7 +176,7 @@ ID=39, 2560x1440
 ID=40, 2560x1600
 ```
 
-Let's create an array with translations to the French language:
+建立一個陣列來存放法文翻譯。
 ```
   CHAR16* FrenchStrings[] = {
     L"Configuration de la OVMF plateforme",
@@ -220,9 +220,9 @@ Let's create an array with translations to the French language:
     L"2560x1600",
   };
 ```
-Now let's comment the strings print loop. Next we need to create a strings package and populate it to the HII database under the same Package List. Here we can use one trick. Instead of a manual string package creation we can call `gHiiString->NewString` function with the dummy `L""` string in the new language. If `en-US` string package has 40 strings, this would create `fr-FR` string package with only one string `L""` with an ID=41. And this package would be automatically added to the package list.
+先將印出字串的迴圈註解掉。接著要建立一個 String Package，加入 HII Database 中的同一份 Package List。這裡有個小技巧，可以呼叫 `gHiiString->NewString` 函式，用新語言加入一個暫用的空字串 `L""`，省去手動建立 String Package 的步驟。假設 `en-US` 的 String Package 有 40 個字串，這樣就會建立一個 `fr-FR` 的 String Package，裡面只有一個 ID 為 41 的 `L""`。新 Package 會自動加入原本的 Package List。
 
-After the `fr-FR` string package is present in the package list, we can simply call `gHiiString->SetString` function for all of the data strings:
+等 `fr-FR` 的 String Package 加入 Package List 後，就能逐一呼叫 `gHiiString->SetString` 填入所有翻譯字串。
 ```
   EFI_STATUS Status;
   for (UINTN i=0; i<(sizeof(FrenchStrings)/sizeof(FrenchStrings[0])); i++) {
@@ -241,7 +241,7 @@ After the `fr-FR` string package is present in the package list, we can simply c
   }
 ```
 
-Just in case here are the API description for the `NewString` and `SetString` functions from the `EFI_HII_STRING_PROTOCOL`:
+這裡列出 `NewString` 和 `SetString` 兩個函式的 API 說明，兩者都由 `EFI_HII_STRING_PROTOCOL` 提供。
 ```
 EFI_HII_STRING_PROTOCOL.SetString()
 
@@ -306,20 +306,20 @@ DescriptionL
 This function adds the string String to the group of strings owned by PackageList, with the specified font information StringFontInfo and returns a new string id
 ```
 
-Don't forget to add `UefiHiiServicesLib` library class and its header `Library/UefiHiiServicesLib.h` for direct using of `gHiiString` protocol.
+記得在 INF 檔加入 `UefiHiiServicesLib` 這個 Library Class，並引入標頭檔 `Library/UefiHiiServicesLib.h`，這樣就能透過 `gHiiString` 存取 Protocol。
 
-Now build and run our application now.
+現在建置並執行 Application。
 ```
 FS0:\> HIIAddLocalization.efi
 FS0:\>
 ```
-After that perform `exit` to go to the BIOS menu.
+接著執行 `exit` 進入 BIOS 選單。
 
-Use `Select Language` option to change language to `Francais`. Then got to the `DeviceManager->OVMF Platform Configuration`. You can already see that translation are in place:
+使用 `Select Language` 將語言改為 `Francais`，再進入 `DeviceManager->OVMF Platform Configuration`。現在已經可以看到法文翻譯。
 
 ![Translations4](Translations4.png?raw=true "Translations4")
 
-If you exit the menu and then go to it again you could even see that even the string in the `Device manager` is changed to "Configuration de la OVMF plateforme":
+退出這個選單再重新進入，就會看到連 `Device manager` 中的選項名稱也已經改為「Configuration de la OVMF plateforme」。
 
 ![Translations3](Translations3.png?raw=true "Translations3")
 

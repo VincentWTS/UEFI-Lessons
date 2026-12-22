@@ -1,26 +1,26 @@
-If you'll search through ShellPkg library (https://github.com/tianocore/edk2/tree/master/ShellPkg/Library) you can notice that there is a folder `UefiShellAcpiViewCommandLib` (https://github.com/tianocore/edk2/tree/master/ShellPkg/Library/UefiShellAcpiViewCommandLib).
-This folder provides a library for the support of in-shell `acpiview` command. If you check the INF file, you'll see
-https://github.com/tianocore/edk2/blob/master/ShellPkg/Library/UefiShellAcpiViewCommandLib/UefiShellAcpiViewCommandLib.inf:
+瀏覽 ShellPkg 的 Library 目錄（<https://github.com/tianocore/edk2/tree/master/ShellPkg/Library>）時，會看到一個名為 `UefiShellAcpiViewCommandLib` 的資料夾（<https://github.com/tianocore/edk2/tree/master/ShellPkg/Library/UefiShellAcpiViewCommandLib>）。
+這個資料夾裡的 Library 為 Shell 提供內建的 `acpiview` 指令。以下是 INF 檔中的相關內容。
+https://github.com/tianocore/edk2/blob/master/ShellPkg/Library/UefiShellAcpiViewCommandLib/UefiShellAcpiViewCommandLib.inf
 ```
 # Provides Shell 'acpiview' command functions
 ```
-But if you try to execute `acpiview` in our current OVMF build, you'll notice that this command is not recognized:
+但在目前建置的 OVMF 中執行 `acpiview`，Shell 卻無法辨識這個指令。
 ```
 FS0:\> acpiview
 'acpiview' is not recognized as an internal or external command, operable program, or script file.
 ```
-We have 3 ways to use this 'acpiview' command functionality:
-- compile `acpiview` as a separate app and run it as an ordinary UEFI shell application
-- compile shell with 'acpiview' command in itself and run it under OVMF
-- update OVMF image with a shell that actually includes 'acpiview' command in itself
+有三種方式可以使用 acpiview 的功能。
+- 將 `acpiview` 編譯成獨立的 Application，像一般 UEFI Shell Application 一樣執行。
+- 編譯內建 acpiview 指令的 Shell，再到 OVMF 中執行。
+- 更新 OVMF 映像檔，讓它搭載內建 acpiview 指令的 Shell。
 
-# Compile `acpiview` as a separate app
+# 將 `acpiview` 編譯成獨立的 Application
 
-I guess it is the most easy way.
+這大概是最簡單的做法。
 
-It is possible to perform such thing with a help of https://github.com/tianocore/edk2/tree/master/ShellPkg/Application/AcpiViewApp
+可以直接使用 https://github.com/tianocore/edk2/tree/master/ShellPkg/Application/AcpiViewApp
 
-If you look at the source file, you'll see that it is pretty simple, the main function just makes a library call to `ShellCommandRunAcpiView` function:
+查看原始碼就會發現，主函式只呼叫了 Library 的 `ShellCommandRunAcpiView` 函式。
 ```
 EFI_STATUS
 EFIAPI
@@ -33,17 +33,17 @@ AcpiViewAppMain (
 }
 ```
 
-To build this application issue:
+執行以下指令建置這個 Application。
 ```
 build --platform=ShellPkg/ShellPkg.dsc --module=ShellPkg/Application/AcpiViewApp/AcpiViewApp.inf --arch=X64 --buildtarget=RELEASE --tagname=GCC5
 ```
 
-Copy image to the QEMU shared folder:
+將映像檔複製到 QEMU 共用資料夾。
 ```
 cp Build/Shell/RELEASE_GCC5/X64/AcpiViewApp.efi ~/UEFI_disk/
 ```
 
-You can see application help with a:
+用以下指令查看使用說明。
 ```
 FS0:\> AcpiViewApp.efi -?
 Display ACPI Table information.
@@ -131,7 +131,7 @@ EXAMPLES:
     fs0:\> acpiviewapp.efi -r 2
 ```
 
-With this program you can list ACPI tables in system:
+這支程式可以列出系統中的 ACPI Table。
 ```
 FS0:\> AcpiViewApp.efi -l
 
@@ -146,7 +146,7 @@ Installed Table(s):
            8. BGRT
 ```
 
-Show the content of any table:
+也可以顯示任一張 Table 的內容。
 ```
 FS0:\> AcpiViewApp.efi -s BGRT
 
@@ -185,23 +185,23 @@ Table Statistics:
         0 Warning(s)
 ```
 
-Or dump any ACPI table:
+還能將任一張 ACPI Table 匯出成檔案。
 ```
 FS0:\> acpiview -s APIC -d
 Dumping ACPI table to : .\APIC0000.bin ... DONE.
 ```
-You can disassemble this image with `iasl -d <file>` like we did earlier.
+和之前一樣，可以用 `iasl -d <file>` 反組譯這個映像檔。
 
 
-# Compile shell with 'acpiview' command in itself and run it under OVMF
+# 編譯內建 acpiview 指令的 Shell 並在 OVMF 中執行
 
-This case is a little bit crazy, we would be running a shell applicaion inside the shell application.
+這個做法有點特別，我們要在 Shell Application 裡再執行另一個 Shell Application。
 
-I guess this is not the usual case, but it will help you to know how to compile the shell image that you can actually use in your projects.
+實務上雖然不常這樣做，但可以藉此學會如何為自己的專案編譯 Shell 映像檔。
 
-If you'll look at the https://github.com/tianocore/edk2/blob/master/ShellPkg/ShellPkg.dsc you'll see that if you build `ShellPkg`, you'll actually build two versions of the `Shell.inf`:
-- one would have general commands
-- another one would have all the commands
+查看 https://github.com/tianocore/edk2/blob/master/ShellPkg/ShellPkg.dsc 就會發現，建置 `ShellPkg` 時，實際上會用同一份 `Shell.inf` 建置兩個版本。
+- 一個版本提供一般指令。
+- 另一個版本提供所有指令。
 ```
 ShellPkg/Application/Shell/Shell.inf {
   <PcdsFixedAtBuild>
@@ -240,7 +240,7 @@ ShellPkg/Application/Shell/Shell.inf {
 }
 ```
 
-In case you wonder how `UefiShellAcpiViewCommandLib.inf` registers new command take a look at its sources:
+想了解 `UefiShellAcpiViewCommandLib.inf` 如何註冊新指令，可以查看以下原始碼。
 
 https://github.com/tianocore/edk2/blob/master/ShellPkg/Library/UefiShellAcpiViewCommandLib/UefiShellAcpiViewCommandLib.inf
 ```
@@ -281,27 +281,27 @@ UefiShellAcpiViewCommandLibConstructor (
   return EFI_SUCCESS;
 }
 ```
-It doesn't look too scary, so you can even try to add your command to the shell. Maybe will try that in later lessons.
+看起來並不複雜，你也可以試著在 Shell 中加入自己的指令。後續課程或許會再練習。
 
-Now execute this command to build the Shell application:
+現在執行以下指令建置 Shell Application。
 ```
 build --platform=ShellPkg/ShellPkg.dsc --module=ShellPkg/Application/Shell/Shell.inf --arch=X64 --buildtarget=RELEASE --tagname=GCC5
 ```
 
-After the build there would be two files in the build folder:
+建置完成後，輸出目錄裡會有兩個檔案。
 ```
 $ ls Build/Shell/RELEASE_GCC5/X64/Shell*.efi
 Build/Shell/RELEASE_GCC5/X64/Shell_7C04A583-9E3E-4f1c-AD65-E05268D0B4D1.efi
 Build/Shell/RELEASE_GCC5/X64/Shell_EA4BB293-2D7F-4456-A681-1F22F42CD0BC.efi
 ```
 
-If you look closely to the code from the `ShellPkg/ShellPkg.dsc` that I've pasted earlier, you can notice that the image that we need is an image with a `EA4BB293-2D7F-4456-A681-1F22F42CD0BC` guid.
+仔細看前面列出的 `ShellPkg/ShellPkg.dsc` 片段，就能確認我們要用的映像檔 GUID 是 `EA4BB293-2D7F-4456-A681-1F22F42CD0BC`。
 
-Copy it to the QEMU shared folder:
+將它複製到 QEMU 共用資料夾。
 ```
 $ cp Build/Shell/RELEASE_GCC5/X64/Shell_EA4BB293-2D7F-4456-A681-1F22F42CD0BC.efi ~/UEFI_disk/
 ```
-In your default shell there wouldn't be any `acpiview` command, but when as you'll move to the `Shell_EA4BB293-2D7F-4456-A681-1F22F42CD0BC.efi` this `acpiview` command would became present in the shell.
+預設的 Shell 沒有 `acpiview` 指令，但執行 `Shell_EA4BB293-2D7F-4456-A681-1F22F42CD0BC.efi` 進入另一個 Shell 後，就能使用 `acpiview`。
 ```
 FS0:\> acpiview -l
 'acpiview' is not recognized as an internal or external command, operable program, or script file.
@@ -330,9 +330,9 @@ Installed Table(s):
            8. BGRT
 ```
 
-# Update OVMF image with a shell that actually includes 'acpiview' command in itself
+# 更新 OVMF 映像檔，改用內建 acpiview 指令的 Shell
 
-Correct `OvmfPkg/OvmfPkgX64.dsc`. You'll need to add `UefiShellAcpiViewCommandLib.inf` to the `Shell.inf` library classes:
+修改 `OvmfPkg/OvmfPkgX64.dsc`，將 `UefiShellAcpiViewCommandLib.inf` 加到 `Shell.inf` 的 Library Class 清單中。
 ```
 [Components]
   ...
@@ -361,12 +361,12 @@ Correct `OvmfPkg/OvmfPkgX64.dsc`. You'll need to add `UefiShellAcpiViewCommandLi
   }
 ```
 
-Rebuild OVMF:
+重新建置 OVMF。
 ```
 build --platform=OvmfPkg/OvmfPkgX64.dsc --arch=X64 --buildtarget=RELEASE --tagname=GCC5
 ```
 
-You can test that this OVMF image has a shell that includes `acpiview` command in itself:
+現在可以測試這個 OVMF 映像檔的 Shell 是否已內建 `acpiview` 指令。
 ```
 FS0:\> acpiview -l
 

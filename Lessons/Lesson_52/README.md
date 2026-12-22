@@ -1,25 +1,25 @@
-UNI files is intendend for the localization in UEFI. Up until now we've seen only English and French languages in the UNI files. Both of these languages are common in a sense that they both use symbols from the latin charachter set.
+UNI 檔用於 UEFI 的在地化。到目前為止，我們在 UNI 檔中只看過英文和法文。這兩種語言有個共通點，都使用拉丁字母。
 
-If you'll try to print string from another character set you woudn't see the expected output. For example simple "Hello!" in Russian
+如果嘗試印出其他字元集的字串，結果可能和預期不同。例如，用俄文印出一句簡單的「Hello!」，
 ```
 Print(L"Привет!\n");
 ```
-would be printed like this:
+畫面會顯示成這樣。
 
 ![No font](NoFont.png?raw=true "No font")
 
-QEMU would print something like this in `nographic` mode:
+在 `nographic` 模式下，QEMU 的輸出則類似以下內容。
 ```
 FS0:\> HIIFont.efi
 ?@825B!
 ```
-Don't look at this output, this is happening from another translation level, in this lesson look at the UEFI graphic (either native or from the vnc).
+這部分輸出經過另一層轉換，先略過。本課請以 UEFI 的圖形畫面為準，可以直接看 QEMU 視窗，也可以透過 VNC 查看。
 
-Anyway as you can see only the `!` was printed from the whole string. This happend because there is no russian font in our UEFI system. It simply doesn't know how to transform russian unicode symbol codes to their symbol images.
+從圖中可以看到，整個字串只印出了 `!`。原因是這套 UEFI 系統沒有俄文字型，無法將俄文字元的 Unicode 碼位轉換成對應的字形。
 
-Font information is stored in the HII Database, therefore to fix the issue we simply need to provide a Package list with a package of Font type with "pictures" for unicode symbols with russian codes.
+字型資訊存放在 HII Database 中。要解決這個問題，可以提供一份含有 Font Package 的 Package List，在其中放入俄文 Unicode 碼位對應的字形圖案。
 
-UEFI uses 8x19 font for narrow symbols and 16x19 font for wide symbols. In the code data for symbols is encoded in structures `EFI_NARROW_GLYPH` and `EFI_WIDE_GLYPH` https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiInternalFormRepresentation.h:
+UEFI 的窄字元使用 8×19 點陣，寬字元使用 16×19 點陣。程式碼分別以 `EFI_NARROW_GLYPH` 和 `EFI_WIDE_GLYPH` 結構儲存字形資料，定義見 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiInternalFormRepresentation.h
 ```
 #define EFI_GLYPH_HEIGHT                     19
 #define EFI_GLYPH_WIDTH                      8
@@ -81,7 +81,7 @@ typedef struct {
 } EFI_WIDE_GLYPH;
 ```
 
-I honestly don't know why, but you can find examples for some hebrew letters in the https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Application/UiApp/String.c in the `mFontBin` structure. Let's examine one symbol from this structure - symbol with a unicode code `0x05d2`. Look at the `GlyphCol1` array and try to print array data in binary system. It is kinda hard to see an image in a `1/0` picture, so here I've provided `X/-` picture as well:
+我不確定選用希伯來字母的原因，不過在 https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Application/UiApp/String.c 的 `mFontBin` 結構裡可以找到幾個範例。以 Unicode 碼位 `0x05d2` 為例，試著把 `GlyphCol1` 陣列中的資料用二進位印出來。光看 `1/0` 不容易辨認圖案，所以我也附上用 `X/-` 表示的版本。
 ```
     {
       0x05d2,
@@ -109,11 +109,11 @@ I honestly don't know why, but you can find examples for some hebrew letters in 
       }
     },
 ```
-Indeed it looks like hebrew letter gimel &#0x05D2 (U+05D2) https://unicodemap.org/details/0x05D2/index.html
+畫出來的確實像希伯來字母 gimel（ג，U+05D2），可對照 https://unicodemap.org/details/0x05D2/index.html
 
-There is no example of a wide symbol in the edk2 codebase, but it is very simple. `GlyphCol1` would encode left half of an image of the symbol, and `GlyphCol2` would encode the right half.
+我在這版 edk2 原始碼中沒找到寬字元的例子，不過做法很簡單。`GlyphCol1` 存放字形左半部，`GlyphCol2` 存放右半部。
 
-For example wide `A` can be something like this:
+例如，寬字元 `A` 可以這樣表示。
 ```
     {
       0x05d2,
@@ -168,9 +168,9 @@ For example wide `A` can be something like this:
     },
 ```
 
-# Default font glyphs
+# 預設字型的字形
 
-In case you wonder where default font is defined look at the https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/Console/GraphicsConsoleDxe/LaffStd.c:
+想知道預設字型定義在哪裡，可以查看 https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/Console/GraphicsConsoleDxe/LaffStd.c
 ```
 EFI_NARROW_GLYPH  gUsStdNarrowGlyphData[] = {
   { 0x0020, 0x00, {0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00}},
@@ -184,25 +184,25 @@ EFI_NARROW_GLYPH  gUsStdNarrowGlyphData[] = {
 UINT32 mNarrowFontSize =  sizeof (gUsStdNarrowGlyphData);
 ```
 
-This `gUsStdNarrowGlyphData` array is used to create a font package and register it in the HII database. For the actual code look at the `RegisterFontPackage` function in the file https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/Console/GraphicsConsoleDxe/GraphicsConsole.c
+系統使用 `gUsStdNarrowGlyphData` 陣列建立 Font Package，再將它註冊到 HII Database。實作請參考 `RegisterFontPackage` 函式，位於 https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/Console/GraphicsConsoleDxe/GraphicsConsole.c
 
-When we investigated package lists in the HII database this was the one responsible for this font:
+先前查看 HII Database 的 Package List 時，這個字型就對應到以下這一筆。
 ```
 PackageList[10]: GUID=F5F219D3-7006-4648-AC8D-D61DFB7BC6AD; size=0x14EC  // mFontPackageListGuid
         Package[0]: type=SIMPLE_FONTS; size=0x14D4
         Package[1]: type=END; size=0x4
 ```
 
-# Get Glyph data for the Russian font
+# 取得俄文字型的字形資料
 
-Honestly getting the Glyph data is a hardest part for adding a font.
+加入字型的過程中，最困難的部分其實是取得字形資料。
 
-First of all we need to find a pixel font with a size 8x19/16x19, which can already be a hard task.
-I've found a `AST PremiumExec` font with cyrillic letters at the https://int10h.org/oldschool-pc-fonts/fontlist/font?ast_premiumexec
-This font contains most of the symbols from the cyrillic unicode block (U+0400..U+04FF).
-But this font is encoded in the *.woff format and we need somehow to transform it to the glyph data. I don't know any converters for such thing so I've used the idea of using the HTML canvas for this task from the https://github.com/zhenghuadai/uefi-programming/tree/master/book/GUIbasics/font. We print each symbol from the font on the HTML canvas one by one. For each symbol we grab an image bitmap and use its data to construct Glyph array that can be used in the UEFI environment. In the end we output Glyph array to the screen.
+首先得找到 8×19 或 16×19 的點陣字型，光是這一步就不容易。
+我找到一款包含西里爾字母的字型 `AST PremiumExec`，來源是 https://int10h.org/oldschool-pc-fonts/fontlist/font?ast_premiumexec
+這款字型涵蓋 Unicode 西里爾字母區段（U+0400～U+04FF）中的大部分字元。
+不過，字型檔的格式是 *.woff，得先轉成字形資料。我沒找到現成的轉換工具，因此參考了 https://github.com/zhenghuadai/uefi-programming/tree/master/book/GUIbasics/font 的做法，利用 HTML Canvas 逐一繪製字元。每畫完一個字元，就擷取點陣圖，將像素資料轉成 UEFI 可用的 Glyph 陣列，最後在畫面上印出整個陣列。
 
-This is not a javascript lesson, but nevertheless I think the script deserves some explanation. First of all HTML part where we load font and declare canvas and script code:
+雖然這堂課的主題是 UEFI，這段 JavaScript 還是值得稍微說明。先看 HTML 的部分，這裡會載入字型，宣告 Canvas 和指令碼。
 ```
 <html>
   <head>
@@ -222,7 +222,7 @@ This is not a javascript lesson, but nevertheless I think the script deserves so
 </html>
 ```
 
-Our code is mainly this:
+主要程式碼如下。
 ```
 const unicode_start_code = 0x0400;
 const unicode_end_code = 0x045F;
@@ -232,9 +232,9 @@ f.load().then(function() {
 })
 ```
 
-Once the font is loaded we execute our custom function `UnicodeToGlyphs` that would print unicode symbols from U+0400 to U+045F on a canvas, investigate the data and output final C array for the UEFI on the screen.
+字型載入後，就執行自訂函式 `UnicodeToGlyphs`，將 U+0400 到 U+045F 的 Unicode 字元畫在 Canvas 上，讀取像素資料，再將產生的 UEFI 用 C 陣列顯示在畫面上。
 
-And here is the rest of the Javascript code. It is pretty simple, so I think it wouldn't be hard to understand, if it would be necessary:
+以下是其餘的 JavaScript 程式碼。邏輯很簡單，有需要時可以自行對照。
 ```
 function decimalToHex(d, padding) {
   var hex = Number(d).toString(16);
@@ -314,8 +314,8 @@ function UnicodeToGlyphs(unicode_start_code, unicode_end_code) {
 }
 ```
 
-Put `create_font_data.html` and `web_ast_premiumexec.woff` next to each other and open `create_font_data.html`. I've used Chrome (just in case version is 95.0.4638.69) for this task.
-Page should output something like this:
+將 `create_font_data.html` 和 `web_ast_premiumexec.woff` 放在同一個資料夾，再開啟 `create_font_data.html`。本例使用 Chrome 95.0.4638.69。
+網頁應該會顯示類似以下的內容。
 ```
 EFI_WIDE_GLYPH gSimpleFontWideGlyphData[] = {
 { 0x00, 0x00, { 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00}}
@@ -335,5 +335,5 @@ EFI_NARROW_GLYPH gSimpleFontNarrowGlyphData[] = {
 };
 UINT32 gSimpleFontNarrowBytes = sizeof(gSimpleFontNarrowGlyphData);
 ```
-Our font is monospaced, so it only has 8x19 letters, therefore only `gSimpleFontNarrowGlyphData` array is filled with data. Everything looks ok, it is time to construct UEFI application and add font to the HII database.
+本例使用的等寬字型只有 8×19 的字形，因此只有 `gSimpleFontNarrowGlyphData` 陣列有資料。確認無誤後，就可以撰寫 UEFI Application，將字型加入 HII Database。
 

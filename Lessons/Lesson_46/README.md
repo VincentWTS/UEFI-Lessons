@@ -1,8 +1,8 @@
-# String package
+# String Package
 
-String package is a set of strings in one language. Each of the strings in package can be referred by ID. IDs to these strings are not written anywhere but it is supposed that numbering scheme simply starts from ID=1 in every string package and increases by 1 on every string [there are some exceptions, but it is not important now].
+一個 String Package 收錄同一種語言的一組字串，每個字串都能用 ID 存取。Package 不會逐一記錄 ID，通常每個 String Package 都從 ID=1 開始編號，每多一個字串，ID 就加 1。少數例外暫時略過。
 
-The general idea is that when you want to provide translations for your piece of interface you create String packages for each language you want to support. In every of these language string packages the same words should have the same ID. For example:
+為介面提供翻譯時，每種要支援的語言各建立一個 String Package。相同內容在各語言的 String Package 中應使用相同的 ID。以下是範例。
 ```
       String package (ENG)        String package (FR)
       ___________________         ___________________
@@ -16,22 +16,22 @@ ID=5   Hello!                        Bonjour!
        ...                            ...
 ```
 
-In the code strings from the Package list are received from the `(ID, language)` combination. This helps to create UIs that could switch translations easily.
+程式會以 `(ID, language)` 這組資訊從 Package List 取得字串，讓使用者介面能輕鬆切換語言。
 
-# String package content
+# String Package 的內容
 
-String package strarts with a header `EFI_HII_STRING_PACKAGE_HDR` and then contains so called `String blocks`, which can be of different types. And as with the package list, the last element (=String block) has special `END` type.
+String Package 開頭是標頭 `EFI_HII_STRING_PACKAGE_HDR`，後面接著各種類型的 `String blocks`。和 Package List 類似，最後一個 String Block 的類型固定為 `END`。
 
 ![String_package](String_package.png?raw=true "String package")
 
-The most important and most common type of String block is UCS2 String block. It contains header which points String block type and a CHAR16 string as a block data. Basically String package is a set of UCS2 String blocks each of which contains one string.
+最重要也最常見的是 UCS2 String Block。它包含標示 String Block 類型的標頭，資料部分則是一個 CHAR16 字串。最基本的 String Package 就是一組 UCS2 String Block，每個 Block 各存一個字串。
 
 ![UCS2_String_block](UCS2_String_block.png?raw=true "UCS2 String block")
 
 
-# Create String package
+# 建立 String Package
 
-Let's look at the header of the String package:
+先看看 String Package 的標頭。
 
 ```
 Prototype:
@@ -55,11 +55,11 @@ LanguageName		String identifier within the current string package of the full na
 Language		The null-terminated ASCII string that specifies the language of the strings in the package.
 ```
 
-`CHAR8 Language` is a string like `en-EN`, `en-US`, `en`, `ru-RU`, ...
-As the `Language` size not fixed, the `EFI_HII_STRING_PACKAGE_HDR` has a `HdrSize` field to indicate overall package header size.
-Besides this short form, every string package contains a string with a full language name (e.g. `English`), and `LanguageName` field is an ID of this string within a package. Usually it is a first string with an ID=1.
+`CHAR8 Language` 是字串，例如 `en-EN`、`en-US`、`en` 或 `ru-RU`。
+由於 `Language` 長度不固定，`EFI_HII_STRING_PACKAGE_HDR` 使用 `HdrSize` 欄位記錄整個 Package 標頭的大小。
+除了語言標籤，每個 String Package 還會存放一個完整的語言名稱字串（例如 `English`）。`LanguageName` 欄位記錄這個字串在 Package 中的 ID。它通常是第一個字串，ID 為 1。
 
-As we've already know the String package would be filled with String blocks. They can be of many types, but for now we'll investigate the most important ones - the `UCS2 String block` and the `End block`.
+前面提過，String Package 由多個 String Block 組成。類型雖多，目前先看最重要的兩種，分別是 `UCS2 String block` 和 `End block`。
 
 MdePkg/Include/Uefi/UefiInternalFormRepresentation.h
 ```
@@ -87,7 +87,7 @@ typedef struct _EFI_HII_SIBT_END_BLOCK {
 } EFI_HII_SIBT_END_BLOCK;
 ```
 
-Now it is time to write a function that can fill package data array from strings:
+接下來寫一個函式，把字串填入 Package 的資料陣列。
 ```
 UINT32 InitStringPackage(CHAR8* Ptr, CHAR8* Language, CHAR16** Strings, UINTN StringsLen):
 
@@ -99,7 +99,7 @@ UINT32 InitStringPackage(CHAR8* Ptr, CHAR8* Language, CHAR16** Strings, UINTN St
 // Return UINT32    - function return the result package size
 ```
 
-Here is a function implementation:
+函式實作如下。
 ```
 UINT32 InitStringPackage(CHAR8* Ptr, CHAR8* Language, CHAR16** Strings, UINTN StringsLen)
 {
@@ -133,7 +133,7 @@ UINT32 InitStringPackage(CHAR8* Ptr, CHAR8* Language, CHAR16** Strings, UINTN St
 }
 ```
 
-This function can be called like this:
+呼叫方式如下。
 ```
   CHAR16* EnStrings[] = {
     L"English",
@@ -142,11 +142,11 @@ This function can be called like this:
   CHAR8* Data = (CHAR8*) AllocateZeroPool(200);
   UINT32 PackageSize = InitStringPackage(Data, "en-US", EnStrings, sizeof(EnStrings)/sizeof(EnStrings[0]));
 ```
-Here are we use size `200` for our Data array as a size much bigger that we would need for the package. Ideally we need to perform calculations for the array size, but this lesson is hard enough as it is, so we keep it like that for now.
+這裡將 Data 陣列的大小設為 `200`，遠大於本例 Package 的實際需求。理想上應該先計算陣列大小，為了簡化本課範例，暫時使用固定值。
 
-Now when we have our `InitStringPackage` function that creates string packages we can fill package data in our code.
+有了建立 String Package 的 `InitStringPackage` 函式，就能在程式中填入 Package 資料。
 
-Here is a complete Package list data generation code:
+以下是產生整份 Package List 資料的程式碼。
 ```
   CHAR8* Data = (CHAR8*) AllocateZeroPool(200);          // CHEAT! NEEDS CORRECTION FOR YOUR OWN PACKAGES!
   UINT32 offset = 0;

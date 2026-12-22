@@ -1,32 +1,32 @@
-In this lesson we would look at another method how your application can publish HII String packages. This time we would talk about embedding HII data in the resulting EFI file PE/COFF resources.
+這一課介紹另一種讓 Application 發布 HII String Package 的方法，把 HII 資料嵌入輸出 EFI 檔的 PE/COFF 資源中。
 
-# Create application
+# 建立 Application
 
-As usual create new application:
+照慣例建立新的 Application。
 ```
 ./createNewApp.sh HIIStringsUNIRC
 ```
 
-Add it to our DSC package file UefiLessonsPkg/UefiLessonsPkg.dsc:
+將它加入 Package 的 DSC 檔 UefiLessonsPkg/UefiLessonsPkg.dsc。
 ```
 [Components]
   ...
   UefiLessonsPkg/HIIStringsUNI/HIIStringsUNI.inf
 ```
 
-As last time, we would need a GUID for our package list, declare it in package DEC file UefiLessonsPkg/UefiLessonsPkg.dec:
+和上次一樣，Package List 需要一個 GUID。請在 Package 的 DEC 檔 UefiLessonsPkg/UefiLessonsPkg.dec 中宣告。
 ```
 [Guids]
   ...
   gHIIStringsUNIRCGuid = { 0x785693b4, 0x623e, 0x40fa, { 0x9a, 0x45, 0x68, 0xda, 0x38, 0x30, 0x89, 0xdd }}
 ```
 
-Now modify application files to be similar to the `HIIStringsUNI` app. You'll need to create `Strings.uni` file and modify application INF and *.c file:
+接著參照 `HIIStringsUNI` 修改 Application。建立 `Strings.uni`，並修改 Application 的 INF 檔和 *.c 檔。
 - `UefiLessonsPkg/HIIStringsUNIRC/HIIStringsUNIRC.inf`
 - `UefiLessonsPkg/HIIStringsUNIRC/HIIStringsUNIRC.c`
 - `UefiLessonsPkg/HIIStringsUNIRC/Strings.uni`
 
-In the end you should have the same result as the `HIIStringsUNI` app:
+完成後，執行結果應該和 `HIIStringsUNI` 相同。
 ```
 FS0:\> HIIStringsUNIRC.efi
 en-US ID=1: English
@@ -41,40 +41,40 @@ Best language ID=3: Bye!
 fr ID=3: Au revoir!
 ```
 
-Now we'are ready for modifications.
+現在可以開始修改了。
 
 # UEFI_HII_RESOURCE_SECTION
 
-Add this to the `UefiLessonsPkg/HIIStringsUNIRC/HIIStringsUNIRC.inf`:
+將以下內容加入 `UefiLessonsPkg/HIIStringsUNIRC/HIIStringsUNIRC.inf`。
 ```
 [Defines]
   ...
   UEFI_HII_RESOURCE_SECTION      = TRUE
 ```
 
-`UEFI_HII_RESOURCE_SECTION` flag specifies whether HII resource section is generated into PE image.
+`UEFI_HII_RESOURCE_SECTION` 旗標決定是否在 PE 映像檔中產生 HII Resource Section。
 
-Now you wouldn't be able to build our application because of the error:
+現在建置 Application 會失敗，並出現以下錯誤。
 ```
 UefiLessonsPkg/HIIStringsUNIRC/HIIStringsUNIRC.c:15:42: error: ‘HIIStringsUNIRCStrings’ undeclared (first use in this function);
 ```
 
-If you'll look at the `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIStringsUNIRC/HIIStringsUNIRC/DEBUG/HIIStringsUNIRCStrDefs.h` you'll see that this file still contains string tokens, but the `HIIStringsUNIRCStrings` is no longer here:
+查看 `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIStringsUNIRC/HIIStringsUNIRC/DEBUG/HIIStringsUNIRCStrDefs.h`，會發現檔案中還有字串 Token，卻已經找不到 `HIIStringsUNIRCStrings`。
 
-And `AutoGen.c` file no longer contains `HIIStringsUNIRCStrings` array initialization code (`Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIStringsUNIRC/HIIStringsUNIRC/DEBUG/AutoGen.c`).
+`AutoGen.c` 也不再包含 `HIIStringsUNIRCStrings` 陣列的初始化程式碼（`Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIStringsUNIRC/HIIStringsUNIRC/DEBUG/AutoGen.c`）。
 
-Now our strings directly encoded into the special section of the resulting *.efi image.
+現在字串已經直接編碼到輸出 *.efi 映像檔的特定 Section 中。
 
-To get them we need to search for a protocol `EFI_HII_PACKAGE_LIST_PROTOCOL` in the application `EFI_HANDLE ImageHandle`. 
+要取得這些字串，必須尋找 `EFI_HII_PACKAGE_LIST_PROTOCOL`。它安裝在 Application 的 `EFI_HANDLE ImageHandle` 上。
 
-Here is relevant content from UEFI specification for the `EFI_BOOT_SERVICES.LoadImage()` function which shell uses to load every program:
+Shell 載入各個程式時會呼叫 `EFI_BOOT_SERVICES.LoadImage()`。以下摘錄 UEFI 規格中與本例相關的說明。
 ```
 Once the image is loaded, LoadImage() installs EFI_HII_PACKAGE_LIST_PROTOCOL on the handle if
 the image contains a custom PE/COFF resource with the type 'HII'. The protocol's interface pointer points
 to the HII package list which is contained in the resource's data
 ```
 
-The `EFI_HII_PACKAGE_LIST_PROTOCOL` is identified by the `gEfiHiiPackageListProtocolGuid` from the https://github.com/tianocore/edk2/blob/master/MdePkg/MdePkg.dec:
+`EFI_HII_PACKAGE_LIST_PROTOCOL` 的識別碼是 `gEfiHiiPackageListProtocolGuid`，定義見 https://github.com/tianocore/edk2/blob/master/MdePkg/MdePkg.dec
 ```
 [Protocols]
   ...
@@ -82,13 +82,13 @@ The `EFI_HII_PACKAGE_LIST_PROTOCOL` is identified by the `gEfiHiiPackageListProt
   gEfiHiiPackageListProtocolGuid  = { 0x6a1ee763, 0xd47a, 0x43b4, {0xaa, 0xbe, 0xef, 0x1d, 0xe2, 0xab, 0x56, 0xfc}}
 ```
 
-As we already have `MdeModulePkg/MdeModulePkg.dec` in the `[Packages]` section of our INF file, all we need to do is add this GUID to the `[Protocols]` section:
+由於 INF 檔的 `[Packages]` 區段已列出 `MdePkg/MdePkg.dec`，只需將這個 GUID 加入 `[Protocols]` 區段。
 ```
 [Protocols]
   gEfiHiiPackageListProtocolGuid
 ```
 
-In the code we could aquire `PackageList` protocol from the application `ImageHandle` with a help of `OpenProtocol` UEFI boot service:
+程式中可以取得 `PackageList` Protocol，做法是對 Application 的 `ImageHandle` 呼叫 `OpenProtocol` 這個 Boot Service。
 ```
 ...
 
@@ -119,8 +119,8 @@ UefiMain (
   ...
 ```
 
-The resulting `PackageList` is not only String packages with some size header from the `StrGather` script like in was in the case of `HIIStringsUNI` application. It is an ordinary Package list like the one that we've manually constructed in our `HIIStringsC` application.
-So instead of using `HiiAddPackages` library function we need to use `EFI_HII_DATABASE_PROTOCOL.NewPackageList()` directly:
+取得的 `PackageList` 和先前的做法有別。當時 `StrGather` 指令碼為 `HIIStringsUNI` 產生的陣列只包含大小標頭和 String Package。這次取得的是完整的 Package List，格式和 `HIIStringsC` 中手動建立的相同。
+因此，這次要將 `HiiAddPackages` 這個 Library 函式換成直接呼叫 `EFI_HII_DATABASE_PROTOCOL.NewPackageList()`。
 ```
 EFI_HII_HANDLE Handle;
 Status = gHiiDatabase->NewPackageList(gHiiDatabase, PackageList, NULL, &Handle);
@@ -131,14 +131,14 @@ if (EFI_ERROR(Status))
 }
 ```
 
-Here I've used `gHiiDatabase`, so don't forget to add necessary header ```#include <Library/UefiHiiServicesLib.h>```and add `UefiHiiServicesLib` to the Library classes in the application INF file:
+這裡使用了 `gHiiDatabase`，因此別忘了引入標頭檔 ```#include <Library/UefiHiiServicesLib.h>```，並在 Application 的 INF 檔中將 `UefiHiiServicesLib` 加入 LibraryClasses 區段。
 ```
 [LibraryClasses]
   ...
   UefiHiiServicesLib
 ```
 
-Now you can build and verify that everything is ok:
+現在就能建置並驗證結果。
 ```
 FS0:\> HIIStringsUNIRC.efi
 Status = Success
@@ -154,14 +154,14 @@ Best language ID=3: Bye!
 fr ID=3: Au revoir!
 ```
 
-# PE/COFF resource with the type 'HII'
+# 類型為 'HII' 的 PE/COFF 資源
 
-Let's use `objdump` utility to look at the application headers. You can output content of all headers with the `-x` option:
+用 `objdump` 工具查看 Application 的標頭。加上 `-x` 選項可以列出所有標頭的內容。
 ```
 objdump -x  Build/UefiLessonsPkg/RELEASE_GCC5/X64/HIIStringsUNIRC.efi
 ```
 
-Pay attention to these things:
+請注意以下幾項。
 ```
 ...
 
@@ -208,13 +208,13 @@ SYMBOL TABLE:
 no symbols
 ```
 
-Now comment `UEFI_HII_RESOURCE_SECTION` in the `UefiLessonsPkg/HIIStringsUNIRC/HIIStringsUNIRC.inf`:
+現在將 `UEFI_HII_RESOURCE_SECTION` 那一行註解掉，檔案是 `UefiLessonsPkg/HIIStringsUNIRC/HIIStringsUNIRC.inf`。
 ```
 [Defines]
   ...
   #UEFI_HII_RESOURCE_SECTION      = TRUE
 ```
-Build application and execute `objdump` once again:
+重新建置 Application，再執行一次 `objdump`。
 ```
 ...
 
@@ -248,7 +248,7 @@ SYMBOL TABLE:
 no symbols
 ```
 
-If you try to execute this version of our application you would get:
+如果嘗試執行這個版本的 Application，會看到以下結果。
 ```
 FS0:\> HIIStringsUNIRC.efi
 Error! Can't open EFI_HII_PACKAGE_LIST_PROTOCOL

@@ -1,4 +1,4 @@
-Now we can finally register our Package list in the HII database. Here is a description for the `NewPackageList` one more time:
+現在終於可以將 Package List 註冊到 HII Database。先複習 `NewPackageList` 的說明。
 ```
 EFI_HII_DATABASE_PROTOCOL.NewPackageList()
 
@@ -25,7 +25,7 @@ Description	This function adds the packages in the package list to the database 
 		package of type EFI_PACKAGE_TYPE_DEVICE_PATH and add it to the package list.
 ```
 
-We've already filled PackageList array, so we can use this function like this:
+PackageList 陣列已經填妥，可以這樣呼叫函式。
 ```
   EFI_HII_HANDLE Handle;
   EFI_STATUS Status = gHiiDatabase->NewPackageList(gHiiDatabase, PackageListHdr, NULL, &Handle);
@@ -35,7 +35,7 @@ We've already filled PackageList array, so we can use this function like this:
   }
 ```
 
-Now when we have `EFI_HII_HANDLE Handle` for our package list it is time to try to get strings from the HII Database. For this we can utilize `GetString` from another of HII Database protocols - `EFI_HII_STRING_PROTOCOL`:
+取得這份 Package List 的 `EFI_HII_HANDLE Handle` 後，就可以試著從 HII Database 讀取字串。這裡會用到 `GetString` 函式，它由另一個 HII Protocol 也就是 `EFI_HII_STRING_PROTOCOL` 提供。
 ```
 EFI_HII_STRING_PROTOCOL.GetString()
 
@@ -75,9 +75,9 @@ This function retrieves the string specified by StringId which is associated wit
 PackageList in the language Language and copies it into the buffer specified by String.
 ```
 
-Once again here is a standard UEFI scheme for getting resources of unknown size. First we call `GetString` with a `StringSize=0`. The function returns `EFI_BUFFER_TOO_SMALL`, but fills the `StringSize` with a necessary value. Then we call `GetString` one more time, this time with a correct `StringSize`.
-As we've included `UefiHiiServicesLib` in our application we don't need to perform `LocateProtocol` to find `EFI_HII_STRING_PROTOCOL` but simply can use `gHiiString` variable.
-Here is a function `PrintStringFromHiiHandle` for printing strings from Package list with a `EFI_HII_HANDLE` by simply providing string (Id, Language) combination:
+這裡再次用到 UEFI 取得未知大小資源的標準做法。第一次呼叫 `GetString` 時設定 `StringSize=0`。函式會傳回 `EFI_BUFFER_TOO_SMALL`，並將所需大小寫入 `StringSize`。接著再次呼叫 `GetString`，這次傳入正確的 `StringSize`。
+由於 Application 已引入 `UefiHiiServicesLib`，可以省去呼叫 `LocateProtocol` 尋找 `EFI_HII_STRING_PROTOCOL` 的步驟，直接使用 `gHiiString` 變數。
+以下的 `PrintStringFromHiiHandle` 函式會從 Package List 印出字串。只要提供該清單的 `EFI_HII_HANDLE` 和字串的 (Id, Language) 組合即可。
 ```
 EFI_STATUS PrintStringFromHiiHandle(EFI_HII_HANDLE* Handle, CHAR8* Language, UINTN StringId)
 {
@@ -104,7 +104,7 @@ EFI_STATUS PrintStringFromHiiHandle(EFI_HII_HANDLE* Handle, CHAR8* Language, UIN
 }
 ```
 
-After we've registered our package we can use it as simple as this:
+註冊完成後，呼叫方式很簡單。
 ```
   PrintStringFromHiiHandle(&Handle, "en-US", 1);
   PrintStringFromHiiHandle(&Handle, "en-US", 2);
@@ -112,9 +112,9 @@ After we've registered our package we can use it as simple as this:
   PrintStringFromHiiHandle(&Handle, "fr-FR", 2);
 ```
 
-Now it is time to combine everything together and build our application.
+接著整合以上程式碼，建置 Application。
 
-If we execute it under OVMF we would get:
+在 OVMF 中執行會看到以下結果。
 ```
 FS0:\> HIIStringsC.efi
 Status = Success, English
@@ -123,9 +123,9 @@ Status = Success, French
 Status = Success, Bonjour
 ```
 
-So everything works correctly!
+一切運作正常！
 
-We can even see our newly created package if we execute our `ShowHII` application:
+執行先前寫的 `ShowHII`，還能看到剛建立的 Package。
 ```
 FS0:\> ShowHII.efi
 ...
@@ -135,12 +135,12 @@ PackageList[20]: GUID=8E0B8ED3-14F7-499D-A224-AEE89DC97FA3; size=0xC0
         Package[2]: type=END; size=0x4
 ```
 
-Keep in mind that if we will try to execute the `HIIStringsC` app again we would get an errror:
+請注意，再次執行 `HIIStringsC` 會出現錯誤。
 ```
 FS0:\> HIIStringsC.efi
 Can't register HII Package list 8E0B8ED3-14F7-499D-A224-AEE89DC97FA3, status = Invalid Parameter
 ```
 
-It is happening, because it is not possible to register two Package lists with the same GUID.
+本例兩次呼叫都將 DriverHandle 設為 NULL，並使用相同的 GUID，因此第二次註冊 Package List 時會出現錯誤。
 
 

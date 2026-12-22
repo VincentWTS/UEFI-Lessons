@@ -1,14 +1,14 @@
-In this lesson we would talk about how to debug our UEFI applications and drivers with GDB.
+這一課要介紹如何用 GDB 為 UEFI Application 和 Driver 除錯。
 
-To perfrom debug with GDB we need to load debug symbols at the correct offset, for it we need to know:
-- app offset in memory
-- internal app sections offsets
+使用 GDB 除錯時，必須在正確的位移處載入除錯符號，因此需要先知道兩項資訊。
+- Application 在記憶體中的載入位置
+- Application 內各 Section 的位移
 
-As example in this lesson we would try to debug `ShowBootVariables.efi` application that we've developed earlier.
+本課以先前寫的 `ShowBootVariables.efi` 為例，示範如何除錯。
 
-# Getting application offset in memory
+# 找出 Application 在記憶體中的載入位置
 
-Run your QEMU with the debug image of OVMF and log functionality enabled:
+使用 OVMF 的 DEBUG 映像檔啟動 QEMU，並開啟記錄功能。
 ```
 qemu-system-x86_64 \
   -drive if=pflash,format=raw,readonly,file=Build/OvmfX64/DEBUG_GCC5/FV/OVMF.fd \
@@ -18,13 +18,13 @@ qemu-system-x86_64 \
   -global isa-debugcon.iobase=0x402 \
   -debugcon file:debug.log
 ```
-In a separate terminal window execute:
+在另一個終端機視窗中執行以下指令。
 ```
 tail -f debug.log
 ```
-This way you can follow log runtime.
+這樣就能即時查看記錄。
 
-Wait for UEFI shell boot and execute our `ShowBootVariables.efi` application. After you do it, something similar to these messages would be produced to `debug.log`:
+等 UEFI Shell 啟動後，執行 `ShowBootVariables.efi`。這時 `debug.log` 中會出現類似以下的訊息。
 ```
 Loading driver at 0x00006649000 EntryPoint=0x0000664C80F ShowBootVariables.efi
 InstallProtocolInterface: BC62157E-3E33-4FEC-9920-2D3B36D750DF 666B898
@@ -33,15 +33,15 @@ ProtectUefiImageCommon - 0x666B4C0
 InstallProtocolInterface: 752F3136-4E16-4FDC-A22A-E5F46812F4CA 7EA36C8
 ```
 
-Right now we are interested in this string:
+目前要找的是這一行。
 ```
 Loading driver at 0x00006649000 EntryPoint=0x0000664C80F ShowBootVariables.efi
 ```
-Our image is loaded to `0x6649000`.
+映像檔載入的位址為 `0x6649000`。
 
-# Getting application sections offset
+# 取得 Application 內各 Section 的位移
 
-Use `objdump` to see what sections are inside `.efi` executable:
+使用 `objdump` 查看 `.efi` 執行檔有哪些 Section。
 ```
 $ objdump -h Build/UefiLessonsPkg/RELEASE_GCC5/X64/ShowBootVariables.efi
 
@@ -56,7 +56,7 @@ Idx Name          Size      VMA               LMA               File off  Algn
   2 .reloc        00000080  00000000000054c0  00000000000054c0  000054c0  2**2
                   CONTENTS, ALLOC, LOAD, READONLY, DATA
 ```
-And what sections are inside `.debug` version:
+再查看 `.debug` 版本有哪些 Section。
 ```
 $ objdump -h Build/UefiLessonsPkg/RELEASE_GCC5/X64/ShowBootVariables.debug
 
@@ -91,16 +91,16 @@ Idx Name          Size      VMA               LMA               File off  Algn
  12 .debug_frame  000015a8  0000000000000000  0000000000000000  0004aef8  2**3
                   CONTENTS, RELOC, READONLY, DEBUGGING, OCTETS
 ```
-As you can see `*.efi` file is a version without any `.debug*` sections.
+可以看到，`*.efi` 檔已移除所有 `.debug*` Section。
 
-Right now we are interested in `File off` column of the image that is getting executed - `ShowBootVariables.efi`.
+這裡要看的是實際執行的映像檔中，`File off` 這一欄的值。本例執行的是 `ShowBootVariables.efi`。
 
-- `.text` section has offset `0x240`
-- `.data` section has offset `0x4f40`
+- `.text` Section 的位移為 `0x240`。
+- `.data` Section 的位移為 `0x4f40`。
 
-# Loading debug symbols to GDB
+# 將除錯符號載入 GDB
 
-First of all, to make remote debugging possible we have to provide `-s` parameter for QEMU. This is a shorthand for `tcp::1234`. QEMU will listen for GDB connections on this port.
+首先，為了啟用遠端除錯，啟動 QEMU 時要加上 `-s` 參數，這是指定 GDB 連線位置為 `tcp::1234` 的簡寫。QEMU 會在這個連接埠等候 GDB 連線。
 ```
 qemu-system-x86_64 \
   -drive if=pflash,format=raw,readonly,file=Build/OvmfX64/DEBUG_GCC5/FV/OVMF.fd \
@@ -110,13 +110,13 @@ qemu-system-x86_64 \
   -s
 ```
 
-Now we need to calculate addresses for `.text` and `.data` sections:
+接著計算 `.text` 和 `.data` 兩個 Section 的位址。
 ```
 0x6649000 +  0x240 = 0x6649240
 0x6649000 + 0x4f40 = 0x664df40
 ```
 
-Run GDB and load symbols into it at calculated offsets:
+啟動 GDB，依照剛算出的位址載入符號。
 ```
 $ gdb
 (gdb) add-symbol-file Build/UefiLessonsPkg/DEBUG_GCC5/X64/ShowBootVariables.debug 0x6649240 -s .data 0x664df40
@@ -127,19 +127,19 @@ add symbol table from file "Build/UefiLessonsPkg/DEBUG_GCC5/X64/ShowBootVariable
 Reading symbols from Build/UefiLessonsPkg/DEBUG_GCC5/X64/ShowBootVariables.debug...
 ```
 
-The entry point of our application is `ShellAppMain` function. In a separate terminal find the string in a file where it is defined:
+Application 的進入函式是 `ShellAppMain`。在另一個終端機中找出定義這個函式的檔案和行號。
 ```
 $ grep -n ShellAppMain UefiLessonsPkg/ShowBootVariables/ShowBootVariables.c
 67:INTN EFIAPI ShellAppMain(IN UINTN Argc, IN CHAR16 **Argv)
 ```
 
-Set breakpint at that place:
+在該行設定中斷點。
 ```
 (gdb) b UefiLessonsPkg/ShowBootVariables/ShowBootVariables.c:67
 Breakpoint 1 at 0x664c50f: file /home/kostr/tiano/edk2/UefiLessonsPkg/ShowBootVariables/ShowBootVariables.c, line 68.
 ```
 
-Connect to the remote:
+連線到遠端目標。
 ```
 (gdb) target remote :1234
 Remote debugging using :1234
@@ -148,18 +148,18 @@ determining executable automatically.  Try using the "file" command.
 0x000000000717d841 in ?? ()
 ```
 
-This will stop QEMU, so we need to execute `c` (=continue) to make QEMU interactive again:
+這時 QEMU 會暫停，執行 `c`（continue）讓它繼續執行，才能再次操作 QEMU。
 ```
 (gdb) c
 Continuing.
 ```
-Now GDB is waiting for a breakpoint hit.
+現在 GDB 正在等候程式執行到中斷點。
 
-Swith to QEMU terminal and run our app
+切換到 QEMU 的終端機，執行 Application。
 ```
 FS0:\> ShowBootVariables.efi
 ```
-On GDB you should receive a breakpoint hit:
+GDB 應該會顯示程式已停在中斷點。
 ```
 Breakpoint 1, ShellAppMain (Argc=1, Argv=0x666a398) at /home/kostr/tiano/edk2/UefiLessonsPkg/ShowBootVariables/ShowBootVariables.c:73
 73        Status = GetNvramVariable(L"BootCurrent", &gEfiGlobalVariableGuid, (VOID**)&BootCurrent, &OptionSize);
@@ -168,30 +168,30 @@ Breakpoint 1, ShellAppMain (Argc=1, Argv=0x666a398) at /home/kostr/tiano/edk2/Ue
 
 ![gdb](gdb.png?raw=true "gdb")
 
-To ease GDB development I suggest you to try TUI mode (https://sourceware.org/gdb/onlinedocs/gdb/TUI.html):
+為了方便用 GDB 除錯，建議試試 TUI 模式（<https://sourceware.org/gdb/onlinedocs/gdb/TUI.html>）。
 ```
 (gdb) tui enable
 ```
-In this mode source code file would be displayed right above the GDB prompt.
+在這個模式下，GDB 提示字元上方會顯示原始碼。
 
 ![gdb_tui](gdb_tui.png?raw=true "gdb_tui")
 
 
 # efi.py
 
-All this proccess of debug setup is very tedious.
+以上除錯設定步驟相當繁瑣。
 
-To ease a proccess of address calculation we could use [efi.py](efi.py) python script by Artem Nefedov.
+可以使用 Artem Nefedov 撰寫的 Python 指令碼 [efi.py](../../scripts/efi.py) 簡化位址計算。
 
-This script helps to load debug symbols into GDB (https://github.com/artem-nefedov/uefi-gdb/blob/master/efi.py).
+這支指令碼能協助將除錯符號載入 GDB（<https://github.com/artem-nefedov/uefi-gdb/blob/master/efi.py>）。
 
-You can load this script into GDB:
+在 GDB 中載入這支指令碼。
 ```
 gdb -ex 'source efi.py'
 ```
-After that you would have custom `efi` command in GDB.
+載入後，GDB 就會多出自訂指令 `efi`。
 
-We can use like this:
+用法如下。
 ```
 (gdb) efi -64 ShowBootVariables
 Turning pagination off
@@ -209,10 +209,10 @@ add symbol table from file "Build/UefiLessonsPkg/DEBUG_GCC5/X64/ShowBootVariable
 Restoring pagination
 
 ```
-This would search `debug.log` file (so it should be already present) for `Loading driver at <...> EntryPoint=<...> ShowBootVariables.efi` string, get address information from it and
-load all the necessary symbols into GDB at the correct addresses.
+這個指令會在 `debug.log` 檔案（必須事先產生）中搜尋 `Loading driver at <...> EntryPoint=<...> ShowBootVariables.efi`，從中取得位址資訊，
+再將所有需要的符號載入 GDB 中對應的位址。
 
-After that all you need to do is run QEMU in a separate terminal:
+接下來只要在另一個終端機啟動 QEMU。
 
 ```
 qemu-system-x86_64 \
@@ -222,7 +222,7 @@ qemu-system-x86_64 \
   -nographic \
   -s
 ```
-And in GDB terminal create a breakpoint and connect to QEMU as before:
+再和之前一樣，在 GDB 終端機中設定中斷點並連線到 QEMU。
 ```
 (gdb) target remote :1234
 Remote debugging using :1234
@@ -234,7 +234,7 @@ Breakpoint 1 at 0x664c50f: file /home/kostr/tiano/edk2/UefiLessonsPkg/ShowBootVa
 (gdb) c
 Continuing.
 ```
-After that running our app in QEMU would produce breakpoint hit like before:
+這時在 QEMU 中執行 Application，程式就會和之前一樣停在中斷點。
 ```
 Breakpoint 1, ShellAppMain (Argc=1, Argv=0x666ae18) at /home/kostr/tiano/edk2/UefiLessonsPkg/ShowBootVariables/ShowBootVariables.c:73
 73        Status = GetNvramVariable(L"BootCurrent", &gEfiGlobalVariableGuid, (VOID**)&BootCurrent, &OptionSize);
@@ -242,17 +242,17 @@ Breakpoint 1, ShellAppMain (Argc=1, Argv=0x666ae18) at /home/kostr/tiano/edk2/Ue
 
 # run_gdb.sh
 
-The `efi.py` script is good, but we still have much to do:
-- we need to create `debug.log` file that would contain necessary string. For this we need to launch QEMU with a correct parameters, and after boot launch our app in QEMU. We need to do it every time after recompilation of our app,
-- we need to run GDB with a correct arguments to load `efi.py`, and then execute `efi` command with a correct arguments,
-- we need to search entry point of our function to set a first breakpoint,
-- we need to run QEMU in a separate terminal with a correct parameters,
-- we need to connect GDB to QEMU,
-- we need to run our app in QEMU.
+雖然 `efi.py` 很方便，仍有不少步驟要手動完成。
+- 產生包含所需訊息的 `debug.log` 檔。必須用正確的參數啟動 QEMU，等開機後再執行 Application。每次重新編譯 Application 都得重做一次。
+- 用正確的參數啟動 GDB、載入 `efi.py`，再以適當的參數執行 `efi` 指令。
+- 找出 Entry Point 函式的位置，設定第一個中斷點。
+- 在另一個終端機用正確的參數啟動 QEMU。
+- 將 GDB 連線到 QEMU。
+- 在 QEMU 中執行 Application。
 
-That is too much to do, and we wasn't even talking about a fact, that it would be good to see OVMF log at the same time as we debug.
+步驟已經夠多了，除錯時最好還能同時查看 OVMF 記錄。
 
-To automate all these tasks I've created a `run_gdb.sh` script that creates `tmux` session with different panes, and automatically send necessay keys to them.
+為了自動完成這些步驟，我寫了 `run_gdb.sh` 指令碼。它會建立含有多個窗格的 `tmux` 工作階段，並自動將所需的按鍵送到各個窗格。
 
 ```
 $ ./run_gdb.sh -h
@@ -278,46 +278,46 @@ Examples:
  run_gdb.sh -m MyApp         - debug 'MyApp' with gdb ('debug.log' was created in the last run, no need to remake it again)
 ```
 
-If we running our debug for the first time, we need to create `debug.log` with necessary information. For this run:
+第一次除錯時，必須先產生含有所需資訊的 `debug.log`。請執行以下指令。
 ```
 ./run_gdb.sh -1 -m ShowBootVariables
 ```
 
-This would launch `tmux` window with a OVMF log in the upper pane and QEMU in the lower pane:
+這會開啟 `tmux` 視窗，上方窗格顯示 OVMF 記錄，下方窗格執行 QEMU。
 ![run_gdb_first_time_1](run_gdb_first_time_1.png?raw=true "run_gdb_first_time_1")
 
-You just need to hit `Enter` to load your app:
+只要按下 `Enter` 就能載入 Application。
 ![run_gdb_first_time_2](run_gdb_first_time_2.png?raw=true "run_gdb_first_time_2")
 
-Now press `Ctrl+b` and then type `:kill-session` to close tmux session.
+現在按下 `Ctrl+b`，再輸入 `:kill-session` 結束這個 tmux 工作階段。
 
-After that another tmux session will be launched:
-- at left side there will be GDB in tui mode
-- at upper right corner there will be OVMF log
-- at lower right corner there will be QEMU
+接著會啟動另一個 tmux 工作階段。
+- 左側是 TUI 模式的 GDB。
+- 右上方顯示 OVMF 記錄。
+- 右下方執行 QEMU。
 
 ![run_gdb_1](run_gdb_1.png?raw=true "run_gdb_1")
 
-Again once GDB loads all the necessary info, all you need to do is press `Enter` in QEMU pane.
+同樣地，等 GDB 載入所有必要資訊後，只要在 QEMU 窗格按下 `Enter` 即可。
 
 ![run_gdb_2](run_gdb_2.png?raw=true "run_gdb_2")
 
-# Load all symbols
+# 載入所有符號
 
-If you want to step in functions, that were defined outside your application/driver (for example `gRT->GetVariable`) you need to load all the symbols into GDB from the `debug.log`.
+如果想逐步進入 Application 或 Driver 以外的函式（例如 `gRT->GetVariable`），就需要依照 `debug.log` 的記錄，將所有符號載入 GDB。
 
-For this case you need to run `run_gdb.sh` script with `-f` argument:
+執行 `run_gdb.sh` 時加上 `-f` 參數即可。
 ```
 ./run_gdb.sh -1 -m ShowBootVariables -f
 ```
-With this you can step inside most of the OVMF functions.
+這樣就能逐步進入大部分的 OVMF 函式。
 ![run_gdb_full](run_gdb_full.png?raw=true "run_gdb_full")
 
-One caution, don't hit `Enter` in QEMU pane, before GDB has loaded all the symbols.
+請注意，等 GDB 載入所有符號後，才能在 QEMU 窗格按下 `Enter`。
 
-# Debug OVMF itself
+# 為 OVMF 本身除錯
 
-To debug OVMF itself we need to stop QEMU at start. For this task there is a `-S` parameter:
+要為 OVMF 本身除錯，必須讓 QEMU 一啟動就暫停。可以使用 `-S` 參數。
 ```
 qemu-system-x86_64 \
   -drive if=pflash,format=raw,readonly,file=Build/OvmfX64/DEBUG_GCC5/FV/OVMF.fd \
@@ -328,11 +328,11 @@ qemu-system-x86_64 \
   -S
 ```
 
-Now we need to run GDB, load all the symbols from previously created `debug.log` file and connect to QEMU.
+現在啟動 GDB，依照之前產生的 `debug.log` 載入所有符號，再連線到 QEMU。
 
-Again, this is no very different from application debug, but it can be very tedious to setup.
+步驟和為 Application 除錯差不多，設定起來同樣繁瑣。
 
-So I've provided similar `run_gdb_ovmf.sh` script to ease this task.
+因此我也提供了類似的 `run_gdb_ovmf.sh` 指令碼來簡化操作。
 
 ```
 $ ./run_gdb_ovmf.sh -h
@@ -351,55 +351,55 @@ Examples:
  run_gdb_ovmf.sh         - debug OVMF with gdb ('debug.log' was created in the last run, no need to remake it again)
 ```
 
-The `-1` argument is no different from the `run_gdb.sh` script.
+`-1` 參數的用法與 `run_gdb.sh` 相同。
 
-In the end `run_gdb_ovmf.sh` would provide similar `tmux` session. The only difference is that it will not set any breakpoints or run OVMF.
+最後，`run_gdb_ovmf.sh` 也會建立類似的 `tmux` 工作階段，差別在於它不會自動設定中斷點，也不會讓 OVMF 開始執行。
 
 ![run_gdb_ovmf](run_gdb_ovmf.png?raw=true "run_gdb_ovmf")
 
 
-# Minimal GDB cheatsheet
+# GDB 常用指令速查
 
-- `s` - step
-- `n` - next
-- `fin` - step out
-- `i loc` - info about local variables
-- `i arg` - info about function arguments
-- `p <var>` - print value of `<var>`
-- `b <number>` - set breakpoint at line `<number>` in the current file
-- `b <file>:<number>` - set breakpoint at line `<number>` in the `<file>` file
-- `b <func>` - break on function `<func>`
-- `i b` - info breakpoints
-- `d <number>` - delete breakpoint `<number>`
-- `c` - continue
-- `q` - quit GDB
-- `Ctrl+p` - previous GDB command in history
-- `Ctrl+n` - next GDB command in history
-- `Ctrl+x` and `o` - change active window in tui mode
+- `s` 逐步執行，遇到函式呼叫時進入函式
+- `n` 執行到下一行，略過函式內部的步驟
+- `fin` 執行到目前函式傳回
+- `i loc` 查看區域變數
+- `i arg` 查看函式參數
+- `p <var>` 印出 `<var>` 的值
+- `b <number>` 在目前檔案的第 `<number>` 行設定中斷點
+- `b <file>:<number>` 在第 `<number>` 行設定中斷點，檔案為 `<file>`
+- `b <func>` 在函式 `<func>` 設定中斷點
+- `i b` 查看中斷點資訊
+- `d <number>` 刪除編號為 `<number>` 的中斷點
+- `c` 繼續執行
+- `q` 結束 GDB
+- `Ctrl+p` 切換到 GDB 指令歷程中的上一筆
+- `Ctrl+n` 切換到 GDB 指令歷程中的下一筆
+- 依序按 `Ctrl+x` 和 `o`，切換 TUI 模式下的作用中視窗
 
-To print variable value in hexadecimal use `p/x <variable>`.
+用 `p/x <variable>` 可以十六進位印出變數值。
 
-To print CHAR16 string you can use `x /sh <addr>` command. Here is the example how can you print device path:
+用 `x /sh <addr>` 指令可以印出 CHAR16 字串。以下示範如何印出 Device Path。
 ```
 (gdb) p ConvertDevicePathToText(DevicePath, 0, 1)
 $1 = (CHAR16 *) 0x6d04518
 (gdb) x /sh 0x6d04518 
 0x6d04518:      u"PciRoot(0x0)/Pci(0x2,0x0)"
 ```
-You can even do it in one command:
+也可以用一行指令完成。
 ```
 (gdb) x /sh ConvertDevicePathToText(DevicePath, 0, 1)
 0x6d02098:      u"PciRoot(0x0)/Pci(0x2,0x0)"
 ```
 
-Sometimes printed data can be so long, that the gdb wouldn't print it completely. In this case you can drop print character limit with the following command:
+有時資料太長，GDB 不會完整印出。此時可以用以下指令取消輸出字元數的限制。
 ```
 (gdb) set print elements 0
 ```
 
-# Minimal Tmux cheatsheet
+# tmux 常用快捷鍵速查
 
-- `Ctrl+b` and `up/down/left/right` - switch between panes
-- `Ctrl+b` and `:kill-session` - close all panes
-- `Ctrl+b` and `Ctrl+up/down/left/right` - change pane size
+- 依序按 `Ctrl+b` 和 `up/down/left/right`，切換窗格
+- 按 `Ctrl+b` 後輸入 `:kill-session`，關閉所有窗格
+- 依序按 `Ctrl+b` 和 `Ctrl+up/down/left/right`，調整窗格大小
 

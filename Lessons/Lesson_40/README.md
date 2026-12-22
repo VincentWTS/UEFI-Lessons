@@ -1,16 +1,16 @@
-When we were investigating `GetNextVariableName()` UEFI service and all the NVRAM variables in the system, we've found out that under `EFI_GLOBAL_VARIABLE GUID` (`gEfiGlobalVariableGuid`)
- these variables are present: 
+先前研究 UEFI 的 `GetNextVariableName()` 服務並查看系統中的 NVRAM 變數時，我們發現 `EFI_GLOBAL_VARIABLE GUID`（`gEfiGlobalVariableGuid`）
+底下有以下變數。
 ```
 8BE4DF61-93CA-11D2-AA0D-00E098032B8C: Key0000
 8BE4DF61-93CA-11D2-AA0D-00E098032B8C: Key0001
 ```
 
-You can read UEFI specification or edk2 file https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Guid/GlobalVariable.h to find help for these options:
+可以查閱 UEFI 規格，或參考 edk2 的 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Guid/GlobalVariable.h 了解這些選項的用途。
 ```
 // L"Key####"       - Describes hot key relationship with a Boot#### load option
 ```
 
-OVMF sets these options in a file https://github.com/tianocore/edk2/blob/master/OvmfPkg/Library/PlatformBootManagerLib/BdsPlatform.c:
+OVMF 在這份檔案中設定這些選項。 https://github.com/tianocore/edk2/blob/master/OvmfPkg/Library/PlatformBootManagerLib/BdsPlatform.c
 ```
 VOID
 PlatformRegisterOptionsAndKeys (
@@ -38,9 +38,9 @@ PlatformRegisterOptionsAndKeys (
   ...
 }
 ```
-`EfiBootManagerAddKeyOptionVariable` code sets `F2` and `ESC` keystrokes as hotkeys for the boot manager menu entry. And adds NVRAM variables `KeyXXXX` with all the necessary info.
+`EfiBootManagerAddKeyOptionVariable` 會將 `F2` 和 `ESC` 設為進入 Boot Manager 選單的快速鍵，並新增 `KeyXXXX` 這類 NVRAM 變數，記錄所需資訊。
 
-https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Library/UefiBootManagerLib/BmHotkey.c:
+https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Library/UefiBootManagerLib/BmHotkey.c
 ```
 /**
   Add the key option.
@@ -83,7 +83,7 @@ EfiBootManagerAddKeyOptionVariable (
 }
 ```
 
-To get an understanding about how `EFI_BOOT_MANAGER_KEY_OPTION` is coded, take a look at its definition in https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Include/Library/UefiBootManagerLib.h
+想了解 `EFI_BOOT_MANAGER_KEY_OPTION` 的編碼方式，可以參考它的定義。 https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Include/Library/UefiBootManagerLib.h
 ```
 #pragma pack(1)
 ///
@@ -117,7 +117,7 @@ typedef struct {
 ```
 
 
-If you'll look at the `BmSizeOfKeyOption` function (https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Library/UefiBootManagerLib/BmHotkey.c) that was used in a `gRT->SetVariable` call above:
+接著查看 `BmSizeOfKeyOption` 函式（<https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Library/UefiBootManagerLib/BmHotkey.c>），上面呼叫 `gRT->SetVariable` 時曾用它來計算大小。
 ```
 UINTN
 BmSizeOfKeyOption (
@@ -128,11 +128,11 @@ BmSizeOfKeyOption (
     + KeyOption->KeyData.Options.InputKeyCount * sizeof (EFI_INPUT_KEY);
 }
 ```
-you will see that `OptionNumber` field of `EFI_BOOT_MANAGER_KEY_OPTION` is not stored in NVRAM and `Keys` array size is variable.
+可以發現，`OptionNumber` 欄位並不會隨 `EFI_BOOT_MANAGER_KEY_OPTION` 一起寫入 NVRAM，而 `Keys` 陣列的長度也不固定。
 
 
-As for other subtypes:
-- `EFI_BOOT_KEY_DATA` is defined in https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiSpec.h
+其他相關型別的定義如下。
+- `EFI_BOOT_KEY_DATA` 定義在 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiSpec.h
 ```
 ///
 /// EFI Boot Key Data
@@ -178,7 +178,7 @@ typedef union {
   UINT32  PackedValue;
 } EFI_BOOT_KEY_DATA;
 ```
-- `EFI_INPUT_KEY` is defined in https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/SimpleTextIn.h
+- `EFI_INPUT_KEY` 定義在 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/SimpleTextIn.h
 ```
 typedef struct {
   UINT16  ScanCode;
@@ -186,24 +186,24 @@ typedef struct {
 } EFI_INPUT_KEY;
 ```
 
-With all this information in mind we can call `dmpstore` command in our shell and parse `KeyXXXX` options.
+掌握這些資訊後，就能在 Shell 執行 `dmpstore` 指令，解讀 `KeyXXXX` 選項的內容。
 
 ![dmpstore](dmpstore.png?raw=true "dmpstore")
 
-As you can see `Key0000` defines hot key with a `0x000c` scan code for the `Boot0000` option. And `Key0001` defines hot key with a `0x0017` scan code for the same `Boot0000` option.
-You can also see that `Boot0000` stands for the `UiApp` which happens to be a boot menu.
+如圖所示，`Key0000` 定義的快速鍵 Scan Code 為 `0x000c`，對應的開機選項是 `Boot0000`。`Key0001` 定義的快速鍵 Scan Code 為 `0x0017`，也對應到 `Boot0000`。
+還可以看到，`Boot0000` 指的是 `UiApp`，也就是開機選單。
 
 
-And according to the https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/SimpleTextIn.h
+再對照 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/SimpleTextIn.h 中的定義。
 ```
 #define SCAN_F2         0x000C
 ...
 #define SCAN_ESC        0x0017
 ```
 
-So you can use `F2` and `ESC` keys to stop the boot process and go to the boot menu.
+因此，按下 `F2` 或 `ESC` 就能中斷開機流程，進入開機選單。
 
-If you want to know more about this HotKey functionality implementation take a look at a callback function `BmHotkeyCallback` and a `mBmHotkeyBootOption` variable that it sets (https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Library/UefiBootManagerLib/BmHotkey.c)
+想進一步了解 HotKey 的實作，可以查看回呼函式 `BmHotkeyCallback` 和它設定的 `mBmHotkeyBootOption` 變數（<https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Library/UefiBootManagerLib/BmHotkey.c>）。
 
-One more notice. As you might remember if we launch QEMU with `-nographic` option, every non-standard key is transmitted through the escape sequence, which starts with the `SCAN_ESC` symbol. So don't be surprised, when every non-standard key would act as a HotKey in this case.
+還有一點要注意。使用 `-nographic` 選項啟動 QEMU 時，特殊按鍵會以逸出序列傳送，而序列開頭就是 `SCAN_ESC`。因此，在這種情況下，按下任何特殊按鍵都有可能觸發快速鍵功能。
 

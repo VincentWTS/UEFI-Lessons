@@ -1,9 +1,9 @@
-Let's create a simple UEFI driver.
+先來寫一個簡單的 UEFI Driver。
 
-Up until now we've created only UEFI applications. The main difference between application and a driver is a fact that application is unloaded from the memory after its execution. But the driver is a thing that stays in memory. And while it stays there it can provide usefull protocols for other applications to use.
+前面幾課只寫過 UEFI Application。兩者的主要差異在於，Application 執行完畢就會從記憶體卸載，成功載入的 Driver 則會留在記憶體中，提供 Protocol 給其他 Application 使用。
 
 
-Let's create a simplest driver UefiLessonsPkg/SimpleDriver/SimpleDriver.inf
+先建立最簡單的 Driver，從 UefiLessonsPkg/SimpleDriver/SimpleDriver.inf 開始。
 ```
 [Defines]
   INF_VERSION                    = 1.25
@@ -23,14 +23,14 @@ Let's create a simplest driver UefiLessonsPkg/SimpleDriver/SimpleDriver.inf
   UefiDriverEntryPoint
   UefiLib
 ```
-Things that have changed from our usual INF file:
-- The `MODULE_TYPE` is `UEFI_DRIVER` (earlier we've always used `UEFI_APPLICATION`),
-- The `ENTRY_POINT` is `SimpleDriverEntryPoint` (earlier we've always used `UefiMain`, but the driver operates with Entry/Unload functions, so it is better to start to give them proper names),
-- `UefiDriverEntryPoint` library class is used (earlier we've always used `UefiApplicationEntryPoint`). In case you wonder about `UefiDriverEntryPoint` library internals take a look into https://github.com/tianocore/edk2/tree/master/MdePkg/Library/UefiDriverEntryPoint
+這份 INF 檔和以往有幾處不同。
+- `MODULE_TYPE` 改為 `UEFI_DRIVER`，先前一律使用 `UEFI_APPLICATION`。
+- `ENTRY_POINT` 改為 `SimpleDriverEntryPoint`。先前一律使用 `UefiMain`，但 Driver 有 Entry 和 Unload 兩個函式，最好取個能看出用途的名稱。
+- 使用 `UefiDriverEntryPoint` 這個 Library Class，先前一律使用 `UefiApplicationEntryPoint`。想了解 `UefiDriverEntryPoint` 的內部實作，可以參考 https://github.com/tianocore/edk2/tree/master/MdePkg/Library/UefiDriverEntryPoint
 
-Now let's write *.c source file UefiLessonsPkg/SimpleDriver/SimpleDriver.c
+接著撰寫 *.c 原始檔 UefiLessonsPkg/SimpleDriver/SimpleDriver.c。
 
-The only function that we need to implement is our entry function `SimpleDriverEntryPoint` that we've declared:
+目前只需實作剛才宣告的 Entry Point 函式 `SimpleDriverEntryPoint`。
 ```
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
@@ -48,41 +48,41 @@ SimpleDriverEntryPoint (
 }
 ```
 
-Include this driver in the components section of our `UefiLessonsPkg/UefiLessonsPkg.dsc`:
+把這個 Driver 加入 `UefiLessonsPkg/UefiLessonsPkg.dsc` 的 Components 區段。
 ```
 [Components]
   ...
   UefiLessonsPkg/SimpleDriver/SimpleDriver.inf
 ```
-If you try to build, the process would fail:
+現在嘗試建置會失敗。
 ```
 build.py...
 /home/aladyshev/tiano/edk2/UefiLessonsPkg/UefiLessonsPkg.dsc(...): error 4000: Instance of library class [UefiDriverEntryPoint] is not found
         in [/home/aladyshev/tiano/edk2/UefiLessonsPkg/SimpleDriver/SimpleDriver.inf] [X64]
         consumed by module [/home/aladyshev/tiano/edk2/UefiLessonsPkg/SimpleDriver/SimpleDriver.inf]
 ```
-As usually we need to find proper library implementation:
+和往常一樣，先找出合適的 Library Instance。
 ```
 $ grep UefiDriverEntryPoint -r ./ --exclude-dir=Build | grep LIBRARY_CLASS
 ./MdePkg/Library/UefiDriverEntryPoint/UefiDriverEntryPoint.inf:  LIBRARY_CLASS                  = UefiDriverEntryPoint|DXE_DRIVER DXE_RUNTIME_DRIVER UEFI_DRIVER SMM_CORE DXE_SMM_DRIVER
 ```
-And place it in our DSC:
+再把它加到 DSC 檔裡。
 ```
 [LibraryClasses]
   ...
   UefiDriverEntryPoint|MdePkg/Library/UefiDriverEntryPoint/UefiDriverEntryPoint.inf
 ```
 
-Build, copy file to our QEMU shared folder and run OVMF.
+建置完成後，將檔案複製到 QEMU 共用資料夾，再啟動 OVMF。
 
-First let's try to execute it as an app:
+先試著把它當成 Application 執行。
 ```
 FS0:\> SimpleDriver.efi
 The image is not an application.
 ```
-As you see this action is not possible.
+可以看到，這樣行不通。
 
-To load driver we need to use `load` shell command:
+要載入 Driver，必須使用 Shell 的 `load` 指令。
 ```
 FS0:\> load -? -b
 Loads a UEFI driver into memory.
@@ -115,14 +115,14 @@ EXAMPLES:
     fs0:\> load -nc IsaBus.efi
 ```
 
-Use this command to load our driver:
+用這個指令載入我們的 Driver。
 ```
 FS0:\> load SimpleDriver.efi
 Hello from driver!
 Image 'FS0:\SimpleDriver.efi' loaded at 6646000 - Success
 ```
 
-Now let's try to use `dh` command to look at our driver handle:
+接著用 `dh` 指令查看 Driver 的 Handle。
 ```
 FS0:\> dh -? -b
 Displays the device handles in the UEFI environment.
@@ -164,13 +164,13 @@ EXAMPLES:
     Shell> dh -p LoadedImage -b
 ```
 
-If you'll execute it without any parameters, you'll get all handles in the system. And our driver would be the last one:
+不帶任何參數執行時，會列出系統中所有的 Handle。本例中，最後一個就是剛載入的 Driver 的 Handle。
 ```
 FS0:\> dh
 ...
 C6: ImageDevicePath(..F,0xFBFC1)/\SimpleDriver.efi) LoadedImage(\SimpleDriver.efi)
 ```
-You can print more verbose output for our handle:
+也可以印出這個 Handle 的詳細資訊。
 ```
 FS0:\> dh -d -v c6
 C6: 664C998
@@ -193,7 +193,7 @@ LoadedImage(664A440)
 ```
 
 
-You can load more instanses of our driver, this is not a problem:
+同一個 Driver 也能載入多個執行個體。
 ```
 FS0:\> load SimpleDriver.efi
 Hello from driver!
@@ -206,7 +206,7 @@ Hello from driver!
 Image 'FS0:\SimpleDriver.efi' loaded at 6613000 - Success
 ```
 
-If you look at dh now, there would be multiple handles from our driver:
+現在再看 dh 的輸出，就會看到這個 Driver 有多個 Handle。
 ```
 FS0:\> dh
 ...
@@ -216,7 +216,7 @@ C8: ImageDevicePath(..F,0xFBFC1)/\SimpleDriver.efi) LoadedImage(\SimpleDriver.ef
 C9: ImageDevicePath(..F,0xFBFC1)/\SimpleDriver.efi) LoadedImage(\SimpleDriver.efi)
 ```
 
-To unload driver from memory you can utilize `unload` command:
+要從記憶體卸載 Driver，可以使用 `unload` 指令。
 ```
 FS0:\> unload -?
 Unloads a driver image that was already loaded.
@@ -243,27 +243,27 @@ EXAMPLES:
     Shell> unload 27
 ```
 
-But it is now possible to use it now as our driver don't have an Unload function. If you'll look at the earlier output of `dh -d -v c6` command, you can see that `Unload........: 0`.
+不過，我們的 Driver 還沒有 Unload 函式，目前無法卸載。回頭看先前 `dh -d -v c6` 的輸出，會看到 `Unload........: 0`。
 
-Therefore if you'll try to unload our driver you'll get an error:
+因此，現在嘗試卸載 Driver 會出現錯誤。
 ```
 FS0:\> unload c6
 Unload - Handle [664C998].  [y/n]?
 y
 Unload - Handle [664C998] Result Unsupported.
 ```
-If you'll execute `dh`, you would still see that our driver handle is still present in the system.
+執行 `dh` 就能確認這個 Driver 的 Handle 仍在系統中。
 
-# Add unload function
+# 加入 Unload 函式
 
-Now let's try add unload function to our driver. Add it to the INF file UefiLessonsPkg/SimpleDriver/SimpleDriver.inf:
+接著為 Driver 加入 Unload 函式。先在 INF 檔 UefiLessonsPkg/SimpleDriver/SimpleDriver.inf 裡宣告。
 ```
 [Defines]
   ...
   ENTRY_POINT                    = SimpleDriverEntryPoint
 + UNLOAD_IMAGE                   = SimpleDriverUnload
 ```
-And add some simple implementation to the *.c file UefiLessonsPkg/SimpleDriver/SimpleDriver.c:
+再到 *.c 檔 UefiLessonsPkg/SimpleDriver/SimpleDriver.c 加入簡單的實作。
 ```
 EFI_STATUS
 EFIAPI
@@ -277,7 +277,7 @@ SimpleDriverUnload (
 }
 ```
 
-If you try to execute `dh -d -v` on the handle from this driver you'll get something like:
+對這個 Driver 的 Handle 執行 `dh -d -v`，會看到類似以下的輸出。
 ```
 FS0:\> dh -d -v c6
 C6: 664CA98
@@ -298,9 +298,9 @@ LoadedImage(664A240)
   DataType......: EfiBootServicesData
   Unload........: 6647047
 ```
-As you can see now `Unload` string is filled with a pointer to the driver unload function.
+現在 `Unload` 欄位已填入指向 Driver 卸載函式的指標。
 
-Before preforming an unload take a look at the ImageBase address with `dmem`:
+卸載前，先用 `dmem` 查看 ImageBase 位址的記憶體內容。
 ```
 FS0:\> dmem 6646000 A0
 Memory Address 0000000006646000 A0 Bytes
@@ -315,9 +315,9 @@ Memory Address 0000000006646000 A0 Bytes
   06646080: 50 45 00 00 64 86 02 00-00 00 00 00 00 00 00 00  *PE..d...........*
   06646090: 00 00 00 00 F0 00 2E 00-0B 02 00 00 40 14 00 00  *............@...*
 ```
-`MZ` signature signifies the header of a PE/COFF image (*.efi file). So our driver is actually there.
+`MZ` 簽章代表這裡是 PE/COFF 映像檔（*.efi 檔）的標頭，確認 Driver 確實載入到這個位址。
 
-Now perform unload:
+現在卸載 Driver。
 ```
 FS0:\> unload c6
 Unload - Handle [664CF18].  [y/n]?
@@ -326,7 +326,7 @@ Bye-bye from driver!
 Unload - Handle [664CF18] Result Success.
 ```
 
-Look at the memory again:
+再看一次記憶體內容。
 ```
 FS0:\> dmem 6646000 A0
 Memory Address 0000000006646000 A0 Bytes
@@ -341,10 +341,10 @@ Memory Address 0000000006646000 A0 Bytes
   06646080: AF AF AF AF AF AF AF AF-AF AF AF AF AF AF AF AF  *................*
   06646090: AF AF AF AF AF AF AF AF-AF AF AF AF AF AF AF AF  *................*
 ```
-As you can see in was automatically freed.
+可以看到，這塊記憶體已自動釋放。
 
 
-One more notice. If you'll load your image again, it would have a handle with C7 number. Number C6 would be skipped:
+還有一點值得注意。再次載入同一個映像檔時，Shell 會跳過 C6，將新的 Handle 編為 C7。
 ```
 C5: ...
 C7: ImageDevicePath(..F,0xFBFC1)/\SimpleDriver.efi) LoadedImage(\SimpleDriver.efi)

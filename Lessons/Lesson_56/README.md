@@ -1,4 +1,4 @@
-In one of the previous lessons we've looked at the HII resources from the `PlatformDxe` module https://github.com/tianocore/edk2/blob/master/OvmfPkg/PlatformDxe. You could notice that this resources were registered with a GUID number that is not referenced neither in the package DEC file, nor in any *.c file:
+先前介紹過 `PlatformDxe` Module 的 HII 資源（<https://github.com/tianocore/edk2/blob/master/OvmfPkg/PlatformDxe>）。你可能已經注意到，註冊這些資源所用的 GUID 值，在 Package 的 DEC 檔和各個 *.c 檔中都找不到。
 ```
 PackageList[9]: GUID=D9DCC5DF-4007-435E-9098-8970935504B2; size=0x855
         Package[0]: type=FORMS; size=0x1F6
@@ -7,7 +7,7 @@ PackageList[9]: GUID=D9DCC5DF-4007-435E-9098-8970935504B2; size=0x855
         Package[3]: type=END; size=0x4
 ```
 
-The GUID value is identical to the value of the `FILE_GUID` in the module INF file https://github.com/tianocore/edk2/blob/master/OvmfPkg/PlatformDxe/Platform.inf
+這個 GUID 的值和 Module 的 INF 檔中的 `FILE_GUID` 相同，詳見 https://github.com/tianocore/edk2/blob/master/OvmfPkg/PlatformDxe/Platform.inf
 ```
 [Defines]
   ...
@@ -17,7 +17,7 @@ The GUID value is identical to the value of the `FILE_GUID` in the module INF fi
   
 ```
 
-How to get this GUID to the C code? With the EDKII build system is pretty simple. The GUID from the INF file `FILE_GUID` key automatically goes to the Autoconf headers along with the couple of other values https://github.com/tianocore/edk2/blob/master/BaseTools/Source/Python/AutoGen/GenC.py:
+要如何在 C 程式碼中取得這個 GUID？使用 EDK II 建置系統就很簡單。建置工具會將 INF 檔中的 `FILE_GUID` 和其他幾個值自動寫入 AutoGen 產生的檔案，實作見 https://github.com/tianocore/edk2/blob/master/BaseTools/Source/Python/AutoGen/GenC.py
 ```
 def CreateHeaderCode(Info, AutoGenC, AutoGenH):
     ...
@@ -29,7 +29,7 @@ def CreateHeaderCode(Info, AutoGenC, AutoGenH):
     AutoGenC.Append('\nGLOBAL_REMOVE_IF_UNREFERENCED CHAR8 *gEfiCallerBaseName = "%s";\n' % Info.Name)
 ```
 
-You could see these values in the `Build/OvmfX64/RELEASE_GCC5/X64/OvmfPkg/PlatformDxe/Platform/DEBUG/AutoGen.h`:
+可以在 `Build/OvmfX64/RELEASE_GCC5/X64/OvmfPkg/PlatformDxe/Platform/DEBUG/AutoGen.h` 查看這些變數的宣告。
 ```
 extern GUID  gEfiCallerIdGuid;
 extern GUID  gEdkiiDscPlatformGuid;
@@ -41,7 +41,7 @@ extern CHAR8 *gEfiCallerBaseName;
   {0x5a9e7754, 0xd81b, 0x49ea, {0x85, 0xad, 0x69, 0xea, 0xa7, 0xb1, 0x53, 0x9b}}
 ```
 
-And in the `Build/OvmfX64/RELEASE_GCC5/X64/OvmfPkg/PlatformDxe/Platform/DEBUG/AutoGen.c`:
+再到 `Build/OvmfX64/RELEASE_GCC5/X64/OvmfPkg/PlatformDxe/Platform/DEBUG/AutoGen.c` 查看對應的定義。
 ```
 GLOBAL_REMOVE_IF_UNREFERENCED GUID gEfiCallerIdGuid = {0xD9DCC5DF, 0x4007, 0x435E, {0x90, 0x98, 0x89, 0x70, 0x93, 0x55, 0x04, 0xB2}};
 
@@ -50,12 +50,12 @@ GLOBAL_REMOVE_IF_UNREFERENCED GUID gEdkiiDscPlatformGuid = {0x5a9e7754, 0xd81b, 
 GLOBAL_REMOVE_IF_UNREFERENCED CHAR8 *gEfiCallerBaseName = "PlatformDxe";
 ```
 
-These 3 variables are present in Autoconf files for every module, including ours:
-- `gEfiCallerIdGuid` - value of the `FILE_GUID` key in the module INF file,
-- `gEdkiiDscPlatformGuid` - value of the `PLATFORM_GUID` key in the module package DSC file,
-- `gEfiCallerBaseName` - value of the `BASE_NAME` key in the module INF file, encoded in ASCII string
+每個 Module 的 AutoGen 檔案中都有以下三個變數，我們自己寫的 Module 也不例外。
+- `gEfiCallerIdGuid` 取自 Module 的 INF 檔中的 `FILE_GUID`。
+- `gEdkiiDscPlatformGuid` 取自建置該 Module 所用的 DSC 檔中的 `PLATFORM_GUID`。
+- `gEfiCallerBaseName` 取自 Module 的 INF 檔中的 `BASE_NAME`，以 ASCII 字串儲存。
 
-You can see that the `gEfiCallerIdGuid` is really used in the https://github.com/tianocore/edk2/blob/master/OvmfPkg/PlatformDxe/Platform.c:
+以下可以看到實際使用 `gEfiCallerIdGuid` 的程式碼，來源為 https://github.com/tianocore/edk2/blob/master/OvmfPkg/PlatformDxe/Platform.c
 ```
 EFI_STATUS
 EFIAPI
@@ -74,11 +74,11 @@ PlatformInit (
   ...
 ```
 
-It doesn't look like `gEdkiiDscPlatformGuid` is used anywhere in the EDKII codebase, but you could use it if you want in the same way like any other GUID.
+我在這版 EDK II 原始碼中沒看到使用 `gEdkiiDscPlatformGuid` 的例子，不過它的用法和其他 GUID 相同。
 
-As for the `gEfiCallerBaseName` it is often used in the debug prints:
+至於 `gEfiCallerBaseName`，則經常用來印出除錯訊息。
 ```
 DEBUG ((DEBUG_ERROR, "%a: %a: MyFunction(): %r\n",  gEfiCallerBaseName, __FUNCTION__, Status));
 ```
-As the `gEfiCallerBaseName` string is encoded in ASCII (`=CHAR8*`), to print it it is necessary to use `%a` formatting.
+由於 `gEfiCallerBaseName` 採用 ASCII 編碼（`=CHAR8*`），印出時要使用 `%a` 格式指定符。
 

@@ -1,22 +1,22 @@
-In the last lesson we've declared our UNI strings file under the `Sources` section of the application INF file:
+上一課將存放字串的 UNI 檔宣告在 Application 的 INF 檔裡的 `Sources` 區段。
 ```
 [Sources]
   ...
   Strings.uni
 ```
-But within the EDKII codebase you could encounter couple of other methods for including UNI files:
-- as the value for the `MODULE_UNI_FILE` key within the INF file,
-- under the `[UserExtensions.TianoCore."ExtraFiles"]` section of the INF file,
-- as the value for the `PACKAGE_UNI_FILE` key within the DEC file,
-- under the `[UserExtensions.TianoCore."ExtraFiles"]` section of the DEC file.
+在 EDK II 原始碼中，還會看到其他幾種引入 UNI 檔的方式。
+- 在 INF 檔中指定 `MODULE_UNI_FILE` 的值。
+- 列在 INF 檔的 `[UserExtensions.TianoCore."ExtraFiles"]` 區段。
+- 在 DEC 檔中指定 `PACKAGE_UNI_FILE` 的值。
+- 列在 DEC 檔的 `[UserExtensions.TianoCore."ExtraFiles"]` 區段。
 
-The most important thing that UNI files included with these methods aren't processed by EDKII build tools! It is the files associated with the UEFI Packaging Specification (https://uefi.org/sites/default/files/resources/Dist_Package_Spec_1_1.pdf). They are used only by the `The Intel(R) UEFI Packaging Tool`. If you don't use it to distribute your packages, you can ignore all these files.
+最重要的是，EDK II 建置工具不會處理以上述方式引入的 UNI 檔！這些檔案與 UEFI Packaging Specification（<https://uefi.org/sites/default/files/resources/Dist_Package_Spec_1_1.pdf>）有關，供 `The Intel(R) UEFI Packaging Tool` 使用。如果沒有用這個工具散布 Package，就可以略過這些檔案。
 
-As I don't use it myself, I won't go into the details, but here are the examples how these files look like.
+我自己也沒用這個工具，因此不深入介紹細節。以下用幾個例子說明這些檔案的內容。
 
-# MODULE_UNI_FILE/[UserExtensions.TianoCore."ExtraFiles"] within the INF file:
+# INF 檔中的 MODULE_UNI_FILE 和 [UserExtensions.TianoCore."ExtraFiles"]
 
-Let's look at the https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/ResetSystemPei/ResetSystemPei.inf
+先看 https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/ResetSystemPei/ResetSystemPei.inf
 ```
 [Defines]
  ...
@@ -27,29 +27,29 @@ Let's look at the https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Uni
 [UserExtensions.TianoCore."ExtraFiles"]
   ResetSystemPeiExtra.uni
 ```
-Usually UNI file under the `MODULE_UNI_FILE` key has the same name as the INF file.
+`MODULE_UNI_FILE` 指定的 UNI 檔通常和 INF 檔使用相同的主檔名。
 
-And such file contains only 2 strings: `STR_MODULE_ABSTRACT` and `STR_MODULE_DESCRIPTION`.
-Example: https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/ResetSystemPei/ResetSystemPei.uni
+這類檔案通常只包含兩個字串，分別是 `STR_MODULE_ABSTRACT` 和 `STR_MODULE_DESCRIPTION`。
+範例見 https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/ResetSystemPei/ResetSystemPei.uni
 ```
 #string STR_MODULE_ABSTRACT             #language en-US "Implements Reset2, ResetFilter and ResetHandler PPIs"
 
 #string STR_MODULE_DESCRIPTION          #language en-US "This driver implements Reset2, ResetFilter and ResetHandler PPIs."
 ```
 
-UNI file under the `[UserExtensions.TianoCore."ExtraFiles"]` section usually has the same name as the INF file plus `Extra` postfix.
+`[UserExtensions.TianoCore."ExtraFiles"]` 區段中的 UNI 檔通常會在 INF 的主檔名後加上 `Extra`。
 
-And such file contains only 1 string: `STR_PROPERTIES_MODULE_NAME`.
-Example: https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/ResetSystemPei/ResetSystemPeiExtra.uni
+這類檔案通常只包含一個字串 `STR_PROPERTIES_MODULE_NAME`。
+範例見 https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/ResetSystemPei/ResetSystemPeiExtra.uni
 ```
 #string STR_PROPERTIES_MODULE_NAME
 #language en-US
 "Reset System PEIM"
 ```
 
-# PACKAGE_UNI_FILE/[UserExtensions.TianoCore."ExtraFiles"] within the DEC file:
+# DEC 檔中的 PACKAGE_UNI_FILE 和 [UserExtensions.TianoCore."ExtraFiles"]
 
-For the example you could look at the https://github.com/tianocore/edk2/blob/master/MdeModulePkg/MdeModulePkg.dec:
+以下以這份檔案為例。 https://github.com/tianocore/edk2/blob/master/MdeModulePkg/MdeModulePkg.dec
 ```
 [Defines]
   PACKAGE_UNI_FILE = MdeModulePkg.uni
@@ -59,11 +59,11 @@ For the example you could look at the https://github.com/tianocore/edk2/blob/mas
 [UserExtensions.TianoCore."ExtraFiles"]
   MdeModulePkgExtra.uni
 ```
-Here you can see that the naming scheme is similar to the one that was used in the INF files:
-- the file declared as the value of the `PACKAGE_UNI_FILE` key is named exactly like the DEC file,
-- the file declared under the `[UserExtensions.TianoCore."ExtraFiles"]` is named the same plus the `Extra` postfix
+可以看到，命名方式和 INF 檔中的做法類似。
+- `PACKAGE_UNI_FILE` 指定的檔案與 DEC 檔使用相同的主檔名。
+- `[UserExtensions.TianoCore."ExtraFiles"]` 區段中宣告的檔案則在主檔名後加上 `Extra`。
 
-Content of these files is also similar to the INF files. The only difference that `<MODULE>` is changed to `<PACKAGE>` in all the string token names:
+檔案內容也與 INF 對應的 UNI 檔類似，差別在於字串 Token 名稱中的 `<MODULE>` 都換成了 `<PACKAGE>`。
 
 - MdeModulePkg.uni (https://github.com/tianocore/edk2/blob/master/MdeModulePkg/MdeModulePkg.uni)
 ```
@@ -78,7 +78,7 @@ Content of these files is also similar to the INF files. The only difference tha
 "MdeModule package"
 ```
 
-Besides of that you can observe some doc strings for the PCDs in the MdeModulePkg.uni:
+此外，MdeModulePkg.uni 也包含一些用來說明 PCD 的字串。
 ```
 #string STR_gEfiMdeModulePkgTokenSpaceGuid_PcdProgressCodeOsLoaderLoad_PROMPT  #language en-US "Progress Code for OS Loader LoadImage start."
 
@@ -88,6 +88,6 @@ Besides of that you can observe some doc strings for the PCDs in the MdeModulePk
 #string STR_gEfiMdeModulePkgTokenSpaceGuid_ERR_80000003 #language en-US "Incorrect progress code provided."
 ```
 
-# Conclusion
+# 結語
 
-Again, all these UNI files are irrelevant to the build tools. But these files are present all over the EDKII codebase, so you should at least be familiar with these concepts.
+再提醒一次，建置工具不會處理這幾類 UNI 檔。不過，EDK II 原始碼中隨處可見這些檔案，因此值得先認識它們的用途。

@@ -1,6 +1,6 @@
-In this lesson we'll learn about library constructor and destructor.
+這一課要認識 Library 的 Constructor 和 Destructor。
 
-Create a new library module `UefiLessonsPkg/Library/SimpleLibraryWithConstructor/SimpleLibraryWithConstructor.inf`:
+建立新的 Library Module，先撰寫 `UefiLessonsPkg/Library/SimpleLibraryWithConstructor/SimpleLibraryWithConstructor.inf`。
 ```
 [Defines]
   INF_VERSION                    = 1.25
@@ -18,9 +18,9 @@ Create a new library module `UefiLessonsPkg/Library/SimpleLibraryWithConstructor
   MdePkg/MdePkg.dec
   UefiLessonsPkg/UefiLessonsPkg.dec
 ```
-Here we've added `CONSTRUCTOR` statement with a name of constructor function. Let's add `Print` statement to it, to know when it is executed.
+這裡加入了 `CONSTRUCTOR`，指定 Constructor 的函式名稱。在函式中加入 `Print`，就能看出它何時執行。
 
-`UefiLessonsPkg/Library/SimpleLibraryWithConstructor/SimpleLibraryWithConstructor.c`:
+`UefiLessonsPkg/Library/SimpleLibraryWithConstructor/SimpleLibraryWithConstructor.c`
 ```
 #include <Library/UefiLib.h>
 #include <Library/SimpleLibrary.h>
@@ -41,7 +41,7 @@ SimpleLibraryConstructor(
 }
 ```
 
-Now we don't need to create another app that would use our new lib, we can simply change library implementation in the `UefiLessonsPkg/UefiLessonsPkg.dsc` and our `SimpleLibraryUser` would be recompiled with our new library version:
+不必為新的 Library 另寫 Application。只要在 `UefiLessonsPkg/UefiLessonsPkg.dsc` 切換 Library Instance，重新編譯 `SimpleLibraryUser` 時就會使用新版 Library。
 ```
 [LibraryClasses]
   ...
@@ -49,18 +49,18 @@ Now we don't need to create another app that would use our new lib, we can simpl
   SimpleLibrary|UefiLessonsPkg/Library/SimpleLibraryWithConstructor/SimpleLibraryWithConstructor.inf
 ```
 
-If you build our app and execute it under OVMF now you would get:
+現在建置 Application 並在 OVMF 中執行，會得到以下結果。
 ```
 FS0:\> SimpleLibraryUser.efi
 Hello from library constructor!
 5
 ```
 
-An example of a library that uses constructor would be `UefiBootServicesTableLib` library https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiBootServicesTableLib/UefiBootServicesTableLib.inf. We've used it all over in our lessons, so let's take a look at it.
+先前經常用到的 `UefiBootServicesTableLib` 就是使用 Constructor 的例子。先看看它的 INF 檔。 https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiBootServicesTableLib/UefiBootServicesTableLib.inf
 
-As a matter of fact, constructor is the only thing that this library has.
+事實上，這個 Library 只實作了 Constructor。
 
-To understand how this library works take a look at its *.c and *.h files:
+想了解它的運作方式，可以對照 *.c 和 *.h 檔。
 
 https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiBootServicesTableLib/UefiBootServicesTableLib.c
 ```
@@ -82,20 +82,20 @@ UefiBootServicesTableLibConstructor (
   return EFI_SUCCESS;
 }
 ```
-https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/UefiBootServicesTableLib.h:
+https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/UefiBootServicesTableLib.h
 ```
 extern EFI_HANDLE         gImageHandle;
 extern EFI_SYSTEM_TABLE   *gST;
 extern EFI_BOOT_SERVICES  *gBS;
 ```
 
-So as you can see this library just sets some global variables - shortcuts for the UEFI main parts. As the library constructors execute before the main app code, with this library you can access `gImageHandle`/`gST`/`gBS` anywhere in your app code from the very start.
+如上所示，這個 Library 只設定了幾個全域變數，方便存取 UEFI 的主要元件。Library 的 Constructor 會在 Application 主程式之前執行，所以從程式一開始，就能在任何地方使用 `gImageHandle`、`gST` 和 `gBS`。
 
 # DESTRUCTOR
 
-Similar we can create another version of a `SimpleLibrary` that would have both constructor and destructor.
+同樣地，可以再寫一個版本的 `SimpleLibrary`，同時提供 Constructor 和 Destructor。
 
-`UefiLessonsPkg/Library/SimpleLibraryWithConstructorAndDestructor/SimpleLibraryWithConstructorAndDestructor.inf`:
+`UefiLessonsPkg/Library/SimpleLibraryWithConstructorAndDestructor/SimpleLibraryWithConstructorAndDestructor.inf`
 ```
 [Defines]
   INF_VERSION                    = 1.25
@@ -114,7 +114,7 @@ Similar we can create another version of a `SimpleLibrary` that would have both 
   MdePkg/MdePkg.dec
   UefiLessonsPkg/UefiLessonsPkg.dec
 ```
-`UefiLessonsPkg/Library/SimpleLibraryWithConstructorAndDestructor/SimpleLibraryWithConstructorAndDestructor.c`:
+`UefiLessonsPkg/Library/SimpleLibraryWithConstructorAndDestructor/SimpleLibraryWithConstructorAndDestructor.c`
 ```
 #include <Library/UefiLib.h>
 #include <Library/SimpleLibrary.h>
@@ -146,7 +146,7 @@ SimpleLibraryDestructor(
 }
 ```
 
-Don't forget to change the library backend in the `UefiLessonsPkg/UefiLessonsPkg.dsc`:
+別忘了在 `UefiLessonsPkg/UefiLessonsPkg.dsc` 切換 Library Instance。
 ```
 [LibraryClasses]
   ...
@@ -155,7 +155,7 @@ Don't forget to change the library backend in the `UefiLessonsPkg/UefiLessonsPkg
   SimpleLibrary|UefiLessonsPkg/Library/SimpleLibraryWithConstructorAndDestructor/SimpleLibraryWithConstructorAndDestructor.inf
 ```
 
-Now our app would have print strings both at the beginning and in the end:
+這次 Application 開始和結束時都會印出訊息。
 ```
 FS0:\> SimpleLibraryUser.efi
 Hello from library constructor!
@@ -164,13 +164,13 @@ Hello from library destructor!
 ```
 
 
-As an example of a library with both CONSTRUCTOR and DESTRUCTOR take a look at the https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiDebugLibConOut/DebugLibConstructor.c, it uses `CreateEvent` in a constructor, and closes it in a desctrutor with a `CloseEvent`.
+同時使用 CONSTRUCTOR 和 DESTRUCTOR 的例子可參考 <https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiDebugLibConOut/DebugLibConstructor.c>。它在 Constructor 中呼叫 `CreateEvent` 建立 Event，再於 Destructor 中呼叫 `CloseEvent` 關閉 Event。
 
 
-# `NULL` library
+# `NULL` Library
 
 
-As you already know OVMF includes `Shell` app in itself. For its compilation OVMF package DSC file (https://github.com/tianocore/edk2/blob/master/OvmfPkg/OvmfPkgX64.dsc) contains these strings:
+我們已經知道 OVMF 內建 `Shell` Application。為了編譯它，OVMF 的 DSC 檔（<https://github.com/tianocore/edk2/blob/master/OvmfPkg/OvmfPkgX64.dsc>）包含以下幾行。
 ```
 [Components]
   ...
@@ -193,13 +193,13 @@ As you already know OVMF includes `Shell` app in itself. For its compilation OVM
   }
 ```
 
-Here you can notice that some of the library classes have `NULL` class.
+其中有幾個 Library Class 標為 `NULL`。
 
-`NULL` library classes are conceptually an "anonymous library". It enables one to statically link code into a module even if the module doesn't directly call functions in that library.
+`NULL` Library Class 在概念上相當於「匿名 Library」。即使 Module 沒有直接呼叫 Library 裡的函式，也能把程式碼靜態連結到 Module 中。
 
-It can be useful if we don't need to call library API in our app, but just need library constructor/destructor functions.
+如果 Application 只需要執行 Library 的 Constructor 或 Destructor，無須呼叫 Library API，這個做法就很實用。
 
-If you'll take a look at the file https://github.com/tianocore/edk2/blob/master/ShellPkg/Library/UefiShellLevel1CommandsLib/UefiShellLevel1CommandsLib.c you'll see that this module constructor is used to add additional commands to the Shell:
+查看 https://github.com/tianocore/edk2/blob/master/ShellPkg/Library/UefiShellLevel1CommandsLib/UefiShellLevel1CommandsLib.c 就會發現，這個 Module 的 Constructor 負責為 Shell 新增指令。
 ```
 EFI_STATUS
 EFIAPI
@@ -222,6 +222,6 @@ ShellLevel1CommandsLibConstructor (
   return (EFI_SUCCESS);
 ```
 
-This is an elegant way to split shell command support to different modules.
-With this functionality you can easily compile your image of `Shell` with a necessary commands support.
+這樣就能把各組 Shell 指令分到不同的 Module 中實作。
+利用這個機制，就能依需求選擇指令，編譯出自己的 `Shell` 映像檔。
 

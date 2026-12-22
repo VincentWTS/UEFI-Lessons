@@ -1,6 +1,6 @@
-In this lesson we would create a driver that would register callbacks for hot key combinations.
+這一課要寫一個 Driver，為快速鍵組合註冊回呼函式。
 
-In UEFI in is possible to do with a help of `RegisterKeyNotify` function in `EFI_SIMPLE_TEXT_INPUT_EX_PROTOCOL`:
+在 UEFI 中，可以使用 `RegisterKeyNotify` 函式。它由 `EFI_SIMPLE_TEXT_INPUT_EX_PROTOCOL` 提供。
 ```
 EFI_SIMPLE_TEXT_INPUT_EX_PROTOCOL.RegisterKeyNotify()
 
@@ -33,7 +33,7 @@ keystroke will occur. The keystroke being specified can be for any combination o
 KeyData.KeyState information.
 ```
 
-The prototype for the callback function defined as:
+回呼函式的原型如下。
 ```
 typedef
 EFI_STATUS
@@ -42,7 +42,7 @@ EFI_STATUS
  );
 ```
 
-As for `EFI_KEY_DATA` it is a structure with two fields:
+`EFI_KEY_DATA` 是包含兩個欄位的結構。
 ```
 typedef struct {
  EFI_INPUT_KEY Key;            // The EFI scan code and Unicode value returned from the input device.
@@ -50,16 +50,16 @@ typedef struct {
 } EFI_KEY_DATA
 ```
 
-The `EFI_INPUT_KEY` type is defined in the file https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/SimpleTextIn.h:
+`EFI_INPUT_KEY` 型別定義在 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/SimpleTextIn.h
 ```
 typedef struct {
   UINT16  ScanCode;
   CHAR16  UnicodeChar;
 } EFI_INPUT_KEY;
 ```
-We've already used it in our `InteractiveApp` application.
+先前寫 `InteractiveApp` 時已經用過這個型別。
 
-`EFI_KEY_STATE` type is new, you can find in the https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/SimpleTextInEx.h:
+這次第一次用到 `EFI_KEY_STATE` 型別，定義見 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/SimpleTextInEx.h
 ```
 ///
 /// EFI_KEY_TOGGLE_STATE. The toggle states are defined.
@@ -86,7 +86,7 @@ typedef struct _EFI_KEY_STATE {
 } EFI_KEY_STATE;
 ```
 
-To get an understanding of what information is coded in these `KeyShiftState`/`KeyToggleState` fields take a look at these defines from the same file:
+想了解 `KeyShiftState` 和 `KeyToggleState` 欄位記錄了哪些資訊，可以查看同一個檔案中的巨集定義。
 ```
 //
 // Any Shift or Toggle State that is valid should have
@@ -116,11 +116,11 @@ To get an understanding of what information is coded in these `KeyShiftState`/`K
 #define EFI_CAPS_LOCK_ACTIVE      0x04
 ```
 
-Also these edk2 files (https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/SimpleTextIn.h and https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/SimpleTextInEx.h) contain defines for the scan codes (up, down, right, left keys, home, end, delete, f1-f24, etc.). So if you'll ever what to use scan code for some exotic button, take a look in those files.
+這兩份 edk2 檔案（https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/SimpleTextIn.h 和 <https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/SimpleTextInEx.h>）也定義了方向鍵、Home、End、Delete、F1～F24 等按鍵的 Scan Code。如果需要特殊按鍵的 Scan Code，可以到這兩份檔案裡查。
 
-Finally it is time to write code for our driver.
+接著撰寫 Driver 的程式碼。
 
-Our driver would be called `HotKeyDriver`. It would register hot key combinations in its entry point function and unregister them in the unload function.
+將 Driver 命名為 `HotKeyDriver`。它會在 Entry Point 函式中註冊快速鍵組合，並在 Unload 函式中取消註冊。
 
 UefiLessonsPkg/HotKeyDriver/HotKeyDriver.inf:
 ```
@@ -147,7 +147,7 @@ UefiLessonsPkg/HotKeyDriver/HotKeyDriver.inf:
   UefiLib
 ```
 
-First in our driver entry point function we need to locate `EFI_SIMPLE_TEXT_INPUT_EX_PROTOCOL` by its guid `gEfiSimpleTextInputExProtocolGuid` (UefiLessonsPkg/HotKeyDriver/HotKeyDriver.c):
+首先在 Driver 的 Entry Point 函式中尋找 `EFI_SIMPLE_TEXT_INPUT_EX_PROTOCOL`，使用的 GUID 是 `gEfiSimpleTextInputExProtocolGuid`（UefiLessonsPkg/HotKeyDriver/HotKeyDriver.c）。
 ```
 #include <Protocol/SimpleTextInEx.h>
 
@@ -176,9 +176,9 @@ HotKeyDriverEntryPoint(
 }
 ```
 
-As we would need `EFI_SIMPLE_TEXT_INPUT_EX_PROTOCOL` in the unload function as well, we declare variable for it as global.
+由於 Unload 函式也需要 `EFI_SIMPLE_TEXT_INPUT_EX_PROTOCOL`，因此用全域變數保存指向它的指標。
 
-Now it is time to use `RegisterKeyNotify` API. Let's create a callback that would be fired at `left ctrl + left alt + z` combination:
+現在使用 `RegisterKeyNotify` API，註冊一個按下 `left ctrl + left alt + z` 時會執行的回呼函式。
 ```
   EFI_KEY_DATA HotKey;
   HotKey.Key.ScanCode = 0;
@@ -197,7 +197,7 @@ Now it is time to use `RegisterKeyNotify` API. Let's create a callback that woul
   }
 ```
 
-In the begining of our file we add a global variable for `NotifyHandle` (again, we need it global as it would be used in driver unload function) and define our `MyKeyNotificationFunction` callback function:
+在檔案開頭為 `NotifyHandle` 宣告全域變數（Driver 的 Unload 函式也會用到），並定義回呼函式 `MyKeyNotificationFunction`。
 ```
 EFI_HANDLE NotifyHandle;
 
@@ -208,7 +208,7 @@ EFI_STATUS EFIAPI MyKeyNotificationFunction(EFI_KEY_DATA* KeyData)
 }
 ```
 
-Let's write another callback that would be fired on any `z` press if numlock is active:
+再寫一個回呼函式，只要 Num Lock 開啟，按下 `z` 就會觸發。
 ```
   HotKey.KeyState.KeyShiftState = 0;
   HotKey.KeyState.KeyToggleState = EFI_TOGGLE_STATE_VALID | EFI_NUM_LOCK_ACTIVE | EFI_KEY_STATE_EXPOSED;
@@ -232,11 +232,11 @@ EFI_STATUS EFIAPI MyKeyNotificationFunction1(EFI_KEY_DATA* KeyData)
 }
 ```
 
-I've already mentioned couple of times, that we need to unregister callback function on driver unload. Why do we need that?
+前面已經提過幾次，卸載 Driver 時必須取消註冊回呼函式。為什麼要這麼做？
 
-Because these functions `MyKeyNotificationFunction` and `MyKeyNotificationFunction1` are defined in the `HotKeyDriver` memory. And as soon as we unload `HotKeyDriver` from memory, this memory would become freed/invalid. And on a hot key combination press system would try to dereference a callback function from the pointer to this invalid region. This would lead to an exception.
+因為 `MyKeyNotificationFunction` 和 `MyKeyNotificationFunction1` 的程式碼都位於 `HotKeyDriver` 占用的記憶體中。一旦卸載 `HotKeyDriver`，這塊記憶體就會釋放。若此時有人按下快速鍵，系統仍會嘗試透過指向這塊無效記憶體的指標呼叫函式，因而引發例外。
 
-For the unregister operation EFI_SIMPLE_TEXT_INPUT_EX_PROTOCOL defines `UnregisterKeyNotify` function:
+EFI_SIMPLE_TEXT_INPUT_EX_PROTOCOL 提供 `UnregisterKeyNotify` 函式來取消註冊。
 ```
 EFI_SIMPLE_TEXT_INPUT_EX_PROTOCOL.UnregisterKeyNotify()
 
@@ -259,7 +259,7 @@ Description:
 The UnregisterKeystrokeNotify() function removes the notification which was previously registered. 
 ```
 
-Let's use it to unregister our callbacks:
+用它來取消註冊這兩個回呼函式。
 ```
 EFI_STATUS
 EFIAPI
@@ -296,11 +296,11 @@ HotKeyDriverUnload(
 }
 ```
 
-Now it is time to build and test our driver.
+接著建置並測試 Driver。
 
-To avoid terminal translations of non-ordinary keys to escape sequences we shouldn't run our QEMU with `-nographic` option as we usually do.
+為了避免終端機將特殊按鍵轉換為逸出序列，這次啟動 QEMU 時請省略平常使用的 `-nographic` 選項。
 
-We can either boot it with native graphics, or with graphics through the vnc server:
+可以使用 QEMU 原生圖形介面，也可以透過 VNC 伺服器顯示圖形畫面。
 ```
 qemu-system-x86_64 \
   -drive if=pflash,format=raw,file=Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd \
@@ -313,34 +313,34 @@ qemu-system-x86_64 \
   -vnc :1
 ```
 
-Once we boot QEMU, load our driver into OVMF:
+啟動 QEMU 後，在 OVMF 中載入 Driver。
 ```
 FS0:\> load HotKeyDriver.efi
 Image 'FS0:\HotKeyDriver.efi' loaded at 6646000 - Success
 ```
 
-If numlock is disabled only one callback is possible:
-- `left ctrl + left alt + z` produces
+Num Lock 關閉時，只有第一個回呼函式會觸發。
+- 按下 `left ctrl + left alt + z` 會印出以下訊息。
 ```
 FS0:\>
 Hot Key 1 is pressed
 ```
-If numlock is enabled:
-- `z` produces `Hot Key 2 is pressed`
+Num Lock 開啟時，結果如下。
+- 按下 `z` 會印出 `Hot Key 2 is pressed`。
 ```
 FS0:\>
 Hot Key 2 is pressed
 ```
-- `left ctrl + left alt + z` produces both prints:
+- 按下 `left ctrl + left alt + z` 會同時印出兩則訊息。
 ```
 FS0:\>
 Hot Key 1 is pressed
 Hot Key 2 is pressed
 ```
 
-Don't forget to flush your screen with `cls` command in UEFI shell between different keystroke combinations, so you woudn't miss any new output.
+測試不同按鍵組合前，記得在 UEFI Shell 中用 `cls` 清除畫面，才不會漏看新訊息。
 
-Also be aware that if QEMU is run in `-nographic` mode all the modifires are not parsed. So every `z` keystroke would always result with both callbacks:
+另請注意，在本例的 QEMU `-nographic` 模式下，系統無法解析修飾鍵狀態，因此每次按下 `z` 都會觸發兩個回呼函式。
 ```
 FS0:\> z
 Hot Key 1 is pressed

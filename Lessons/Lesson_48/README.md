@@ -1,30 +1,30 @@
-It was pretty hard to add new string packages using `NewPackageList` function directly.
-Keep in mind that we've only added a couple of strings and we didn't even calculate the necessary data array for the Package list dynamically. Also if we would want to add fonts/forms/images/... we would need to investigate format of these packages and write necessary functions for them as well.
+上一課直接呼叫 `NewPackageList` 來新增 String Package，步驟相當繁瑣。
+我們只加入了幾個字串，甚至還沒動態計算 Package List 所需的資料陣列大小。要是還想加入字型、表單或圖片，就得分別研究各種 Package 的格式，再撰寫對應的函式。
 
-Let's check what EDKII can offer us to simplify these tasks. In this lesson particularly we would talk about how we can simplify our string packages creation.
+來看看 EDK II 提供了哪些方法來簡化這些工作。本課先從建立 String Package 開始。
 
-# Create application
+# 建立 Application
 
-As usual create new application:
+照慣例建立新的 Application。
 ```
 ./createNewApp.sh HIIStringsUNI
 ```
 
-Add it to our DSC package file UefiLessonsPkg/UefiLessonsPkg.dsc:
+將它加入 Package 的 DSC 檔 UefiLessonsPkg/UefiLessonsPkg.dsc。
 ```
 [Components]
   ...
   UefiLessonsPkg/HIIStringsUNI/HIIStringsUNI.inf
 ```
 
-As last time, we would need a GUID for our package list, declare it in package DEC file UefiLessonsPkg/UefiLessonsPkg.dec:
+和上次一樣，Package List 需要一個 GUID。請在 Package 的 DEC 檔 UefiLessonsPkg/UefiLessonsPkg.dec 中宣告。
 ```
 [Guids]
   ...
   gHIIStringsUNIGuid = { 0x6ee19058, 0x0fe2, 0x44ed, { 0x89, 0x1c, 0xa5, 0xd7, 0xe1, 0x08, 0xee, 0x1a }}
 ```
 
-And add it to the application INF file UefiLessonsPkg/HIIStringsUNI/HIIStringsUNI.inf:
+再將它加入 Application 的 INF 檔 UefiLessonsPkg/HIIStringsUNI/HIIStringsUNI.inf。
 ```
 [Packages]
   ...
@@ -36,18 +36,18 @@ And add it to the application INF file UefiLessonsPkg/HIIStringsUNI/HIIStringsUN
   gHIIStringsUNIGuid
 ```
 
-# UNI file
+# UNI 檔
 
-In EDKII you can define all translation strings in the files of a special UNI format. EDKII build utilities will parse data in these files and create array with String packages content.
+在 EDK II 中，所有翻譯字串都可以定義在專用的 UNI 格式檔案裡。EDK II 建置工具會解析這些檔案，產生存放 String Package 內容的陣列。
 
-Let's add `Strings.uni` file to the `Sources` section in our application INF file `UefiLessonsPkg/HIIStringsUNI/HIIStringsUNI.inf`. Keep in mind that you can use any name for the *.uni file and you can have as many *.uni as you want in your `Sources`:
+將 `Strings.uni` 加入 `Sources` 區段，檔案是 Application 的 `UefiLessonsPkg/HIIStringsUNI/HIIStringsUNI.inf`。請注意，*.uni 檔可以自行命名，`Sources` 區段也可以列出多份 *.uni 檔。
 ```
 [Sources]
   ...
   Strings.uni
 ```
 
-Fill the content of this file `UefiLessonsPkg/HIIStringsUNI/Strings.uni`:
+在 `UefiLessonsPkg/HIIStringsUNI/Strings.uni` 填入以下內容。
 ```
 #langdef en-US "English"
 #langdef fr-FR "Francais"
@@ -59,7 +59,7 @@ Fill the content of this file `UefiLessonsPkg/HIIStringsUNI/Strings.uni`:
                           #language fr-FR  "Au revoir!"
 ```
 
-This file would be a source for 2 string packages:
+這份檔案會用來產生兩個 String Package。
 ```
 1) 'en-US' string package
 ID 1: "English"
@@ -70,16 +70,16 @@ ID 1: "Francais"
 ID 2: "Bonjour!"
 ID 3: "Au revoir!"
 ```
-You can read more about UNI file format in the [Multi-String .UNI File Format Specification](https://edk2-docs.gitbook.io/edk-ii-uni-specification/).
+關於 UNI 檔案格式的詳細說明，請參考 [Multi-String .UNI File Format Specification](https://edk2-docs.gitbook.io/edk-ii-uni-specification/)。
 
-If you build our application now, this file would be generated along with the usual build files
-`Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIStringsUNI/HIIStringsUNI/DEBUG/HIIStringsUNIStrDefs.h`. The name of this file is formed from the `BASE_NAME` value in our INF file and basically it is `<BASE_NAME>StrDefs.h`.
+現在建置 Application，除了平常的輸出檔，還會產生以下檔案。
+`Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIStringsUNI/HIIStringsUNI/DEBUG/HIIStringsUNIStrDefs.h`。檔名取自 INF 檔中的 `BASE_NAME`，格式為 `<BASE_NAME>StrDefs.h`。
 
-If you look at this file you'll see:
+開啟這份檔案，會看到以下內容。
 ```
 extern unsigned char HIIStringsUNIStrings[];
 ```
-This is the array with String packages data that we need. It is imposed that you would pass it to the `HiiAddPackages` function from the `HiiLib` to add HII packages to the database and essentially create new Package list:
+這就是我們需要的 String Package 資料陣列。將它傳給 `HiiAddPackages` 函式（由 `HiiLib` 提供），即可在 HII Database 中加入這些 Package，建立新的 Package List。
 
 https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Include/Library/HiiLib.h
 
@@ -124,7 +124,7 @@ HiiAddPackages (
 ;
 ```
 
-With these things package list creation can be as simple as this:
+有了這些工具，只要幾行程式碼就能建立 Package List。
 ```
 ...
 
@@ -152,7 +152,7 @@ UefiMain (
 }
 ```
 
-Don't forget to include `HiiLib` in the `LibraryClasses` section of our application INF file:
+別忘了把 `HiiLib` 加入 Application 的 INF 檔中的 `LibraryClasses` 區段。
 ```
 [Packages]
   ...
@@ -165,7 +165,7 @@ Don't forget to include `HiiLib` in the `LibraryClasses` section of our applicat
   HiiLib
 ```
 
-If you build our application and run it under OVMF you coud see that indeed our code creates new Package list with 2 string packages:
+建置 Application 並在 OVMF 中執行，可以確認程式確實建立了一份包含兩個 String Package 的 Package List。
 ```
 FS0:\> HIIStringsUNI.efi
 FS0:\> ShowHII.efi
@@ -178,7 +178,7 @@ PackageList[20]: GUID=6EE19058-0FE2-44ED-891C-A5D7E108EE1A; size=0xA6
 
 # HiiGetString
 
-As we've already included `HiiLib` library, let's use its `HiiGetString` function to print our strings:
+既然已經引入 `HiiLib`，就用它提供的 `HiiGetString` 函式印出字串。
 
 https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Include/Library/HiiLib.h
 
@@ -206,7 +206,7 @@ HiiGetString (
   );
 ```
 
-Let's add this code to our application:
+將以下程式碼加入 Application。
 ```
 Print(L"en-US ID=1: %s\n", HiiGetString(Handle, 1, "en-US"));
 Print(L"en-US ID=2: %s\n", HiiGetString(Handle, 2, "en-US"));
@@ -216,7 +216,7 @@ Print(L"fr-FR ID=2: %s\n", HiiGetString(Handle, 2, "fr-FR"));
 Print(L"fr-FR ID=3: %s\n", HiiGetString(Handle, 3, "fr-FR"));
 ```
 
-If you build and execute our app now you would get:
+現在建置並執行 Application，會看到以下結果。
 ```
 FS0:\> HIIStringsUNI.efi
 en-US ID=1: English
@@ -227,9 +227,9 @@ fr-FR ID=2: <null string>
 fr-FR ID=3: <null string>
 ```
 
-What is wrong? Why only the language strings (ID=1) were populated to String packages?
+哪裡出錯了？為什麼只有語言名稱字串（ID=1）被放進 String Package？
 
-Let's look at the actual `HIIStringsUNIStrings` array data that is present in the file
+先檢查 `HIIStringsUNIStrings` 陣列的實際內容。它位於以下檔案。
 `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIStringsUNI/HIIStringsUNI/DEBUG/AutoGen.c`
 ```
 //
@@ -269,14 +269,14 @@ unsigned char HIIStringsUNIStrings[] = {
 
 };
 ```
-Couple of things to notice:
-- array contains only String data packages, it doesn't contain neither Package list header, nor End Package
-- array has special 4 byte header `STRGATHER_OUTPUT_HEADER` - it contains size of the array including this header
-- array indeed has only Language name strings in itself
+有幾點值得注意。
+- 陣列中的 Package 只有 String Package，沒有 Package List 標頭，也沒有 End Package。
+- 陣列開頭有一個特殊的 4 位元組標頭 `STRGATHER_OUTPUT_HEADER`，記錄整個陣列的大小，包含標頭本身。
+- 陣列中確實只有語言名稱字串。
 
-The first two observations just to point out the format of the incoming argument for the `HiiAddPackages` function. You could look at the function implementation to see how the `STRGATHER_OUTPUT_HEADER` is used to construct Package list and call `NewPackageList` with appropriate data.
+前兩點說明了 `HiiAddPackages` 函式所需的引數格式。查看函式的實作，就能了解它如何利用 `STRGATHER_OUTPUT_HEADER` 組成 Package List，再將整理好的資料傳給 `NewPackageList`。
 
-Now let's look at the `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIStringsUNI/HIIStringsUNI/DEBUG/HIIStringsUNIStrDefs.h` one more time, this time pay attention to this piece of code:
+現在再看一次 `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIStringsUNI/HIIStringsUNI/DEBUG/HIIStringsUNIStrDefs.h`，這次請注意以下這段程式碼。
 ```
 //
 //Unicode String ID
@@ -287,15 +287,15 @@ Now let's look at the `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIS
 // #define STR_BYE                                              0x0003 // not referenced
 ```
 
-This is the source of our problem, strings didn't go to the array, because their tokens simply weren't refernced.
+問題就在這裡。由於程式碼沒有參照這些字串的 Token，建置工具就沒把它們放進陣列。
 
-The build tool `StrGather.py` that is responsible for the array data creation (https://github.com/tianocore/edk2/blob/master/BaseTools/Source/Python/AutoGen/StrGather.py) simply checks for macros `STRING_TOKEN(...)` in the application code, and populates only strings that are refernced in code:
+負責產生陣列資料的建置工具 `StrGather.py`（<https://github.com/tianocore/edk2/blob/master/BaseTools/Source/Python/AutoGen/StrGather.py>）會搜尋 Application 程式碼中的 `STRING_TOKEN(...)` 巨集，只將程式碼參照到的字串放入陣列。
 ```
 STRING_TOKEN = re.compile('STRING_TOKEN *\(([A-Z0-9_]+) *\)', re.MULTILINE | re.UNICODE)
 ```
-But as full language name is a mandatory field, it always gets populated. That is why we saw only it in our first application run.
+完整的語言名稱是必填欄位，因此一定會保留。這就是第一次執行 Application 時只看到語言名稱的原因。
 
-Let's change our print code to this:
+將印出字串的程式碼改成以下寫法。
 ```
 Print(L"en-US ID=1: %s\n", HiiGetString(Handle, 1, "en-US"));
 Print(L"en-US ID=2: %s\n", HiiGetString(Handle, STRING_TOKEN(STR_HELLO), "en-US"));
@@ -305,7 +305,7 @@ Print(L"fr-FR ID=2: %s\n", HiiGetString(Handle, STRING_TOKEN(STR_HELLO), "fr-FR"
 Print(L"fr-FR ID=3: %s\n", HiiGetString(Handle, STRING_TOKEN(STR_BYE), "fr-FR"));
 ```
 
-Now build the application and look at the generated files:
+重新建置 Application，查看產生的檔案。
 
 `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIStringsUNI/HIIStringsUNI/DEBUG/HIIStringsUNIStrDefs.h`
 ```
@@ -367,9 +367,9 @@ unsigned char HIIStringsUNIStrings[] = {
 };
 ```
 
-As you can see this time our strings got into the `HIIStringsUNIStrings` array.
+這次可以看到，我們的字串已經放進 `HIIStringsUNIStrings` 陣列中。
 
-If you execute our application under OVMF now you would get correct output:
+現在於 OVMF 中執行 Application，就能得到正確的輸出。
 ```
 FS0:\> HIIStringsUNI.efi
 en-US ID=1: English
@@ -380,7 +380,7 @@ fr-FR ID=2: Bonjour!
 fr-FR ID=3: Au revoir!
 ```
 
-You can see now how important to reference our strings with the `STRING_TOKEN` macro, but keep in mind that in reality this macro simply does nothing to its value (https://github.com/tianocore/edk2/blob/master/BaseTools/Source/C/Include/Common/UefiInternalFormRepresentation.h):
+由此可見，用 `STRING_TOKEN` 巨集參照字串十分重要。有趣的是，這個巨集展開後，傳入的值完全不變（<https://github.com/tianocore/edk2/blob/master/BaseTools/Source/C/Include/Common/UefiInternalFormRepresentation.h>）。
 ```
 //
 // References to string tokens must use this macro to enable scanning for
@@ -393,12 +393,12 @@ You can see now how important to reference our strings with the `STRING_TOKEN` m
 #define STRING_TOKEN(t) t
 ```
 
-# Best language
+# 選擇最適合的語言
 
-The `HiiGetString` library function not only simplier to use over direct protocol use, it has another useful feature.
-It is possible to call `HiiGetString` without providing target language. This way function would decide itself what language is better to use.
-This way the best language would be chosen based on the value of the `PlatformLang` runtime variable.
-Remember how we used `gRT->GetNextVariableName`/`gRT->GetVariable` to work with the runtime variables? `PlatformLang` was one of them. With the help of our `ListVariables.efi` application we've discovered that this option is placed under the `gEfiGlobalVariableGuid`.
+`HiiGetString` 這個 Library 函式除了比直接呼叫 Protocol 更容易使用，還有另一項實用功能。
+呼叫 `HiiGetString` 時可以省略目標語言，讓函式自行選擇最適合的語言。
+這時，函式會根據 Runtime 變數 `PlatformLang` 的值選擇語言。
+還記得先前用 `gRT->GetNextVariableName` 和 `gRT->GetVariable` 存取 Runtime 變數的做法嗎？`PlatformLang` 就是其中之一。我們曾用 `ListVariables.efi` 查到這個變數位於 `gEfiGlobalVariableGuid` 底下。
 
 8BE4DF61-93CA-11D2-AA0D-00E098032B8C - gEfiGlobalVariableGuid
 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Guid/GlobalVariable.h
@@ -406,14 +406,14 @@ https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Guid/GlobalVariable
 https://github.com/tianocore/edk2/blob/master/MdePkg/MdePkg.dec
 
 
-Let's add these strings at the end of our application:
+在 Application 結尾加入以下幾行。
 ```
 Print(L"Best language ID=1: %s\n", HiiGetString(Handle, 1, NULL));
 Print(L"Best language ID=2: %s\n", HiiGetString(Handle, STRING_TOKEN(STR_HELLO), NULL));
 Print(L"Best langiage ID=3: %s\n", HiiGetString(Handle, STRING_TOKEN(STR_BYE), NULL));
 ```
 
-Now build and run our application under OVMF:
+建置 Application，然後在 OVMF 中執行。
 ```
 FS0:\> HIIStringsUNI.efi
 en-US ID=1: English
@@ -426,7 +426,7 @@ Best language ID=1: English
 Best language ID=2: Hello!
 Best language ID=3: Bye!
 ```
-Now execute `exit` in the UEFI shell to go to the BIOS settings. Change language to French. Close QEMU and re-run it again. Now the output for best language would be coming from the `fr-FR` String package:
+接著在 UEFI Shell 中執行 `exit` 進入 BIOS 設定，將語言改為法文。關閉 QEMU 再重新啟動，這次自動選出的字串就會來自 `fr-FR` 的 String Package。
 ```
 FS0:\> HIIStringsUNI.efi
 en-US ID=1: English
@@ -440,12 +440,12 @@ Best language ID=2: Bonjour!
 Best language ID=3: Au revoir!
 ```
 
-Another useful feature that it is possible to call `HiiGetString` with more general language names. For example `fr` instead of `fr-FR` will still choose the correct String package.
+另一個實用功能是呼叫 `HiiGetString` 時可以指定較通用的語言標籤。例如，使用 `fr` 代替 `fr-FR`，仍能選到正確的 String Package。
 ```
  Print(L"fr ID=3: %s\n", HiiGetString(Handle, STRING_TOKEN(STR_BYE), "fr"));
 ```
-This will print:
+輸出如下。
 ```
 fr ID=3: Au revoir!
 ```
-Keep in mind that this functionality comes purely from the `HiiGetString` implementation. If you would try to paste "fr" instead of "fr-FR" to the `EFI_HII_STRING_PROTOCOL.GetString()` you simply get an error.
+請注意，這項功能是由 `HiiGetString` 實作的。在本例中，若直接呼叫 `EFI_HII_STRING_PROTOCOL.GetString()` 並將 "fr-FR" 改為 "fr"，就會收到錯誤。

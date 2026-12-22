@@ -1,6 +1,6 @@
-In this lesson we would explore some internals behind the HII database.
+這一課要深入了解 HII Database 的內部實作。
 
-First of all let's look at the main structure of the HII database:
+先看 HII Database 的主要資料結構。
 
 https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/HiiDatabaseDxe/HiiDatabase.h
 ```
@@ -24,12 +24,12 @@ typedef struct _HII_DATABASE_PRIVATE_DATA {
 } HII_DATABASE_PRIVATE_DATA;
 ```
 
-This structure contains pointers to the main HII protocols. Each of these protocols is responsible for interactons with different parts of HII. For example one is responsible for interaction with fonts in the HII database (`EFI_HII_FONT_PROTOCOL`), another one for interaction with images (`EFI_HII_IMAGE_PROTOCOL`/`EFI_HII_IMAGE_EX_PROTOCOL`) and another one for interaction with strings (`EFI_HII_STRING_PROTOCOL`).
-We've already glimpsed at the `EFI_HII_DATABASE_PROTOCOL` that is responsible for adding/removing HII packages to/from the databse.
-We will investigate possibilities of this protocols more as we would go through different HII elements.
+這個結構內含各個主要 HII Protocol 的介面結構。每個 Protocol 都負責操作 HII 的不同部分，例如字型（`EFI_HII_FONT_PROTOCOL`）、圖片（`EFI_HII_IMAGE_PROTOCOL` 和 `EFI_HII_IMAGE_EX_PROTOCOL`）以及字串（`EFI_HII_STRING_PROTOCOL`）。
+先前已經簡單介紹過 `EFI_HII_DATABASE_PROTOCOL`，它負責在資料庫中新增或移除 HII Package。
+後續介紹各種 HII 元素時，會再深入探討這些 Protocol 的功能。
 
-Besides the protocols this structure maintains a set of double linked list to different elements.
-https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Base.h:
+除了 Protocol，這個結構也維護了多個雙向鏈結串列，分別串接不同的元素。
+https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Base.h
 ```
 ///
 /// LIST_ENTRY structure definition.
@@ -44,8 +44,8 @@ struct _LIST_ENTRY {
   LIST_ENTRY  *BackLink;
 };
 ```
-Among these lists there is a double linked list to database records ```LIST_ENTRY DatabaseList```.
-You can look at the definition of a database record at the https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/HiiDatabaseDxe/HiiDatabase.h:
+其中的 ```LIST_ENTRY DatabaseList``` 就是串接資料庫記錄的雙向鏈結串列。
+資料庫記錄的定義見 https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/HiiDatabaseDxe/HiiDatabase.h
 ```
 #define HII_DATABASE_RECORD_SIGNATURE   SIGNATURE_32 ('h','i','d','r')
 
@@ -57,9 +57,9 @@ typedef struct _HII_DATABASE_RECORD {
   LIST_ENTRY                            DatabaseEntry;
 } HII_DATABASE_RECORD;
 ```
-`LIST_ENTRY DatabaseList` points to the `DatabaseEntry` field in the first `HII_DATABASE_RECORD`. `DatabaseEntry` in this structure in turn points to the `DatabaseEntry` field in the next `HII_DATABASE_RECORD` and so on.
+`LIST_ENTRY DatabaseList` 的前向指標指向第一筆記錄的 `DatabaseEntry` 欄位。這筆 `HII_DATABASE_RECORD` 中的 `DatabaseEntry` 又指向下一筆記錄的 `DatabaseEntry` 欄位，依此串接所有 `HII_DATABASE_RECORD`。
 
-Each database record have a `HII_DATABASE_PACKAGE_LIST_INSTANCE *PackageList` field, let's look at this definition (https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/HiiDatabaseDxe/HiiDatabase.h):
+每筆資料庫記錄都有一個 `HII_DATABASE_PACKAGE_LIST_INSTANCE *PackageList` 欄位。以下是它的型別定義（<https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/HiiDatabaseDxe/HiiDatabase.h>）。
 ```
 typedef struct _HII_DATABASE_PACKAGE_LIST_INSTANCE {
   EFI_HII_PACKAGE_LIST_HEADER           PackageListHdr;
@@ -73,14 +73,14 @@ typedef struct _HII_DATABASE_PACKAGE_LIST_INSTANCE {
   UINT8                                 *DevicePathPkg;
 } HII_DATABASE_PACKAGE_LIST_INSTANCE;
 ```
-Each of these double linked list contains pointers to packages of corresponding type present in this package list.
-In the previous lesson we've recieved all the package lists and its packages as a continious data array, but this was only a handy feature of the `ExportPackageLists` function from the `EFI_HII_DATABASE_PROTOCOL`. As you can see now in a reality HII data is represented in a double linked lists that could be sparsed all over the platform memory.
+每個雙向鏈結串列都指向這份 Package List 中對應類型的 Package。
+上一課取得的所有 Package List 和其中的 Package 都排在連續的資料陣列中，這是 `ExportPackageLists` 函式為方便使用者所做的整理。這個函式由 `EFI_HII_DATABASE_PROTOCOL` 提供。從實作可以看出，HII 資料實際上以雙向鏈結串列組織，各節點可能散布在 Platform 的記憶體各處。
 
-Another important field that is present in the `HII_DATABASE_RECORD` is a `EFI_HII_HANDLE Handle`. Each `HII_DATABASE_RECORD` defines a package list and is identified by this `EFI_HII_HANDLE`. According to the https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiInternalFormRepresentation.h it is:
+`HII_DATABASE_RECORD` 中另一個重要欄位是 `EFI_HII_HANDLE Handle`。每個 `HII_DATABASE_RECORD` 代表一份 Package List，並以這個 `EFI_HII_HANDLE` 識別。型別定義見 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiInternalFormRepresentation.h
 ```
 typedef VOID*   EFI_HII_HANDLE;
 ```
-But if you look to the implementation of the `GenerateHiiDatabaseRecord` function in the https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/HiiDatabaseDxe/Database.c you could see the actual implementation of the HII handle:
+查看 `GenerateHiiDatabaseRecord` 函式的實作（<https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/HiiDatabaseDxe/Database.c>），就能看到 HII Handle 實際上是怎麼建立的。
 ```
 EFI_STATUS
 GenerateHiiDatabaseRecord (
@@ -96,7 +96,7 @@ GenerateHiiDatabaseRecord (
  ...
 } 
 ```
-The type `HII_HANDLE` is defined in the https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/HiiDatabaseDxe/HiiDatabase.h:
+`HII_HANDLE` 型別定義在 https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/HiiDatabaseDxe/HiiDatabase.h
 ```
 #define HII_HANDLE_SIGNATURE            SIGNATURE_32 ('h','i','h','l')
 
@@ -107,16 +107,16 @@ typedef struct {
 } HII_HANDLE;
 ```
 
-The `Key` field here corresponds to the current value of the `HiiHandleCount` field in the main `HII_DATABASE_PRIVATE_DATA`.
+這裡的 `Key` 欄位對應到 `HiiHandleCount` 欄位的目前值，後者位於主結構 `HII_DATABASE_PRIVATE_DATA` 中。
 
-And the `LIST_ENTRY Handle` helps to connect all the `HII_HANDLEs` in the system together. The important point to note that the `LIST_ENTRY HiiHandleList` field in the main `HII_DATABASE_PRIVATE_DATA` is the same handle list.
+`LIST_ENTRY Handle` 用來串接系統中的所有 `HII_HANDLEs`。請注意，`LIST_ENTRY HiiHandleList` 就是這個串列的表頭，位於主結構 `HII_DATABASE_PRIVATE_DATA` 中。
 
-Here is a picture of the HII database structure that we've just covered:
+下圖整理了剛才介紹的 HII Database 結構。
 ![HII_Database](HII_Database.png?raw=true "HII Database")
 
-# HII database initialization
+# 初始化 HII Database
 
-This HII database structure has static initializiation in the `HiiDatabaseDxe` (https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/HiiDatabaseDxe/HiiDatabaseEntry.c):
+`HiiDatabaseDxe` 會靜態初始化 HII Database 的主結構（<https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/HiiDatabaseDxe/HiiDatabaseEntry.c>）。
 ```
 HII_DATABASE_PRIVATE_DATA mPrivate = {
   HII_DATABASE_PRIVATE_DATA_SIGNATURE,
@@ -201,7 +201,7 @@ HII_DATABASE_PRIVATE_DATA mPrivate = {
 };
 ```
 
-In the `HiiDatabaseDxe` driver entry point it initializes linked lists (`LIST_ENTRY`) and installs all the protocols from the HII database to the system:
+`HiiDatabaseDxe` 的 Driver Entry Point 會初始化各個鏈結串列（`LIST_ENTRY`），並將 HII Database 提供的所有 Protocol 安裝到系統中。
 
 ```
 EFI_STATUS
@@ -249,16 +249,16 @@ InitializeHiiDatabase (
 ```
 _____________________________________
 
-# Linked lists pointers
+# 鏈結串列中的指標
 
-Just in case here is some preprocessor magic that helps to get pointer to a structure by a pointer to its field.
+補充一個前置處理器巨集的用法。只要有指向結構中某個欄位的指標，就能反推出整個結構的位址。
 
-It is easy to get pointer to `HII_DATABASE_RECORD` by the pointer to its field `DatabaseEntry` with a help of `CR` macro:
+例如，想取得指向 `HII_DATABASE_RECORD` 的指標，只要將指向其 `DatabaseEntry` 欄位的指標傳給 `CR` 巨集即可。
 ```
 LIST_ENTRY* Link;
 HII_DATABASE_RECORD* DatabaseRecord = CR (Link, HII_DATABASE_RECORD, DatabaseEntry, HII_DATABASE_RECORD_SIGNATURE);
 ```
-In case you wonder definition for the CR macro can be found
+CR 巨集的定義可以在這裡找到。
 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/DebugLib.h
 ```
   @param  Record         The pointer to the field specified by Field within a data
@@ -283,7 +283,7 @@ https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/DebugLib.h
     BASE_CR (Record, TYPE, Field)
 #endif
 ```
-And the definition for `BASE_CR` is placed under https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Base.h:
+`BASE_CR` 的定義則在 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Base.h
 ```
 /**
   Macro that returns a pointer to the data structure that contains a specified field of

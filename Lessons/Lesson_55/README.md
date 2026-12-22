@@ -1,9 +1,9 @@
-We know how to add font for the new language, and we now how to populate strings for some of the existing languages in the system dynamically.
-Let's see if it is possible to create another language option dynamically.
+我們已經知道如何為新語言加入字型，也學會了如何為系統現有的語言動態加入字串。
+接下來看看能否動態新增一個語言選項。
 
-`Select Language` menu gets all possible language options from the value of the `PlatformLangCodes` EFI variable. And the current language option is reflected by the `PlatformLang` EFI option.
+`Select Language` 選單會從 EFI 變數 `PlatformLangCodes` 取得所有可選的語言。目前選取的語言則記錄在 EFI 變數 `PlatformLang` 中。
 
-Initially the values for these options are set with a help of PCD in the https://github.com/tianocore/edk2/blob/master/MdePkg/MdePkg.dec:
+這些選項的初始值來自 PCD，定義見 https://github.com/tianocore/edk2/blob/master/MdePkg/MdePkg.dec
 ```
   ## Default platform supported RFC 4646 languages: (American) English & French.
   # @Prompt Default Value of PlatformLangCodes Variable.
@@ -13,11 +13,11 @@ Initially the values for these options are set with a help of PCD in the https:/
   # @Prompt Default Value of PlatformLang Variable.
   gEfiMdePkgTokenSpaceGuid.PcdUefiVariableDefaultPlatformLang|"en-US"|VOID*|0x0000001f
 ```
-You can look at the actual code in the `UiCreateLanguageMenu` function from the https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Application/UiApp/FrontPageCustomizedUiSupport.c.
+實際程式碼可參考 `UiCreateLanguageMenu` 函式，位於 https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Application/UiApp/FrontPageCustomizedUiSupport.c
 
-Let's see if it is possible to modify `PlatformLangCodes` and add another language into it.
+接著試試看能否修改 `PlatformLangCodes`，在其中加入另一種語言。
 
-First create an app that would print the value for the `PlatformLangCodes` option:
+先寫一個 Application，印出 `PlatformLangCodes` 的值。
 ```
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
@@ -42,7 +42,7 @@ UefiMain (
   return EFI_SUCCESS;
 }
 ```
-We've already used `gRT->GetVariable` protocol function directly before, so here we use `GetEfiGlobalVariable2` library function to the simplify code. This function is defined in the https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiLib/UefiLib.c:
+先前已經直接呼叫過 `gRT->GetVariable`，這裡改用 Library 函式 `GetEfiGlobalVariable2` 簡化程式碼。函式定義見 https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiLib/UefiLib.c
 ```
 **
   Returns a pointer to an allocated buffer that contains the contents of a
@@ -68,15 +68,15 @@ GetEfiGlobalVariable2 (
   )
 ```
 
-If you build and run our application now, you would get the value from the PCD:
+現在建置並執行 Application，會得到 PCD 中設定的值。
 ```
 FS0:\> AddNewLanguage.efi
 Current value of the 'PlatformLangCodes' variable is 'en;fr;en-US;fr-FR'
 ```
 
-Now let's try to add `;ru-RU` to the end of the variable and write it back.
+試著在變數值的尾端加上 `;ru-RU`，再寫回變數。
 
-First construct new string and fill it with the necessary data:
+先建立新字串，填入所需資料。
 ```
 CHAR8* NewLanguageString = AllocatePool(AsciiStrLen(LanguageString) + AsciiStrSize(";ru-RU"));
 if (NewLanguageString == NULL) {
@@ -90,10 +90,10 @@ CopyMem(&NewLanguageString[AsciiStrLen(LanguageString)], ";ru-RU", AsciiStrSize(
 
 Print(L"Set 'PlatformLangCodes' variable to '%a'\n", NewLanguageString);
 ```
-Just in case ASCII string functions are defined in the https://github.com/tianocore/edk2/blob/master/MdePkg/Library/BaseLib/String.c.
-Also don't forget to include `Library/MemoryAllocationLib.h` header for the `AllocatePool` function and `Library/BaseMemoryLib.h` header for the `CopyMem` function.
+ASCII 字串函式的定義見 https://github.com/tianocore/edk2/blob/master/MdePkg/Library/BaseLib/String.c
+另請記得引入 `Library/MemoryAllocationLib.h` 標頭檔以使用 `AllocatePool` 函式，並引入 `Library/BaseMemoryLib.h` 標頭檔以使用 `CopyMem` 函式。
 
-Now use `SetVariable` call to update variable:
+現在呼叫 `SetVariable` 更新變數。
 ```
 Status = gRT->SetVariable (
               L"PlatformLangCodes",
@@ -106,7 +106,7 @@ if (EFI_ERROR(Status)) {
   Print(L"Error! Can't set 'PlatformLangCodes' variable, status=%r\n", Status);
 }
 ```
-`SetVariable` is a Runtime Service, you can find its definition in the UEFI specification:
+`SetVariable` 是一項 Runtime Service，UEFI 規格中的定義如下。
 ```
 SetVariable()
 
@@ -131,9 +131,9 @@ Attributes 	Attributes bitmask to set for the variable.
 DataSize 	The size in bytes of the Data buffer.
 Data 		The contents for the variable.
 ```
-In case you forgot `gRT` is a shortcut for the `SystemTable->RuntimeServices` from the `UefiRuntimeServicesTableLib` library. So don't forget to include its library header `<Library/UefiRuntimeServicesTableLib.h>`.
+複習一下，`gRT` 是存取 `SystemTable->RuntimeServices` 的捷徑，由 `UefiRuntimeServicesTableLib` 提供。別忘了引入它的標頭檔 `<Library/UefiRuntimeServicesTableLib.h>`。
 
-If you build and run our application now you would get:
+現在建置並執行 Application，會得到以下結果。
 ```
 FS0:\> AddNewLanguage.efi
 Current value of the 'PlatformLangCodes' variable is 'en;fr;en-US;fr-FR'
@@ -141,9 +141,9 @@ Set 'PlatformLangCodes' variable to 'en;fr;en-US;fr-FR;ru-RU'
 Error! Can't set 'PlatformLangCodes' variable, status=Write Protected
 ```
 
-Unfortunately it is not possible to add new language at runtime as 'PlatformLangCodes' EFI variable is write protected. Therefore it is not possible to add another localization language at runtime.
+可惜，EFI 變數 PlatformLangCodes 受到寫入保護，因此無法在執行期間透過這個方式新增語言選項。
 
-If you look at the UEFI spec you'll see:
+UEFI 規格中有以下說明。
 ```
 The PlatformLangCodes variable contains a null- terminated ASCII string representing the language
 codes that the firmware can support. At initialization time the firmware computes the supported
@@ -153,13 +153,13 @@ contents are not stored in nonvolatile memory. This value is considered read-onl
 
 # EDKII_VARIABLE_POLICY_PROTOCOL
 
-The `PlatformLangCodes` is locked for modifications with a help of a `gEdkiiVariablePolicyProtocolGuid` protocol. This is a custom EDKII protocol for setting different policies on variables.
+`PlatformLangCodes` 的寫入限制是透過 `gEdkiiVariablePolicyProtocolGuid` 所識別的 Protocol 設定的。這是 EDK II 自訂的 Protocol，可用來為不同變數設定管理原則。
 
-You can read more about the UEFI Variable Policy protocol in the https://github.com/tianocore/edk2/tree/master/MdeModulePkg/Library/VariablePolicyLib/ReadMe.md
+關於 UEFI Variable Policy Protocol 的詳細說明，請參考 https://github.com/tianocore/edk2/tree/master/MdeModulePkg/Library/VariablePolicyLib/ReadMe.md
 
-The header file is placed under https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Include/Protocol/VariablePolicy.h
+標頭檔位於 https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Include/Protocol/VariablePolicy.h
 
-The policy for the `PlatformLangCodes` EFI variable is set in the https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/BdsDxe/BdsEntry.c along with couple of other variables:
+EFI 變數 `PlatformLangCodes` 的管理原則設定在 https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/BdsDxe/BdsEntry.c 中，其他幾個變數的原則也在這裡設定。
 ```
 ///
 /// The read-only variables defined in UEFI Spec.
@@ -197,9 +197,9 @@ NULL, (VOID**)&VariablePolicy);
   }
 ```
 
-# Try to execute DisableVariablePolicy()
+# 試著執行 DisableVariablePolicy()
 
-We can try to perform `DisableVariablePolicy()` to disable `VariablePolicyProtocol`.
+可以試著呼叫 `DisableVariablePolicy()`，停用 `VariablePolicyProtocol` 的原則檢查。
 
 UefiLessonsPkg/AddNewLanguage/AddNewLanguage.c
 ```
@@ -243,7 +243,7 @@ UefiLessonsPkg/AddNewLanguage/AddNewLanguage.inf:
   gEdkiiVariablePolicyProtocolGuid
 ```
 
-But unfortunately this call would fail:
+不過，這次呼叫會失敗。
 ```
 FS0:\> AddNewLanguage.efi
 Current value of the 'PlatformLangCodes' variable is 'en;fr;en-US;fr-FR'
@@ -252,7 +252,7 @@ Error! Can't set PlatformLangCodes variable, status=Write Protected
 Error! Can't disable VariablePolicy: Write Protected
 ```
 
-This happend because in the end of the DXE UEFI stage variable policy is locked in the MdeModulePkg/Universal/Variable/RuntimeDxe/VariableDxe.c:
+原因是 DXE 階段結束時，MdeModulePkg/Universal/Variable/RuntimeDxe/VariableDxe.c 中的程式碼已經鎖定了變數管理原則。
 ```
 VOID
 EFIAPI
@@ -268,5 +268,5 @@ OnEndOfDxe (
    ...
 }
 ```
-Locking means that is no longer possible to change or disable policy for variables. Therefore there is no way to change `PlatformLangCodes` at runtime.
+鎖定後，就無法再變更或停用變數管理原則。因此，在這個環境下無法於執行期間修改 `PlatformLangCodes`。
 

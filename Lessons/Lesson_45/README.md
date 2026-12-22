@@ -1,8 +1,8 @@
-In the last lesson we've discovered that internally HII Database stores Package lists and its packages not in a continious data array, but in a complex data structure with many double linked lists.
+上一課介紹了 HII Database 的內部結構。它使用多個雙向鏈結串列來管理 Package List 和其中的 Package，資料在記憶體中不一定連續。
 
-But when we've used `ExportPackageLists` from the `EFI_HII_DATABASE_PROTOCOL`, we received continious data array of Package lists and its packages. It is a handy interface to hide/abstract inernals of the HII Database and provide data to the user in a form that is easy to parse.
+不過，呼叫 `ExportPackageLists` 時，`EFI_HII_DATABASE_PROTOCOL` 會將所有 Package List 和其中的 Package 整理成連續的資料陣列。這個介面隱藏了 HII Database 的內部細節，讓呼叫端能輕鬆解析資料。
 
-The same goes when we want to add Package list to the database via `NewPackageList` from the `EFI_HII_DATABASE_PROTOCOL`. This functions expects incoming Package list in a continious data array in the same form.
+新增 Package List 時也是如此。呼叫 `NewPackageList` 時，`EFI_HII_DATABASE_PROTOCOL` 要求傳入的 Package List 也採用相同的連續陣列格式。
 
 ```
 EFI_HII_DATABASE_PROTOCOL.NewPackageList()
@@ -30,7 +30,7 @@ Description	This function adds the packages in the package list to the database 
 		package of type EFI_PACKAGE_TYPE_DEVICE_PATH and add it to the package list.
 ```
 
-Let's inspect one more time the output of our `ShowHII` application:
+再看一次 `ShowHII` 的輸出。
 ```
 FS0:\> ShowHII.efi
 PackageList[0]: GUID=A487A478-51EF-48AA-8794-7BEE2A0562F1; size=0x1ADC
@@ -111,11 +111,11 @@ PackageList[19]: GUID=7C04A583-9E3E-4F1C-AD65-E05268D0B4D1; size=0x5CB
         Package[1]: type=END; size=0x4
 ```
 
-From this output you can see that each Package list contains one or more data packages and ends with a special `END` package.
+從輸出可以看出，每份 Package List 都包含一個或多個存放資料的 Package，最後以特殊的 `END` Package 結尾。
 
-Ordinary package contains `EFI_HII_PACKAGE_HEADER` and data content. But the `END` package is simply a `EFI_HII_PACKAGE_HEADER` with a `Type` field set to `EFI_HII_PACKAGE_END`.
+一般的 Package 包含 `EFI_HII_PACKAGE_HEADER` 和資料內容。`END` Package 則只有一個 `EFI_HII_PACKAGE_HEADER`，其 `Type` 欄位設為 `EFI_HII_PACKAGE_END`。
 
-Just in case here are prototypes for the header structures once again:
+這裡再列一次兩種標頭的結構定義，方便對照。
 ```
 typedef struct {
  EFI_GUID PackageListGuid;
@@ -129,12 +129,12 @@ typedef struct {
 } EFI_HII_PACKAGE_HEADER;
 ```
 
-So basically package list data here looks something like this:
+因此，Package List 的資料排列方式大致如下圖所示。
 
 ![Package_list](Package_list.png?raw=true "Package list")
 
 
-Ordinary packages can be of different types. For the examples take a look at the possible defines for the `EFI_HII_PACKAGE_HEADER.type` field:
+一般的 Package 有多種類型，可以參考 `EFI_HII_PACKAGE_HEADER.type` 欄位可用的巨集定義。
 ```
 //
 // Value of HII package type
@@ -154,40 +154,40 @@ Ordinary packages can be of different types. For the examples take a look at the
 #define EFI_HII_PACKAGE_TYPE_SYSTEM_END      0xFF
 ```
 
-In the next lessons we would try to add a Package list with Strings packages.
+接下來幾課會試著加入一份含有 Strings Package 的 Package List。
 ```
 EFI_HII_PACKAGE_HEADER.type = EFI_HII_PACKAGE_STRINGS
 ```
 
-# Create app from template
+# 用範本建立 Application
 
-Initialize new app from our template script:
+用先前的範本指令碼建立 Application。
 ```
 ./createNewApp.sh HIIStringsC
 ```
 
-And add new app to the `UefiLessonsPkg/UefiLessonsPkg.dsc`:
+將新的 Application 加入 `UefiLessonsPkg/UefiLessonsPkg.dsc`。
 ```
 [Components]
   ...
   UefiLessonsPkg/HIIStringsC/HIIStringsC.inf
 ```
 
-# Package list GUID
+# Package List GUID
 
-As every Package list has its own GUID we need to create GUID and add it to our DEC file (`UefiLessonsPkg/UefiLessonsPkg.dec`):
+每份 Package List 都有自己的 GUID，因此要先產生一個 GUID，再加入 DEC 檔（`UefiLessonsPkg/UefiLessonsPkg.dec`）。
 ```
 [Guids]
   ...
   gHIIStringsCGuid = { 0x8e0b8ed3, 0x14f7, 0x499d, { 0xa2, 0x24, 0xae, 0xe8, 0x9d, 0xc9, 0x7f, 0xa3 }}
 ```
-To reference it in our code we should declare it in the application INF file as well. Add this to our `UefiLessonsPkg/HIIStringsC/HIIStringsC.inf` file:
+為了在程式碼中使用這個 GUID，還必須在 Application 的 INF 檔中宣告。將以下內容加入 `UefiLessonsPkg/HIIStringsC/HIIStringsC.inf`。
 ```
 [Guids]
   gHIIStringsCGuid
 ```
 
-For this GUID to be included we also need to add `UefiLessonsPkg/UefiLessonsPkg.dec` in the `Packages` section:
+另外，還要把 `UefiLessonsPkg/UefiLessonsPkg.dec` 加入 `Packages` 區段，才能引入這個 GUID。
 ```
 [Packages]
   ...
@@ -196,7 +196,7 @@ For this GUID to be included we also need to add `UefiLessonsPkg/UefiLessonsPkg.
 
 # UefiHiiServicesLib
 
-As each of the HII protocols can have only one instance in the system, there is a library that abstracts all the `LocateProtocol` logic in its constructor and fills global variables for protocols (https://github.com/tianocore/edk2/tree/master/MdeModulePkg/Library/UefiHiiServicesLib):
+由於系統中的這些 HII Protocol 各只有一個執行個體，EDK II 提供了一個 Library，在 Constructor 中統一處理 `LocateProtocol` 的呼叫，並將各個 Protocol 的指標存入全域變數（<https://github.com/tianocore/edk2/tree/master/MdeModulePkg/Library/UefiHiiServicesLib>）。
 ```
 EFI_HII_STRING_PROTOCOL  		*gHiiString		// UEFI HII String Protocol
 EFI_HII_DATABASE_PROTOCOL  		*gHiiDatabase		// UEFI HII Database Protocol
@@ -205,7 +205,7 @@ EFI_HII_FONT_PROTOCOL 			*gHiiFont		// UEFI HII Font Protocol
 EFI_HII_IMAGE_PROTOCOL  		*gHiiImage		// UEFI HII Image Protocol
 ```
 
-So instead of using this in our last application:
+回頭看上一個 Application 中的這段程式碼。
 ```
   EFI_STATUS Status;
   EFI_HII_DATABASE_PROTOCOL* HiiDbProtocol;
@@ -217,29 +217,29 @@ So instead of using this in our last application:
     return Status;
   }
 ```
-We could simply include `UefiHiiServicesLib` to the app INF file and use `gHiiDatabase` instead as a `EFI_HII_DATABASE_PROTOCOL*`.
+只要在 Application 的 INF 檔中加入 `UefiHiiServicesLib`，就能直接使用 `gHiiDatabase`。它的型別是 `EFI_HII_DATABASE_PROTOCOL*`。
 
-Let's use `UefiHiiServicesLib` in our current app. For this add `UefiHiiServicesLib` to the Library classes in the `UefiLessonsPkg/HIIStringsC/HIIStringsC.inf`:
+這次的 Application 就採用 `UefiHiiServicesLib`。將 `UefiHiiServicesLib` 加入 LibraryClasses 區段，檔案為 `UefiLessonsPkg/HIIStringsC/HIIStringsC.inf`。
 ```
 [LibraryClasses]
   ...
   UefiHiiServicesLib
 ```
-Also we need to include this library package DEC file in the application INF:
+Application 的 INF 檔也必須引入這個 Library 所屬 Package 的 DEC 檔。
 ```
 [Packages]
   ...
   MdeModulePkg/MdeModulePkg.dec
 ```
 
-Finally add necessary include to our *.c file `UefiLessonsPkg/HIIStringsC/HIIStringsC.c`:
+最後在 *.c 檔 `UefiLessonsPkg/HIIStringsC/HIIStringsC.c` 中引入必要的標頭檔。
 ```
 #include <Library/UefiHiiServicesLib.h>
 ```
 
-# Application code
+# Application 程式碼
 
-Here is a starting template for our application. We cheat a little bit here as we don't calculate size for our Package list, but use some number bigger that we would actually need in this example. This lesson is splitted in many parts and is hard enough as it is, I don't want to complicate things even more, so take my word on it that this size would be enough for the thing we are about to do:
+以下是 Application 的起始範本。這裡先簡化一個步驟，直接配置一塊比本例實際需求更大的空間，省去計算 Package List 大小的程式碼。這個主題已經分成好幾課，為了讓範例容易理解，先使用這個足以容納本例資料的大小。
 ```
   CHAR8* Data = (CHAR8*) AllocateZeroPool(200);          // CHEAT! NEEDS CORRECTION FOR YOUR OWN PACKAGES!
   UINT32 offset = 0;
@@ -262,7 +262,7 @@ Here is a starting template for our application. We cheat a little bit here as w
   FreePool(Data);
 ```
 
-Off course don't forget to add include for using memory allocation functions:
+別忘了引入記憶體配置函式所需的標頭檔。
 ```
 #include <Library/MemoryAllocationLib.h>
 ```

@@ -1,10 +1,10 @@
-Up until now we've only used protocols.
+前面幾課都只用過現成的 Protocol。
 
-Let's write a driver that would actually produce a protocol.
+這次來寫一個提供 Protocol 的 Driver。
 
-As a protocol a similar to the class, we'll call our simple protocol `SimpleClass`.
+Protocol 和類別很像，因此將這個簡單的 Protocol 命名為 `SimpleClass`。
 
-Our protocol would have 2 functions - simple getter and setter for internal class variable `mNumber`. `m` in `mNumber` in this case denotes that this variable is local to a module.
+這個 Protocol 有兩個函式，分別讀取和設定類別的內部變數 `mNumber`。前綴 `m` 表示 `mNumber` 是 Module 內部使用的變數。
 
 UefiLessonsPkg/SimpleClassProtocol/SimpleClassProtocol.c:
 ```
@@ -42,16 +42,16 @@ SIMPLE_CLASS_PROTOCOL  mSimpleClass = {
   SimpleClassProtocolSetNumber
 };
 ```
-In C syntax there is no such keyword as a `class`, but still it is possible to create something similar. We use `struct` keyword and class methods would be just fields with pointers to functions.
+C 語言沒有 `class` 這個關鍵字，但仍能建立類似的結構。我們使用 `struct`，以存放函式指標的欄位來實作類別的方法。
 
-Now we need to create a header file that would contain the `SIMPLE_CLASS_PROTOCOL` type definition.
+接著建立標頭檔，放入 `SIMPLE_CLASS_PROTOCOL` 的型別定義。
 
-Usually packages contain headers for protocols in a folder:
+Package 通常會把 Protocol 的標頭檔放在以下資料夾。
 ```
 <pkg>/Include/Protocol/
 ```
 
-Therefore create a header UefiLessonsPkg/Include/Protocol/SimpleClass.h:
+因此，在 UefiLessonsPkg/Include/Protocol/SimpleClass.h 建立標頭檔。
 ```
 #ifndef __SIMPLE_CLASS_PROTOCOL_H__
 #define __SIMPLE_CLASS_PROTOCOL_H__
@@ -82,14 +82,14 @@ struct _SIMPLE_CLASS_PROTOCOL {
 #endif
 ```
 
-Include this file in our *.c file, so it would itself also know what is the `SIMPLE_CLASS_PROTOCOL` type:
+在 *.c 檔中引入這個標頭檔，才能使用 `SIMPLE_CLASS_PROTOCOL` 型別。
 ```
 #include <Protocol/SimpleClass.h>
 ```
 
-To make protocol actually usable by other modules we need to install it in the system (protocol database).
+要讓其他 Module 使用這個 Protocol，必須先將它安裝到系統的 Protocol Database。
 
-For this task we can use `InstallProtocolInterface` function:
+可以使用 `InstallProtocolInterface` 函式。
 ```
 EFI_BOOT_SERVICES.InstallProtocolInterface()
 
@@ -122,8 +122,8 @@ The InstallProtocolInterface() function installs a protocol interface (a GUID/Pr
 The same GUID cannot be installed more than once onto the same handle.
 ```
 
-You can find `InstallProtocolInterface` all over in the edk2 codebase, but actually according to the same UEFI spec this API is outdated.
-The suggested API is:
+雖然 edk2 原始碼中到處都看得到 `InstallProtocolInterface`，但同一份 UEFI 規格已建議改用較新的 API。
+建議使用的 API 如下。
 ```
 EFI_BOOT_SERVICES.InstallMultipleProtocolInterfaces()
 
@@ -153,7 +153,7 @@ removed in order from the variable argument list until a NULL protocol GUID valu
 ```
 
 
-As we are writing driver in our example, let's use `InstallMultipleProtocolInterfaces` in a function `SimpleClassProtocolDriverEntryPoint` that we will declare as entry point in the driver INF file:
+本例在 Driver 中呼叫 `InstallMultipleProtocolInterfaces` 來安裝 Protocol。將以下程式碼加入 `SimpleClassProtocolDriverEntryPoint` 函式。稍後會在 Driver 的 INF 檔中將這個函式宣告為 Entry Point。
 ```
 EFI_HANDLE  mSimpleClassHandle = NULL;
 
@@ -180,9 +180,9 @@ SimpleClassProtocolDriverEntryPoint (
   return Status;
 }
 ```
-Here I've also added `Print` statements that shows `mSimpleClassHandle` address.
+這裡也加入了 `Print`，印出 `mSimpleClassHandle` 的位址。
 
-`mSimpleClassHandle` and `mSimpleClass` are declared in the same `*.c` file (therefore the `m` prefix), and `gSimpleClassProtocolGuid` (`g` stands for global) we would declare in a package DEC file so any others modules could include this file and use our protocol.
+`mSimpleClassHandle` 和 `mSimpleClass` 都宣告在同一個 `*.c` 檔中，因此使用 `m` 前綴。`gSimpleClassProtocolGuid` 則會宣告在 Package 的 DEC 檔中（`g` 代表全域），讓其他 Module 引入這份檔案後也能使用我們的 Protocol。
 
 UefiLessonsPkg/UefiLessonsPkg.dec:
 ```
@@ -190,7 +190,7 @@ UefiLessonsPkg/UefiLessonsPkg.dec:
   gSimpleClassProtocolGuid = { 0xb5510eea, 0x6f11, 0x4e4b, { 0xad, 0x0f, 0x35, 0xce, 0x17, 0xbd, 0x7a, 0x67 }}
 ```
 
-Finally it is time to write INF file:
+最後撰寫 INF 檔。
 ```
 [Defines]
   INF_VERSION                    = 1.25
@@ -217,9 +217,9 @@ Finally it is time to write INF file:
 
 # SimpleClassUser
 
-Now it time to write an app that would use our protocol. As this protocol is not installed to the app image handle, we first need to find all handles with such protocol with a help of `LocateHandleBuffer` API, and then call `OpenProtocol` on every one of these handles.
+現在來寫一個使用這個 Protocol 的 Application。由於 Protocol 並未安裝在 Application 的 Image Handle 上，必須先用 `LocateHandleBuffer` 找出所有安裝了這個 Protocol 的 Handle，再逐一呼叫 `OpenProtocol`。
 
-This is no different as it was for some other protocols from the other edk2 packages.
+這和使用其他 edk2 Package 提供的 Protocol 時做法相同。
 
 UefiLessonsPkg/SimpleClassUser/SimpleClassUser.c:
 ```
@@ -274,10 +274,10 @@ UefiMain (
 }
 ```
 
-We would use our protocol this way:
-- get and print current number value
-- add 5 to the number value and set it
-- get and print current number value
+使用 Protocol 的步驟如下。
+- 讀取並印出目前的數值。
+- 將數值加 5，再寫回去。
+- 再次讀取並印出目前的數值。
 ```
 UINTN Number;
 
@@ -300,7 +300,7 @@ if (!EFI_ERROR(Status)) {
 }
 ```
 
-INF file for the protocol user app would be pretty simple UefiLessonsPkg/SimpleClassUser/SimpleClassUser.inf:
+使用這個 Protocol 的 Application 只需要一份簡單的 INF 檔，內容見 UefiLessonsPkg/SimpleClassUser/SimpleClassUser.inf。
 ```
 [Defines]
   INF_VERSION                    = 1.25
@@ -325,7 +325,7 @@ INF file for the protocol user app would be pretty simple UefiLessonsPkg/SimpleC
   UefiLib
 ```
 
-Add both `SimpleClassProtocol` and `SimpleClassUser` to the `[Components]` section of our package:
+把 `SimpleClassProtocol` 和 `SimpleClassUser` 都加入 Package 的 `[Components]` 區段。
 ```
 [Components]
   ...
@@ -333,17 +333,17 @@ Add both `SimpleClassProtocol` and `SimpleClassUser` to the `[Components]` secti
   UefiLessonsPkg/SimpleClassUser/SimpleClassUser.inf
 ```
 
-# Testing
+# 測試
 
-Now build, copy results to QEMU shared folder and run OVMF.
+建置後將產出檔複製到 QEMU 共用資料夾，再啟動 OVMF。
 
-If we execute our `SimpleClassUser` first, we would get an error:
+如果先執行 `SimpleClassUser`，就會出現錯誤。
 ```
 FS0:\> SimpleClassUser.efi
 Error! Can't find any handle with gSimpleClassProtocolGuid: Not Found
 ```
 
-It is understandable, our protocol is not yet installed in the system. Let's install it and use our app.
+這是預期的結果，因為系統中還沒安裝這個 Protocol。先安裝，再執行 Application。
 ```
 FS0:\> load SimpleClassProtocol.efi
 Hello from SimpleClassProtocol driver, handle=6695318
@@ -354,7 +354,7 @@ Number before=0
 Number after=5
 ```
 
-We can see handles for our driver and its protocol with `dh`:
+用 `dh` 可以看到 Driver 和 Protocol 各自的 Handle。
 ```
 FS0:\> dh
 ...
@@ -362,7 +362,7 @@ C6: ImageDevicePath(..C1)/\SimpleClassProtocol.efi) LoadedImage(\SimpleClassProt
 C7: B5510EEA-6F11-4E4B-AD0F-35CE17BD7A67
 ```
 
-If we execute `SimpleClassUser.efi` again, the number would increase from 5 to 10. It means that the `number` value is really stored outside `SimpleClassUser.efi`. As you can guess, it is stored in a protocol with a handle `C7`.
+再次執行 `SimpleClassUser.efi`，數值會從 5 增加到 10。這表示 `number` 的值確實保存在 `SimpleClassUser.efi` 之外。它由 Handle `C7` 上的 Protocol 實作負責保存。
 ```
 FS0:\> SimpleClassUser.efi
 Handle = 6695318
@@ -370,13 +370,13 @@ Number before=5
 Number after=10
 ```
 
-We can load another copy of our `SimpleClassProtocol.efi` driver:
+接著再載入一份 `SimpleClassProtocol.efi` Driver。
 ```
 FS0:\> load SimpleClassProtocol.efi
 Hello from SimpleClassProtocol driver, handle=6635498
 Image 'FS0:\SimpleClassProtocol.efi' loaded at 6631000 - Success
 ```
-Now there would be two protocol handles in the system C7 and C9:
+現在系統中有兩個提供這個 Protocol 的 Handle，分別是 C7 和 C9。
 ```
 FS0:\> dh
 ...
@@ -386,7 +386,7 @@ C8: ImageDevicePath(..C1)/\SimpleClassProtocol.efi) LoadedImage(\SimpleClassProt
 C9: B5510EEA-6F11-4E4B-AD0F-35CE17BD7A67
 ```
 
-If we execute our `SimpleClassUser.efi` application again, we'll see, that 2 separate version of `number` exist in the system:
+再次執行 `SimpleClassUser.efi`，可以看到系統中有兩份各自獨立的 `number`。
 ```
 FS0:\> SimpleClassUser.efi
 Handle = 6695318
@@ -397,18 +397,18 @@ Number before=0
 Number after=5
 ```
 
-We didn't implement unload function in our driver yet, so it is not possible to unload them.
+由於 Driver 尚未實作 Unload 函式，目前無法卸載這兩份 Driver。
 
 # IMAGE_UNLOAD
 
-Let's implemet unload function in our protocol driver (UefiLessonsPkg/SimpleClassProtocol/SimpleClassProtocol.inf):
+在提供 Protocol 的 Driver 中加入 Unload 函式（UefiLessonsPkg/SimpleClassProtocol/SimpleClassProtocol.inf）。
 ```
 [Defines]
    ...
   UNLOAD_IMAGE                   = SimpleClassProtocolDriverUnload
 ```
 
-For now write it like this (UefiLessonsPkg/SimpleClassProtocol/SimpleClassProtocol.c):
+先試著這樣寫（UefiLessonsPkg/SimpleClassProtocol/SimpleClassProtocol.c）。
 ```
 EFI_STATUS
 EFIAPI
@@ -421,7 +421,7 @@ SimpleClassProtocolDriverUnload (
 }
 ```
 
-Let's test again. Load driver and execute our app once:
+重新測試。載入 Driver，再執行一次 Application。
 ```
 FS0:\> load SimpleClassProtocol.efi
 Hello from SimpleClassProtocol driver, handle=665B618
@@ -436,7 +436,7 @@ C6: ImageDevicePath(..C1)/\SimpleClassProtocol.efi) LoadedImage(\SimpleClassProt
 C7: B5510EEA-6F11-4E4B-AD0F-35CE17BD7A67
 ```
 
-It is not possible to perform unload for the protocol handler (C7), but as we've implemented unload function for our driver let's to try unload it:
+無法直接卸載 Protocol 所在的 Handle（C7），但我們已為 Driver 實作 Unload 函式，試著卸載 Driver 看看。
 ```
 FS0:\> unload c7
 Unload - Handle [665B618].  [y/n]?
@@ -449,14 +449,14 @@ Bye-bye from SimpleClassProtocol driver, handle=665B618
 Unload - Handle [665FF18] Result Success.
 ```
 
-But there is a problem - C7 is still in the system:
+這時會發現一個問題，C7 還在系統中。
 ```
 FS0:\> dh
 ...
 C7: B5510EEA-6F11-4E4B-AD0F-35CE17BD7A67
 ```
 
-Now if we try to execute our app we would get an exception. `OpenProtocol` call would give the same address for the protocol, but now this memory is freed, and a call to protocol functions like `SimpleClass->GetNumber` would crash the system:
+現在執行 Application 會引發例外。呼叫 `OpenProtocol` 仍會取得相同的 Protocol 位址，但這塊記憶體已經釋放，此時呼叫 `SimpleClass->GetNumber` 等 Protocol 函式會造成系統當機。
 ```
 FS0:\> SimpleClassUser.efi
 Handle = 665B618
@@ -480,11 +480,11 @@ IDTR - 00000000072AD018 0000000000000FFF,   TR - 0000000000000000
 FXSAVE_STATE - 0000000007EBC070
 ```
 
-To fix this we need to uninstall our protocol from the system on the driver unload.
+解決方式是在卸載 Driver 時，一併移除它安裝的 Protocol。
 
-# Uninstall protocol interface
+# 移除 Protocol Interface
 
-Like with the protocol interface install there are two functions in UEFI API for the protocol uninstallation. The obsolete one `UninstallProtocolInterface` and a new one `UninstallMultipleProtocolInterfaces`:
+和安裝時一樣，UEFI API 提供兩個移除 Protocol Interface 的函式，分別是舊版的 `UninstallProtocolInterface` 和新版的 `UninstallMultipleProtocolInterfaces`。
 ```
 EFI_BOOT_SERVICES.UninstallProtocolInterface()
 
@@ -541,7 +541,7 @@ interface from Handle. The pairs of arguments are removed in order from the vari
 a NULL protocol GUID value is found
 ```
 
-Let's call `UninstallMultipleProtocolInterfaces` on the driver unload:
+在卸載 Driver 時呼叫 `UninstallMultipleProtocolInterfaces`。
 ```
 EFI_STATUS
 EFIAPI
@@ -562,9 +562,9 @@ SimpleClassProtocolDriverUnload (
 }
 ```
 
-Now build and perform our experiments again.
+重新建置，再做一次實驗。
 
-Load driver and execute our app once:
+載入 Driver 並執行一次 Application。
 ```
 FS0:\> load SimpleClassProtocol.efi
 Hello from SimpleClassProtocol driver, handle=665F118
@@ -578,7 +578,7 @@ FS0:\> dh
 C6: ImageDevicePath(..C1)/\SimpleClassProtocol.efi) LoadedImage(\SimpleClassProtocol.efi)
 C7: B5510EEA-6F11-4E4B-AD0F-35CE17BD7A67
 ```
-Load another copy of the driver and execute our app again:
+再載入一份 Driver，然後再次執行 Application。
 ```
 FS0:\> load SimpleClassProtocol.efi
 Hello from SimpleClassProtocol driver, handle=6636898
@@ -597,7 +597,7 @@ C7: B5510EEA-6F11-4E4B-AD0F-35CE17BD7A67
 C8: ImageDevicePath(..C1)/\SimpleClassProtocol.efi) LoadedImage(\SimpleClassProtocol.efi)
 C9: B5510EEA-6F11-4E4B-AD0F-35CE17BD7A67
 ```
-Now there are two protocols/drivers in the system. Let's try to unload the first one.
+現在系統中有兩份 Driver，各自提供一份 Protocol。試著卸載第一份 Driver。
 ```
 FS0:\> unload c6
 Unload - Handle [665F018].  [y/n]?
@@ -608,7 +608,7 @@ FS0:\> dh
 C8: ImageDevicePath(..C1)/\SimpleClassProtocol.efi) LoadedImage(\SimpleClassProtocol.efi)
 C9: B5510EEA-6F11-4E4B-AD0F-35CE17BD7A67
 ```
-If we execute our app again, we would see, that that now there is only one handle in the system with the `SimpleClass` protocol, it's valid, and it was completely undisturbed by another protocol uninstall process:
+再次執行 Application，可以看到系統中只剩一個提供 `SimpleClass` Protocol 的 Handle。這份 Protocol 仍能正常使用，先前移除另一份 Protocol 的操作完全沒有影響它。
 ```
 FS0:\> SimpleClassUser.efi
 Handle = 6636898

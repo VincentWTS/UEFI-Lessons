@@ -1,22 +1,22 @@
-Now it is time to add our font data to the HII Database.
+現在要把字型資料加入 HII Database。
 
-Initialize new application:
+建立新的 Application。
 ```
 ./createNewApp.sh HIIAddRussianFont
 ```
-Add it to the package DSC file (UefiLessonsPkg/UefiLessonsPkg.dsc):
+將它加入 Package 的 DSC 檔（UefiLessonsPkg/UefiLessonsPkg.dsc）。
 ```
 [Components]
   UefiLessonsPkg/HIIAddRussianFont/HIIAddRussianFont.inf
 ```
 
-In our application we would populate package list to the HII database, so we need to declare GUID for this package list in the `UefiLessonsPkg/UefiLessonsPkg.dec`:
+這個 Application 會將一份 Package List 加入 HII Database，因此要在 `UefiLessonsPkg/UefiLessonsPkg.dec` 中宣告這份 Package List 的 GUID。
 ```
 [Guids]
   ...
   gHIIAddRussianFontGuid = { 0x9fe2f616, 0x323c, 0x45a7, { 0x87, 0xa2, 0xdf, 0xef, 0xf5, 0x17, 0xcc, 0x66 }}
 ```
-And declare that our app would need it in the `UefiLessonsPkg/HIIAddRussianFont/HIIAddRussianFont.inf`:
+再於 `UefiLessonsPkg/HIIAddRussianFont/HIIAddRussianFont.inf` 中宣告 Application 會用到這個 GUID。
 ```
 [Packages]
   ...
@@ -25,7 +25,7 @@ And declare that our app would need it in the `UefiLessonsPkg/HIIAddRussianFont/
 [Guids]
   gHIIAddRussianFontGuid
 ```
-Also we would be using library for HII services (for example for `HiiAddPackages` function), so let's include it from the start:
+我們也會使用提供 HII 服務的 Library（例如 `HiiAddPackages` 函式），一開始就先引入它。
 ```
 [Packages]
   ...
@@ -36,20 +36,20 @@ Also we would be using library for HII services (for example for `HiiAddPackages
   HiiLib
 ```
 
-# String.uni file
+# Strings.uni 檔
 
-Add strings UNI file to our application sources `UefiLessonsPkg/HIIAddRussianFont/HIIAddRussianFont.inf`:
+在 `UefiLessonsPkg/HIIAddRussianFont/HIIAddRussianFont.inf` 的 Sources 區段中加入存放字串的 UNI 檔。
 ```
 [Sources]
   ...
   Strings.uni
 ```
 
-Then create this `Strings.uni` file with these strings:
+接著建立 `Strings.uni`，填入以下字串。
 - "Hello!"
 - "Bye!"
-- Language alphabet in uppercase
-- Language alphabet in lowercase
+- 該語言的所有大寫字母
+- 該語言的所有小寫字母
 ```
 #langdef en-US "English"
 #langdef fr-FR "Francais"
@@ -71,18 +71,18 @@ Then create this `Strings.uni` file with these strings:
                                 #language fr-FR  "abcdefghijklmnopqrstuvwxyzàèùéâêîôûëïüÿæœç"
                                 #language ru-RU  "абвгдеёжзийклмнопрстуфхцчшщьъэюя"
 ```
-The alphabet strings would help us to check if all the letters in the language are printed correctly.
+利用這兩組字母字串，就能檢查該語言的每個字母能否正確顯示。
 
 # RussianFont.c
 
-Add our file with russian font glyphs that we've recieved in the last lesson to our `UefiLessonsPkg/HIIAddRussianFont/HIIAddRussianFont.inf`:
+將上一課產生的俄文字形資料檔加入 `UefiLessonsPkg/HIIAddRussianFont/HIIAddRussianFont.inf`。
 ```
 [Sources]
   ...
   RussianFont.c
 ```
 
-Just in case it is the file with this content:
+這裡再列出檔案內容，方便對照。
 ```
 EFI_WIDE_GLYPH gSimpleFontWideGlyphData[] = {
 { 0x00, 0x00, { 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00}}
@@ -106,7 +106,7 @@ UINT32 gSimpleFontNarrowBytes = sizeof(gSimpleFontNarrowGlyphData);
 
 # HIIAddRussianFont.c
 
-Now it is time for the main code:
+接著撰寫主程式。
 ```
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
@@ -164,13 +164,13 @@ UefiMain (
   return EFI_SUCCESS;
 }
 ```
-Here we:
-- construct font package data from the Glyph arrays from the `RussianFont.c` file. We will define this `CreateSimpleFontPkg` function next,
-- use `HiiAddPackages` to add both font package and application strings package (this function is variadic, it can take variable number of packages and push them all to create the new package list [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Library/UefiHiiLib/HiiLib.c]),
-- once we've added packages we no longer need `FontPackage`, so don't forget to free it with a `FreePool` function
-- if everything is ok, use `HiiGetString` to print all the strings in all languages,
+這段程式碼依序完成以下工作。
+- 使用 `RussianFont.c` 中的 Glyph 陣列建立 Font Package 資料。稍後會定義負責這項工作的 `CreateSimpleFontPkg` 函式。
+- 呼叫 `HiiAddPackages`，同時加入 Font Package 和 Application 的 String Package。這個函式接受可變數量的引數，可以一次傳入多個 Package，組成新的 Package List（實作見 <https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Library/UefiHiiLib/HiiLib.c>）。
+- 加入 Package 後就不再需要 `FontPackage`，記得呼叫 `FreePool` 釋放記憶體。
+- 如果一切順利，就使用 `HiiGetString` 取得並印出各種語言的所有字串。
 
-Now it is time to define our `CreateSimpleFontPkg` function. But first here are the necessary defines and types for the font package creation https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiInternalFormRepresentation.h:
+現在來定義 `CreateSimpleFontPkg` 函式。先看看建立 Font Package 所需的巨集和型別，定義見 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiInternalFormRepresentation.h
 ```
 ///
 /// A simplified font package consists of a font header
@@ -202,7 +202,7 @@ typedef struct {
 ...
 ```
 
-In our function we need to allocate necessary array for the font package. Besides allocating space for the package itself we need to add 4 bytes for the package size that would prepend all the data. As you remember this is the necessary data format for the `HiiAddPackages` function:
+函式需要為 Font Package 配置陣列。除了 Package 本身所需的空間，還要在資料前方多留 4 個位元組記錄大小。這就是先前介紹過的 `HiiAddPackages` 所需的資料格式。
 ```
 UINT8* CreateSimpleFontPkg(EFI_WIDE_GLYPH* WideGlyph,
                            UINT32 WideGlyphSizeInBytes,
@@ -220,7 +220,7 @@ UINT8* CreateSimpleFontPkg(EFI_WIDE_GLYPH* WideGlyph,
 }
 ```
 
-Now fill the package data. First fill the header:
+接著填入 Package 資料。先填寫標頭。
 ```
 EFI_HII_SIMPLE_FONT_PACKAGE_HDR *SimpleFont;
 SimpleFont = (EFI_HII_SIMPLE_FONT_PACKAGE_HDR*)(FontPackage + 4);
@@ -229,19 +229,19 @@ SimpleFont->Header.Type = EFI_HII_PACKAGE_SIMPLE_FONTS;
 SimpleFont->NumberOfNarrowGlyphs = (UINT16)(NarrowGlyphSizeInBytes / sizeof(EFI_NARROW_GLYPH));
 SimpleFont->NumberOfWideGlyphs = (UINT16)(WideGlyphSizeInBytes / sizeof(EFI_WIDE_GLYPH));
 ```
-And then copy the Glyphs data (for the `CopyMem` function you need to include `<Library/BaseMemoryLib.h>` header):
+然後複製字形資料（使用 `CopyMem` 函式時需引入 `<Library/BaseMemoryLib.h>` 標頭檔）。
 ```
 UINT8* Location = (UINT8*)(&SimpleFont->NumberOfWideGlyphs + 1);
 CopyMem(Location, NarrowGlyph, NarrowGlyphSizeInBytes);
 CopyMem(Location + NarrowGlyphSizeInBytes, WideGlyph, WideGlyphSizeInBytes);
 ```
 
-If you build and run our application now, you would see that russian strings are printed correctly:
+現在建置並執行 Application，就能看到俄文字串正常顯示。
 
 ![AddFont1](AddFont1.png?raw=true "Add font 1")
 
 
-Now let's try to print some string in russian at the beginning and at the end of our application:
+接著試著在 Application 的開頭和結尾各印一次俄文字串。
 ```
 EFI_STATUS
 EFIAPI
@@ -259,6 +259,6 @@ UefiMain (
   return EFI_SUCCESS;
 }
 ```
-First print would produce only `!` as there are no information in the system about how to display russian unicode symbol glyphs. But at the end after we've added our font package, print would produce expected result:
+第一次只印出 `!`，因為系統尚未取得俄文 Unicode 字元的字形資料。等到程式結尾，Font Package 已經加入，這時再印就能看到預期的結果。
 
 ![AddFont2](AddFont2.png?raw=true "Add font 2")
