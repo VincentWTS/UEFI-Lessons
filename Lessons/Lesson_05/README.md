@@ -1,4 +1,4 @@
-To build modules in our package we've used something like this:
+之前建置 Package 裡的 Module 時，用的指令大致如下。
 ```
 $ build --platform=UefiLessonsPkg/UefiLessonsPkg.dsc \
         --module=UefiLessonsPkg/HelloWorld/HelloWorld.inf \
@@ -7,9 +7,9 @@ $ build --platform=UefiLessonsPkg/UefiLessonsPkg.dsc \
         --tagname=GCC5
 ```
 
-This is kinda long string. Let's simplify it.
+這串指令有點長，來簡化一下。
 
-First we can omit `module` option from the command and always compile our package entirely with all its modules:
+先省略 `module` 選項，每次都編譯整個 Package，包含其中所有的 Module。
 
 ```
 $ build --platform=UefiLessonsPkg/UefiLessonsPkg.dsc \
@@ -18,15 +18,15 @@ $ build --platform=UefiLessonsPkg/UefiLessonsPkg.dsc \
         --tagname=GCC5
 ```
 
-When we initiate our environment with:
+執行下列指令初始化環境時，
 ```
 . edk2setup.sh
 ```
-`Conf` directory is created in the edk2 folder. This directory is populated with a bunch of files.
-Also the `CONF_PATH` environment variable is created which points to the newly created `Conf` folder.
+edk2 目錄下會建立 `Conf` 目錄，並在裡面放入幾個檔案。
+同時也會建立 `CONF_PATH` 環境變數，指向剛建立的 `Conf` 目錄。
 
-Right now we are interested in the `Conf/target.txt` file.
-By default it has many comments (lines that start with `#` symbol) and is prepopulated with these values:
+這次要看的是 `Conf/target.txt`。
+這個檔案預設有許多註解（以 `#` 開頭的行），並已填入下列設定值。
 ```
 ACTIVE_PLATFORM       = EmulatorPkg/EmulatorPkg.dsc
 TARGET                = DEBUG
@@ -36,7 +36,7 @@ TOOL_CHAIN_TAG        = VS2015x86
 BUILD_RULE_CONF = Conf/build_rule.txt
 ```
 
-We can put all our build command options in this file to simplify our everyday life.
+把平常建置時使用的指令選項都寫進這個檔案，就能簡化日常操作。
 ```
 ACTIVE_PLATFORM       = UefiLessonsPkg/UefiLessonsPkg.dsc
 TARGET                = RELEASE
@@ -46,7 +46,7 @@ TOOL_CHAIN_TAG        = GCC5
 BUILD_RULE_CONF = Conf/build_rule.txt
 ```
 
-After that we could build our package with all its modules with the one single command:
+之後只要一行指令，就能建置整個 Package 和其中所有的 Module。
 ```
 build
 ```

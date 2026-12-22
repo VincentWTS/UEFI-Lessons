@@ -1,6 +1,6 @@
-In the last lesson we've discovered that our system has BGRT ACPI table.
+上一課發現，系統的 ACPI 資料表中有 BGRT。
 
-According to the ACPI specification:
+ACPI 規格的說明如下。
 ```
 The Boot Graphics Resource Table (BGRT) is an optional table that provides a mechanism to indicate that
 an image was drawn on the screen during boot, and some information about the image.
@@ -9,7 +9,7 @@ any firmware components that may write to the screen are done doing so and it is
 is the only thing on the screen. If the boot path is interrupted (e.g., by a key press), the valid bit within the
 status field should be changed to 0 to indicate to the OS that the current image is invalidated
 ```
-This table actually have a pointer to image data, check structure definition under https://github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/Acpi63.h:
+這張表裡有個指向影像資料的指標，結構定義見 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/Acpi63.h
 ```
 ///
 /// Boot Graphics Resource Table definition.
@@ -53,11 +53,11 @@ typedef struct {
 ```
 
 
-Let's create an app that would save an image from BGRT.
+建立一個應用程式，把 BGRT 指向的影像存成檔案。
 
-This time to get BGRT table we would utilize `EFI_ACPI_SDT_PROTOCOL` protocol.
+這次使用 `EFI_ACPI_SDT_PROTOCOL` 取得 BGRT。
 
-To get ACPI table data we would use `GetAcpiTable()` function from this protocol:
+呼叫這個 Protocol 的 `GetAcpiTable()` 函式取得 ACPI 資料表。
 ```
 EFI_ACPI_SDT_PROTOCOL.GetAcpiTable()
 
@@ -86,11 +86,11 @@ The GetAcpiTable() function returns a pointer to a buffer containing the ACPI ta
 - Root System Description Table (RSDT)
 - Extended System Description Table (XSDT)
 ```
-In edk2 it is defined here: https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/AcpiSystemDescriptionTable.h
+edk2 的定義見 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/AcpiSystemDescriptionTable.h
 
-To get all tables we need to call `GetAcpiTable` with incrementing values for `Index` starting with 0, while function returns `EFI_SUCCESS`.
+要取得所有資料表，需反覆呼叫 `GetAcpiTable`，將 `Index` 從 0 開始逐次遞增，只要回傳 `EFI_SUCCESS` 就繼續。
 
-On every success call we would get a pointer to a common header for a ACPI table:
+每次呼叫成功時，都會取得指向 ACPI 資料表共用標頭的指標。
 ```
 typedef struct {
  UINT32 Signature;
@@ -105,17 +105,17 @@ typedef struct {
 } EFI_ACPI_SDT_HEADER;
 ```
 
-To use `EFI_ACPI_SDT_PROTOCOL` we need to add include to our file:
+要使用 `EFI_ACPI_SDT_PROTOCOL`，請在程式中引入下列標頭檔。
 ```
 #include <Protocol/AcpiSystemDescriptionTable.h>
 ```
-And add protocol to the *.inf file:
+也要在 *.inf 檔加入這個 Protocol。
 ```
 [Protocols]
   gEfiAcpiSdtProtocolGuid
 ```
 
-Here is a code finding BGRT ACPI table:
+以下程式碼會找出 BGRT。
 ```
 EFI_ACPI_SDT_PROTOCOL* AcpiSdtProtocol;
 EFI_STATUS Status = gBS->LocateProtocol (
@@ -156,11 +156,11 @@ if (!BGRT_found) {
 }
 ```
 
-Now we need to save an image from BGRT table.
+接著儲存 BGRT 指向的影像。
 
-Currently ACPI specification support only BMP image type https://uefi.org/specs/ACPI/6.4/05_ACPI_Software_Programming_Model/ACPI_Software_Programming_Model.html#image-type
+本課採用的 ACPI 規格只支援 BMP 影像，詳見 https://uefi.org/specs/ACPI/6.4/05_ACPI_Software_Programming_Model/ACPI_Software_Programming_Model.html#image-type
 
-So first we check if the type is actually BMP:
+因此先檢查影像類型是否為 BMP。
 ```
 EFI_ACPI_6_3_BOOT_GRAPHICS_RESOURCE_TABLE* BGRT = (EFI_ACPI_6_3_BOOT_GRAPHICS_RESOURCE_TABLE*)Table;
 if (BGRT->ImageType == 0) {
@@ -168,11 +168,11 @@ if (BGRT->ImageType == 0) {
 }
 ```
 
-Now we need to actually save a BMP image. BGRT doesn't contain any size for an image, only offset to data: `ImageAddress`.
+接下來要儲存 BMP 影像。BGRT 只提供影像資料的位址 `ImageAddress`，沒有記錄影像大小。
 
-To get image size we need to look at BMP header. 
+要知道影像大小，必須查看 BMP 標頭。
 
-In edk2 it is defined under https://github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/Bmp.h:
+edk2 的定義見 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/Bmp.h
 ```
 typedef struct {
   CHAR8         CharB;
@@ -194,12 +194,12 @@ typedef struct {
 } BMP_IMAGE_HEADER;
 ```
 
-Don't forget to include this file in our program:
+別忘了在程式中引入這個檔案。
 ```
 #include <IndustryStandard/Bmp.h>
 ```
 
-When we know that the image is BMP, we can check its signature (`BM`), parse its size and actually write its data to a file. Here we use `EFI_STATUS WriteFile(CHAR16* FileName, VOID* Data, UINTN* Size)` function to write data to a file, we will define it in a minute:
+確認影像類型是 BMP 後，就能檢查 Signature（`BM`）、讀取影像大小，再把資料寫入檔案。這裡會使用 `EFI_STATUS WriteFile(CHAR16* FileName, VOID* Data, UINTN* Size)` 函式，稍後再實作。
 ```
 BMP_IMAGE_HEADER* BMP = (BMP_IMAGE_HEADER*)(BGRT->ImageAddress);
 
@@ -215,13 +215,13 @@ if (EFI_ERROR(Status)) {
 }
 ```
 
-Last time we've used `EFI_SHELL_PROTOCOL` to create a file and write data to it. This time we will try to utilize ShelLib:
+上次使用 `EFI_SHELL_PROTOCOL` 建立檔案並寫入資料，這次改用 ShellLib。
 
 https://github.com/tianocore/edk2/blob/master/ShellPkg/Include/Library/ShellLib.h
 
 https://github.com/tianocore/edk2/blob/master/ShellPkg/Library/UefiShellLib/UefiShellLib.c
 
-Again we will need 3 functions: for file open, write and close:
+同樣需要三個函式，分別用來開啟、寫入及關閉檔案。
 ```
 /**
   This function will open a file or directory referenced by filename.
@@ -284,10 +284,10 @@ ShellCloseFile (
   );
 ```
 
-Advantage of using `ShellLib` is that now we don't need to find `EFI_SHELL_PROTOCOL` and work with it manually.
+使用 `ShellLib` 的好處是省去自行尋找與操作 `EFI_SHELL_PROTOCOL` 的步驟。
 
 
-Our `WriteFile` function would look like this:
+`WriteFile` 函式的寫法如下。
 ```
 EFI_STATUS WriteFile(CHAR16* FileName, VOID* Data, UINTN* Size)
 {
@@ -325,12 +325,12 @@ EFI_STATUS WriteFile(CHAR16* FileName, VOID* Data, UINTN* Size)
 }
 ```
 
-To use ShellLib we need to include a header in our program:
+使用 ShellLib 需要引入下列標頭檔。
 ```
 #include <Library/ShellLib.h>
 ```
 
-Also we need to add `ShellPkg.dec` to our packages and add `ShellLib` to our library classes:
+還要把 `ShellPkg.dec` 加入 Packages，並把 `ShellLib` 加入 LibraryClasses。
 ```
 [Packages]
   MdePkg/MdePkg.dec
@@ -341,25 +341,25 @@ Also we need to add `ShellPkg.dec` to our packages and add `ShellLib` to our lib
   UefiLib
 +  ShellLib
 ```
-Besides that our package `*.dsc` file needs to include a `ShellLib` library class:
+此外，Package 的 `*.dsc` 檔也要為 `ShellLib` 指定 Library Instance。
 ```
 [LibraryClasses]
   ...
   ShellLib|ShellPkg/Library/UefiShellLib/UefiShellLib.inf
 ```
 
-Unfortunately this is not enough, our current build would fail with a message, because `ShellLib` by itself needs another library:
+這樣還不夠。現在建置會失敗並顯示下列訊息，因為 `ShellLib` 本身還依賴其他 Library。
 ```
 build.py...
 /home/kostr/tiano/edk2/UefiLessonsPkg/UefiLessonsPkg.dsc(...): error 4000: Instance of library class [FileHandleLib] is not found
 ```
 
-To find it use our standard tactic:
+沿用先前的方法找出需要的 Library。
 ```
 $ grep FileHandleLib -r ./ --include=*.inf | grep LIBRARY_CLASS
 ```
 
-In the end we had to add several more LibraryClasses to make our build succeed:
+最後要再加上幾個 Library Class，才能順利完成建置。
 ```
 [LibraryClasses]
   ...
@@ -369,7 +369,7 @@ In the end we had to add several more LibraryClasses to make our build succeed:
   UefiHiiServicesLib|MdeModulePkg/Library/UefiHiiServicesLib/UefiHiiServicesLib.inf
 ```
 
-Build our app and execute it under OVMF:
+建置應用程式並在 OVMF 下執行。
 ```
 FS0:\> SaveBGRT.efi
 BGRT conatins BMP image with 193x58 resolution
@@ -377,19 +377,19 @@ Save it to BGRT.bmp7
 FS0:\>
 ```
 
-If you look at the BGRT.bmp picture that are app have produced, it would have the same content as https://raw.githubusercontent.com/tianocore/edk2/master/MdeModulePkg/Logo/Logo.bmp
+開啟程式產生的 BGRT.bmp，會看到與下圖相同的內容。https://raw.githubusercontent.com/tianocore/edk2/master/MdeModulePkg/Logo/Logo.bmp
 
-The file itself wouldn't be the same since BGRT driver don't use an image from flash, but actually grabs a boot screen and transforms it to a BMP image. For the proof checkout how https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/Acpi/BootGraphicsResourceTableDxe/BootGraphicsResourceTableDxe.c uses `TranslateGopBltToBmp` function from the https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Library/BaseBmpSupportLib/BmpSupportLib.c library.
-If you find it strange that BGRT grabs a screen instead of using an image from flash, remember how BGRT is defined in ACPI specification:
+檔案本身未必相同，因為 BGRT Driver 會擷取開機畫面並轉成 BMP。想確認這一點，可以查看 https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/Acpi/BootGraphicsResourceTableDxe/BootGraphicsResourceTableDxe.c 如何呼叫 `TranslateGopBltToBmp` 函式。該函式的實作見 https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Library/BaseBmpSupportLib/BmpSupportLib.c
+如果覺得 BGRT 擷取畫面、沒有直接使用 Flash 裡的圖檔很奇怪，請回顧 ACPI 規格對 BGRT 的定義。
 ```
 The Boot Graphics Resource Table (BGRT) is an optional table that provides a mechanism to indicate that an image was drawn on the screen during boot
 ```
 
-The file GUID for binary boot logo image is defined in the file https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Logo/Logo.inf
+開機 Logo 二進位影像的檔案 GUID 定義見 https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Logo/Logo.inf
 ```
 FILE_GUID                      = 7BB28B99-61BB-11D5-9A5D-0090273FC14D
 ```
-It is a GUID that is usually used for the Logo image in BIOS. It is even hardcoded to https://github.com/tianocore/edk2/blob/master/BaseTools/Source/Python/Eot/Report.py
+BIOS 的 Logo 影像通常使用這個 GUID，甚至有程式直接把這個值寫在原始碼中，見 https://github.com/tianocore/edk2/blob/master/BaseTools/Source/Python/Eot/Report.py
 ```
 ## GenerateFfs() method
 #
@@ -419,7 +419,7 @@ def GenerateFfs(self, FfsObj):
         ...
 ```
 
-If you want to know how Logo and BGRT are work in edk2, checkout these drivers:
+想了解 edk2 如何處理 Logo 和 BGRT，可以查看以下 Driver 和 Library。
 - https://github.com/tianocore/edk2/tree/master/MdeModulePkg/Library/BootLogoLib/
 - https://github.com/tianocore/edk2/tree/master/MdeModulePkg/Logo/
 - https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/Acpi/BootGraphicsResourceTableDxe/

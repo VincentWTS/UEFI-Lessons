@@ -1,6 +1,6 @@
-In this lesson we will be investigating OptionROM images with the help of BaseTools utility `EfiRom`. It is available in your path once you'll execute `. edksetup.sh` in edk2 folder.
+這一課要用 BaseTools 的 `EfiRom` 工具研究 Option ROM 映像。在 edk2 目錄執行 `. edksetup.sh` 後，搜尋路徑就會包含這個工具。
 
-First take a look at `EfiRom` help:
+先查看 `EfiRom` 的使用說明。
 ```
 $ EfiRom -h
 Usage: EfiRom -f VendorId -i DeviceId [options] [file name<s>]
@@ -39,35 +39,35 @@ Options:
   --debug [#,0-9]
             Enable debug messages at level #.
 ```
-Complete version of the manual for `EfiRom` is placed at https://github.com/tianocore/edk2/blob/master/BaseTools/UserManuals/EfiRom_Utility_Man_Page.rtf
+`EfiRom` 的完整手冊見 https://github.com/tianocore/edk2/blob/master/BaseTools/UserManuals/EfiRom_Utility_Man_Page.rtf
 
-If you are interested in the source code: https://github.com/tianocore/edk2/tree/master/BaseTools/Source/C/EfiRom
+有興趣也可以查看原始碼 https://github.com/tianocore/edk2/tree/master/BaseTools/Source/C/EfiRom
 
-With this tool it is possible to:
-- dump Option ROM images
-- create Option ROM images from EFI drivers and/or Legacy binary images
+這個工具提供下列功能。
+- 列出 Option ROM 映像的內容。
+- 用 EFI Driver、Legacy 二進位映像或兩者的組合建立 Option ROM 映像。
 
-Also take a look at tianocore docs:
+另可參閱 TianoCore 的說明。
 - https://edk2-docs.gitbook.io/edk-ii-basetools-user-guides/efirom
 - https://edk2-docs.gitbook.io/edk-ii-uefi-driver-writer-s-guide/18_pci_driver_design_guidelines/readme.7/1871_efirom_utility
 
-# ipxe rom
+# iPXE ROM
 
-Preboot eXecution Environment (PXE) is a standard for booting to an image received via network (https://en.wikipedia.org/wiki/Preboot_Execution_Environment).
+Preboot eXecution Environment（PXE）是一套從網路取得映像檔並用它開機的標準（<https://en.wikipedia.org/wiki/Preboot_Execution_Environment>）。
 
-To know how to use particular PCI network card for PXE boot, BIOS needs to know some network card internals. But BIOS is not an OS, it is not possible to have drivers for every PCI network card in it. Therefore this problem is solved via OptionROM firmware. PCI network card contains all the necessary code for PXE boot in itself. But not every card have such firmware in itself. In this case you can utilize iPXE project.
+要透過特定 PCI 網路卡進行 PXE 開機，BIOS 必須了解該網路卡的部分內部運作。BIOS 很難內建所有 PCI 網路卡的 Driver，因此可由網路卡本身的 Option ROM 韌體提供 PXE 開機所需的程式碼。有些網路卡沒有這種韌體，這時可以利用 iPXE 專案。
 
-iPXE is the open source network boot firmware (https://ipxe.org/). It provides a full PXE implementation enhanced with some additional features. It support various PCI network cards https://ipxe.org/appnote/hardware_drivers.
+iPXE 是開放原始碼的網路開機韌體（<https://ipxe.org/>），提供完整的 PXE 實作與額外功能。支援的 PCI 網路卡見 https://ipxe.org/appnote/hardware_drivers
 
-iPXE can be compiled as EFI application or as EFI/Legacy OptionROM. You can read more about build targets at https://ipxe.org/appnote/buildtargets.
+iPXE 可以編譯成 EFI 應用程式，也能編譯成 EFI 或 Legacy Option ROM。各建置目標的說明見 https://ipxe.org/appnote/buildtargets
 
-Let's download iPXE:
+先下載 iPXE。
 ```
 git clone git://git.ipxe.org/ipxe.git
 cd ipxe/src
 ```
 
-Now build some images:
+接著建置幾個映像檔。
 ```
 $ sudo apt-get install liblzma-dev
 $ make bin-x86_64-efi/ipxe.efi 			# EFI app with all devices
@@ -75,15 +75,15 @@ $ make bin-x86_64-efi/8086100e.efirom		# EFI ROM vendev: 8086:100e
 $ make bin/8086100e.rom                         # Legacy ROM vendev: 8086:100e
 ```
 
-You can execute `ipxe.efi` directly from the UEFI shell. It is a simple UEFI application similar to the ones that we create in this series.
+可以直接在 UEFI Shell 執行 `ipxe.efi`。它是個簡單的 UEFI 應用程式，類似這系列課程中寫過的程式。
 
-Look at the https://github.com/ipxe/ipxe/blob/master/src/image/efi_image.c for source code investigation.
+想研究原始碼，可以查看 https://github.com/ipxe/ipxe/blob/master/src/image/efi_image.c
 
-`8086100e.rom` is a Legacy code image PCI Option ROM for `8086:100e` network card
+`8086100e.rom` 是供 `8086:100e` 網路卡使用、內含 Legacy Code Image 的 PCI Option ROM。
 
-`8086100e.efirom` is an UEFI code image PCI Option ROM for `8086:100e` network card
+`8086100e.efirom` 是供 `8086:100e` 網路卡使用、內含 UEFI Code Image 的 PCI Option ROM。
 
-If you inspect the OptionROM images with `hexdump`, you'll see standard `AA55` and `PCIR` signatures in them.
+使用 `hexdump` 查看 Option ROM 映像，就能找到標準的 `AA55` 和 `PCIR` 兩個 Signature。
 
 ```
 $ hexdump bin/8086100e.rom -C -n 64
@@ -100,7 +100,7 @@ $ hexdump bin-x86_64-efi/8086100e.efirom -C -n 64
 00000040
 ```
 
-We can even use `EfiRom` on them:
+也可以用 `EfiRom` 查看這些映像。
 ```
 $ EfiRom -d bin/8086100e.rom
 Image 1 -- Offset 0x0
@@ -124,13 +124,13 @@ Image 1 -- Offset 0x0
     Indicator               0x80   (last image)
     Code type               0x00
 ```
-If we execute `EfiRom` on a `bin-x86_64-efi/8086100e.efirom`, we would get an error:
+如果執行 `EfiRom` 來處理 `bin-x86_64-efi/8086100e.efirom`，會遇到下列錯誤。
 ```
 $ EfiRom -d bin-x86_64-efi/8086100e.efirom
 EfiRom: ERROR 1002: No PciRom input file
   No *.rom input file
 ```
-The problem is that we `EfiRom` understands only files with `.rom` extension, so change it and use `EfiRom` again:
+原因是這裡的 `EfiRom` 只接受副檔名為 `.rom` 的 ROM 檔案。改好副檔名後，再執行一次 `EfiRom`。
 ```
 $ cp bin-x86_64-efi/8086100e.efirom bin-x86_64-efi/8086100e.rom
 $ EfiRom -d bin-x86_64-efi/8086100e.rom
@@ -160,11 +160,11 @@ Image 1 -- Offset 0x0
     EFI image offset       0x0038 (@0x38)
 ```
 
-EfiRom can't currently combine Option ROM from the EFI ROM images. But it can use EFI PE32 image files as a source for EFI ROM images in the resulting Option ROM. So we have to compile another target:
+本例使用的 EfiRom 無法直接將現成的 EFI ROM 映像合併到 Option ROM 中。不過它可以用 EFI PE32 映像檔產生最終 Option ROM 內的 EFI ROM 映像。因此還要編譯另一個目標。
 ```
 $ make bin-x86_64-efi/8086100e.efidrv
 ```
-Now we can create combined OptionROM image with both Legacy and EFI ROMs.
+現在就能建立同時包含 Legacy 和 EFI ROM 的 Option ROM 映像。
 ```
 $ EfiRom -f 0x8086 -i 0x100e -b bin/8086100e.rom -ec bin-x86_64-efi/8086100e.efidrv -o bin/8086100e_optionrom.rom
 $ EfiRom -d bin/8086100e_optionrom.rom
@@ -214,13 +214,13 @@ Image 2 -- Offset 0x10C00
     EFI image offset       0x0038 (@0x10C38)
 ```
 
-# VGA rom
+# VGA ROM
 
-SeaBIOS is an open-source legacy BIOS implementation that implements the standard BIOS calling interfaces that a typical x86 proprietary BIOS implements (https://github.com/coreboot/seabios).
-SeaVGABIOS is a sub-project of the SeaBIOS project - it is an open source implementation of a 16bit X86 VGA BIOS
-(https://github.com/coreboot/seabios/blob/master/docs/SeaVGABIOS.md). In other words it builds a Legacy Option ROM for a PCI graphic device.
+SeaBIOS 是開放原始碼的 Legacy BIOS，實作了一般 x86 專有 BIOS 提供的標準 BIOS 呼叫介面（<https://github.com/coreboot/seabios>）。
+SeaVGABIOS 是 SeaBIOS 的子專案，也是開放原始碼的 16 位元 x86 VGA BIOS 實作
+（<https://github.com/coreboot/seabios/blob/master/docs/SeaVGABIOS.md>）。換句話說，它能為 PCI 顯示裝置建置 Legacy Option ROM。
 
-SeaBIOS uses Kconfig system for the build configuration. Main options for the VGA BIOS are placed under https://github.com/coreboot/seabios/blob/master/vgasrc/Kconfig In this file you can see that one of the options is a OptionROM with a Vendor/Device pair as `1234:1111`. Exactly the one that we saw at QEMU:
+SeaBIOS 使用 Kconfig 管理建置設定。VGA BIOS 的主要選項見 <https://github.com/coreboot/seabios/blob/master/vgasrc/Kconfig>。其中一項會產生 Vendor ID 和 Device ID 為 `1234:1111` 的 Option ROM，正好與先前在 QEMU 看到的相同。
 ```
     config VGA_VID
         depends on VGA_PCI
@@ -256,7 +256,7 @@ SeaBIOS uses Kconfig system for the build configuration. Main options for the VG
         help
             Device ID for the PCI ROM
 ```
-If you wonder what is `DISPLAY_BOCHS`, here is a help for this option:
+好奇 `DISPLAY_BOCHS` 是什麼嗎？以下是選項說明。
 ```
         config DISPLAY_BOCHS
             depends on QEMU
@@ -274,23 +274,23 @@ If you wonder what is `DISPLAY_BOCHS`, here is a help for this option:
                 "qemu -device VGA,romfile=/path/to/vgabios.bin")".
 ```
 
-Let's build this SeaBIOS VGA image. Install necessary packages, download SeaBIOS source and perfrorm build configuration:
+來建置這個 SeaBIOS VGA 映像。先安裝必要套件、下載 SeaBIOS 原始碼，再進行建置設定。
 ```
 $ sudo apt-get install python
 $ git clone https://github.com/coreboot/seabios.git
 $ cd seabios
 $ make menuconfig
 ```
-In a menuconfig select:
+在 menuconfig 中選擇下列項目。
 ```
 VGA ROM ---> VGA Hardware Type (qemu bochs-display support)
 ```
-After that execute:
+接著執行下列指令。
 ```
 $ make
 ```
 
-After the build resulting VGA Option ROM would be at path `out/vgabios.bin`. As `EfiRom` expects ROM files to have a `*.rom` extension, create a copy of a file with such extension. After that execute `dump` command on this file:
+建置完成後，VGA Option ROM 位於 `out/vgabios.bin`。由於 `EfiRom` 預期 ROM 檔案使用 `*.rom` 副檔名，請先建立一份使用該副檔名的副本，再對副本執行 `dump` 指令。
 ```
 $ cp out/vgabios.bin out/vgabios.rom
 $ EfiRom -d out/vgabios.rom
@@ -313,23 +313,23 @@ Image 1 -- Offset 0x0
     Indicator               0x80   (last image)
     Code type               0x00
 ```
-This is the info similar to the one that we saw with our utility on a working QEMU system. You can see that PCI vendor/device pair is set to `1234:1111`.
+這些資訊與先前在 QEMU 系統中執行自製工具看到的類似。可以確認 PCI Vendor ID 和 Device ID 為 `1234:1111`。
 
 
-# How QEMU gets these OptionROMs
+# QEMU 如何取得這些 Option ROM
 
-The main Makefile in QEMU responsible for OptionROM image creation is https://github.com/qemu/qemu/blob/master/roms/Makefile
+QEMU 用來建立 Option ROM 映像的主要 Makefile 位於 https://github.com/qemu/qemu/blob/master/roms/Makefile
 
-In this Makefile you can see how:
-- `seavgabios-%` target is used for the creation of a Legacy SeaVGABIOS OptionROM
-- `efi-rom-%` target is used for the creation of an OptionROM with both Legacy and UEFI iPXE code images (it even uses `EfiRom` utility from edk2 for this purpose)
+從這份 Makefile 可以看到兩種建置目標的用途。
+- `seavgabios-%` 目標用來建立 Legacy SeaVGABIOS Option ROM。
+- `efi-rom-%` 目標用來建立同時含有 Legacy 和 UEFI iPXE Code Image 的 Option ROM，甚至還用到 edk2 的 `EfiRom` 工具。
 
-# Code images for different CPU architectures in OptionROM image
+# 在 Option ROM 中放入不同 CPU 架構的 Code Image
 
-In the previous lesson I've mentioned that PCI device can have various code images for different CPU architectures.
+上一課提過，PCI 裝置可以針對不同 CPU 架構提供多個 Code Image。
 
-Check out this guide as an example https://www.workofard.com/2020/12/aarch64-option-roms-for-amd-gpus/
+可參考這篇教學 https://www.workofard.com/2020/12/aarch64-option-roms-for-amd-gpus/
 
-It explains how to add the AMD AARCH64 Gop Driver as another Code Image to the PCI graphic card OptionROM to make the graphic card work at boot time in AArch64 systems.
+這篇教學說明如何把 AMD AARCH64 GOP Driver 作為另一個 Code Image 加到 PCI 顯示卡的 Option ROM，讓顯示卡在 AArch64 系統開機時就能運作。
 
-It uses `flashrom` utility to download initial PCI card Option ROM firmware and with a help of `EfiRom` adds AMD EFI graphic driver for AArch64 to the list of images in this OptionROM.
+文中先用 `flashrom` 工具讀出 PCI 卡原本的 Option ROM 韌體，再用 `EfiRom` 將適用於 AArch64 的 AMD EFI 顯示卡 Driver 加入這份 Option ROM 的映像清單。

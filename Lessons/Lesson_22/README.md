@@ -1,29 +1,29 @@
-Let's explore another PCD type - feature flag PCD. This is basically a boolean value.
+接著來看另一種 PCD，稱為 FeatureFlag PCD。它的值就是布林值。
 
-Add this PCD to DEC file `UefiLessonsPkg/UefiLessonsPkg.dec`:
+將這個 PCD 加入 DEC 檔 `UefiLessonsPkg/UefiLessonsPkg.dec`。
 ```
 [PcdsFeatureFlag]
   gUefiLessonsPkgTokenSpaceGuid.PcdFeatureFlag|TRUE|BOOLEAN|0x16DD586E
 ```
 
-And populate it to the INF file `UefiLessonsPkg/PCDLesson/PCDLesson.inf`. In the INF file PCDs of this type goes to `[FeaturePcd]` section:
+再加入 INF 檔 `UefiLessonsPkg/PCDLesson/PCDLesson.inf`。這類 PCD 要放在 INF 的 `[FeaturePcd]` 區段。
 ```
 [FeaturePcd]
   gUefiLessonsPkgTokenSpaceGuid.PcdFeatureFlag
 ```
 
-To get the PCD value in a `*.c` file either `FeaturePcdGet` or `PcdGetBool` can be used which are practically the same [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PcdLib.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PcdLib.h):
+在 `*.c` 檔案中可以用 `FeaturePcdGet` 或 `PcdGetBool` 讀取 PCD，兩者的作用幾乎相同，詳見 [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PcdLib.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PcdLib.h)。
 ```
 #define FeaturePcdGet(TokenName)            _PCD_GET_MODE_BOOL_##TokenName
 ...
 #define PcdGetBool(TokenName)               _PCD_GET_MODE_BOOL_##TokenName
 ```
-Let's use both methonds in our `UefiLessonsPkg/PCDLesson/PCDLesson.c` to print the flag value:
+在 `UefiLessonsPkg/PCDLesson/PCDLesson.c` 裡分別用兩種方式印出旗標值。
 ```
 Print(L"PcdFeatureFlag=%d\n", FeaturePcdGet(PcdFeatureFlag));
 Print(L"PcdFeatureFlag=%d\n", PcdGetBool(PcdFeatureFlag));
 ```
-Ok, we are ready to build. Build your module and check out `AutoGen.h` file `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/PCDLesson/DEBUG/AutoGen.h`:
+準備好了。建置 Module 後查看 `AutoGen.h`，路徑為 `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/PCDLesson/DEBUG/AutoGen.h`。
 ```
 #define _PCD_TOKEN_PcdFeatureFlag  0U
 #define _PCD_SIZE_PcdFeatureFlag 1
@@ -34,17 +34,17 @@ extern const  BOOLEAN  _gPcd_FixedAtBuild_PcdFeatureFlag;
 //#define _PCD_SET_MODE_BOOL_PcdFeatureFlag  ASSERT(FALSE)  // It is not allowed to set value for a FIXED_AT_BUILD PCD
 ```
 
-So both calls for our PCD would translate to:
+針對這個 PCD，兩種呼叫都會展開為下列內容。
 ```
 FeaturePcdGet/PcdGetBool(PcdFeatureFlag) --> _PCD_GET_MODE_BOOL_PcdFeatureFlag --> _gPcd_FixedAtBuild_PcdFeatureFlag
 ```
 
-And this `_gPcd_FixedAtBuild_PcdFeatureFlag` variable is a constant from the `AutoGen.c` file `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/PCDLesson/DEBUG/AutoGen.c`:
+其中 `_gPcd_FixedAtBuild_PcdFeatureFlag` 是 `AutoGen.c` 裡定義的常數，路徑為 `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/PCDLesson/DEBUG/AutoGen.c`。
 ```
 GLOBAL_REMOVE_IF_UNREFERENCED const BOOLEAN _gPcd_FixedAtBuild_PcdFeatureFlag;  // = ((BOOLEAN)1U);
 ```
 
-If you execute the application under OVMF the print statements would get you:
+在 OVMF 下執行應用程式，輸出如下。
 ```
 FS0:\> PCDLesson.efi
 ...
@@ -52,11 +52,11 @@ PcdFeatureFlag=1
 PcdFeatureFlag=1
 ```
 
-# Comparision to `[PcdsFixedAtBuild]` BOOLEAN datum type PCD
+# 與 `[PcdsFixedAtBuild]` 的 BOOLEAN 型別 PCD 比較
 
-As you can see a feature PCD is similar to a BOOLEAN PCD defined under `PcdsFixedAtBuild` section.
+可以看出，FeatureFlag PCD 很像定義在 `PcdsFixedAtBuild` 區段的 BOOLEAN PCD。
 
-Compare how they are declared in the DEC file `UefiLessonsPkg/UefiLessonsPkg.dec`:
+比較兩者在 DEC 檔 `UefiLessonsPkg/UefiLessonsPkg.dec` 裡的宣告。
 ```
 [PcdsFixedAtBuild]
   ...
@@ -66,7 +66,7 @@ Compare how they are declared in the DEC file `UefiLessonsPkg/UefiLessonsPkg.dec
   gUefiLessonsPkgTokenSpaceGuid.PcdFeatureFlag|TRUE|BOOLEAN|0x16DD586E
 ```
 
-And in the INF file `UefiLessonsPkg/PCDLesson/PCDLesson.inf`:
+再比較 INF 檔 `UefiLessonsPkg/PCDLesson/PCDLesson.inf` 裡的寫法。
 ```
 [FixedPcd]
   ...
@@ -76,7 +76,7 @@ And in the INF file `UefiLessonsPkg/PCDLesson/PCDLesson.inf`:
   gUefiLessonsPkgTokenSpaceGuid.PcdFeatureFlag
 ```
 
-As for the `UefiLessonsPkg/PCDLesson/PCDLesson.c` in case of a FeatureFlag PCD you should use `FeaturePcdGet` instead of `FixedPcdGetBool`. But at the same time in both cases you can use `PcdGetBool` function:
+在 `UefiLessonsPkg/PCDLesson/PCDLesson.c` 中，讀取 FeatureFlag PCD 時要用 `FeaturePcdGet` 取代 `FixedPcdGetBool`。兩種 PCD 也都能用 `PcdGetBool` 讀取。
 ```
 Print(L"PcdFeatureFlag=%d\n", FeaturePcdGet(PcdFeatureFlag));
 Print(L"PcdFeatureFlag=%d\n", PcdGetBool(PcdFeatureFlag));
@@ -84,7 +84,7 @@ Print(L"PcdBool=%d\n", FixedPcdGetBool(PcdBool));
 Print(L"PcdBool=%d\n", PcdGetBool(PcdBool));
 ```
 
-Ok, now let's compare the code for the PCDs in the AutoGen files:
+接著比較 AutoGen 檔案中這兩個 PCD 的程式碼。
 
 `AutoGen.c`:
 ```
@@ -110,5 +110,5 @@ extern const  BOOLEAN  _gPcd_FixedAtBuild_PcdFeatureFlag;
 //#define _PCD_SET_MODE_BOOL_PcdFeatureFlag  ASSERT(FALSE)  // It is not allowed to set value for a FIXED_AT_BUILD PCD
 ```
 
-So as you see the differences are subtle. Therefore the `FeaturePcd` is simply a syntactic sugar for BOOLEAN `FixedAtBuild` PCD.
+兩者的差異很小。就這個例子來看，`FeaturePcd` 可以視為 BOOLEAN 型別 `FixedAtBuild` PCD 的語法糖。
 

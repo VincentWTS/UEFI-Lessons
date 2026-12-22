@@ -1,6 +1,6 @@
-Let's print content of variables that define boot options in UEFI.
+這次來印出 UEFI 中用來定義開機選項的變數內容。
 
-To do it, we need to use `GetVariable()` API function from the EFI Runtime Services:
+需要用到 EFI Runtime Services 的 `GetVariable()` API。
 ```
 GetVariable()
 
@@ -51,7 +51,7 @@ EFI_BUFFER_TOO_SMALL 	The DataSize is too small for the result. DataSize has bee
 
 ```
 
-In previous lesson we've discovered that these options are present in our environment under GUID `EFI_GLOBAL_VARIABLE` (gEfiGlobalVariableGuid):
+上一課已經看到，練習環境的這些選項都在 GUID `EFI_GLOBAL_VARIABLE`（gEfiGlobalVariableGuid）底下。
 ```
 Boot0000
 Boot0001
@@ -62,7 +62,7 @@ BootCurrent
 BootOrder
 ```
 
-If we look at the UEFI spec for these options description we would find:
+查閱 UEFI 規格，可以找到以下說明。
 ```
 Each Boot#### variable contains an EFI_LOAD_OPTION. Each Boot#### variable is the name “Boot”
 appended with a unique four digit hexadecimal number. For example, Boot0001, Boot0002, Boot0A02,
@@ -81,11 +81,11 @@ The BootCurrent variable is a single UINT16 that defines the Boot#### option tha
 the current boot.
 ```
 
-Create `ShowBootVariables` for this lesson.
+本課要建立 `ShowBootVariables`。
 
-First let's try to get simple `UINT16 BootCurrent` option.
+先從簡單的 `UINT16 BootCurrent` 選項開始讀取。
 
-We would be getting variables a lot in this program, so it is best to create a function that abstracts all the necessities of the `GetVariable` API calls:
+程式會頻繁讀取變數，最好把呼叫 `GetVariable` API 所需的步驟封裝成一個函式。
 ```
 EFI_STATUS
 GetNvramVariable( CHAR16   *VariableName,
@@ -120,11 +120,11 @@ GetNvramVariable( CHAR16   *VariableName,
 }
 ```
 
-As with many other different UEFI APIs first `GetVariable` call gives us `EFI_BUFFER_TOO_SMALL` error, but fills `Size` variable with the size of the array that we need to allocate and pass to this function for the correct execution.
-We allocate necessary size with the `AllocateZeroPool` edk2 library call, like we did it in previous lesson. After that we call `GetVariable` function for the second time, expecting `EFI_SUCCESS` status.
+跟許多 UEFI API 一樣，第一次呼叫 `GetVariable` 會收到 `EFI_BUFFER_TOO_SMALL` 錯誤，同時 `Size` 會記錄所需的陣列大小。依此大小配置陣列，再傳給函式即可。
+沿用上一課的方式，呼叫 edk2 的 `AllocateZeroPool` 配置所需空間。接著第二次呼叫 `GetVariable`，預期會收到 `EFI_SUCCESS`。
 
 
-The main function would look like this:
+主函式如下。
 ```
 #include <Library/UefiRuntimeServicesTableLib.h>
 #include <Library/UefiBootServicesTableLib.h>
@@ -157,16 +157,16 @@ INTN EFIAPI ShellAppMain(IN UINTN Argc, IN CHAR16 **Argv)
 }
 ```
 
-If we execute this code under OVMF we would get:
+在 OVMF 下執行會得到以下結果。
 ```
 FS0:\> ShowBootVariables.efi
 3
 ```
-This means that `Boot0003` is active.
+表示本次開機使用的是 `Boot0003`。
 
 
-Now let's get `UINT16 BootOrder[]` variable. It is an array of XXXX numbers that describe Boot option priority.
-So `{0,2,4,1,3}` for example would mean this order:
+接著讀取 `UINT16 BootOrder[]` 變數。這個陣列存放各開機選項的編號 XXXX，排列順序代表優先順序。
+例如 `{0,2,4,1,3}` 代表下列順序。
 ```
 Boot0000
 Boot0002
@@ -175,7 +175,7 @@ Boot0001
 Boot0003
 ```
 
-This is the code to get and print this array:
+以下程式碼會讀取並印出這個陣列。
 ```
 UINT16* BootOrderArray;
 Status = GetNvramVariable(L"BootOrder", &gEfiGlobalVariableGuid, (VOID**)&BootOrderArray, &OptionSize);
@@ -188,7 +188,7 @@ if (Status == EFI_SUCCESS) {
 }
 ```
 
-If we execute this code under OVMF we would get:
+在 OVMF 下執行會得到以下結果。
 ```
 Boot0000
 Boot0001
@@ -198,9 +198,9 @@ Boot0004
 ```
 
 
-Now let's print information about every `Boot####` option.
+接著印出每個 `Boot####` 選項的資訊。
 
-According to the UEFI the spec these options are stored in a `EFI_LOAD_OPTION` structure:
+依照 UEFI 規格，這些選項以 `EFI_LOAD_OPTION` 結構儲存。
 ```
 typedef struct _EFI_LOAD_OPTION {
  UINT32 Attributes;
@@ -235,17 +235,17 @@ OptionalData 		The remaining bytes in the load option descriptor are a binary da
 			starting offset of OptionalData from total size in bytes of the
 			EFI_LOAD_OPTION. 
 ```
-In edk2 it is defined in a file https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiSpec.h
+edk2 的定義見 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiSpec.h
 
-Pay attention to the fact that some fields in this structure are commented:
+注意，這個結構有幾個欄位被註解掉了。
 ```
 // CHAR16 Description[];
 // EFI_DEVICE_PATH_PROTOCOL FilePathList[];
 // UINT8 OptionalData[];
 ```
-It is because these fields are variable size arrays, so we need to calculate offsets to them dynamically.
+因為這些欄位都是長度不固定的陣列，必須在執行時算出各自的位移量。
 
-Create a function that accepts names of a Boot variable (such as "Boot0003") and outputs all the needed information about it:
+撰寫一個函式，傳入開機變數名稱（例如「Boot0003」），就能印出需要的資訊。
 ```
 VOID PrintBootOption(CHAR16* BootOptionName)
 {
@@ -270,13 +270,13 @@ VOID PrintBootOption(CHAR16* BootOptionName)
 }
 ```
 
-This code uses pointer arithmetics that we've discussed above. To get `Description` field size we simply use `StrSize(Description)` call as `Description` field always ends with Null.
+程式碼用到前面提過的指標運算。要取得 `Description` 欄位的大小，只需呼叫 `StrSize(Description)`，因為 `Description` 欄位一定以 Null 字元結尾。
 
-To print DevicePath as a string we use `ConvertDevicePathToText` call (we've used it earlier in our `ImageInfo` application). To use it we need to add `#include <Library/DevicePathLib.h>` to our program.
+要以字串印出 DevicePath，可以呼叫 `ConvertDevicePathToText`（先前的 `ImageInfo` 應用程式也用過）。記得加入 `#include <Library/DevicePathLib.h>`。
 
-Now we need to construct "BootXXXX" variables from a `BootOrder` numbers.
+接著要用 `BootOrder` 的編號組出「BootXXXX」變數名稱。
 
-To do so we would use `UnicodeSPrint` function from the https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PrintLib.h
+這裡會用到 `UnicodeSPrint` 函式，宣告見 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PrintLib.h
 ```
 /**
   Produces a Null-terminated Unicode string in an output buffer based on a Null-terminated
@@ -305,7 +305,7 @@ UnicodeSPrint (
   );
 ```
 
-Just in case in the same file there is a similar function for ASCII:
+同一個檔案也有處理 ASCII 的類似函式，供需要時參考。
 ```
 UINTN
 EFIAPI
@@ -318,7 +318,7 @@ AsciiSPrint (
 ```
 
 
-So the code inside BootOrder loop now would look like this:
+現在 BootOrder 迴圈的內容如下。
 ```
 CHAR16 BootOptionStr[sizeof("Boot####")+1];
 UnicodeSPrint(BootOptionStr, (sizeof("Boot####")+1)*sizeof(CHAR16), L"Boot%04x", BootOrderArray[i]);
@@ -327,10 +327,10 @@ PrintBootOption(BootOptionStr);
 Print(L"\n");
 ```
 
-Don't forget to add `#include <Library/PrintLib.h>` to the start of the file.
+別忘了在檔案開頭加入 `#include <Library/PrintLib.h>`。
 
 
-If we compile our app and execute it under OVMF we would get:
+編譯應用程式並在 OVMF 下執行，可得到以下結果。
 ```
 FS0:\> ShowBootVariables.efi
 Boot0000
@@ -354,6 +354,6 @@ UEFI PXEv4 (MAC:525400123456)
 PciRoot(0x0)/Pci(0x3,0x0)/MAC(525400123456,0x1)/IPv4(0.0.0.0)
 ```
 
-We are definitely in the UEFI shell, so the `BootCurrent`(="*") is placed correctly.
+我們現在就在 UEFI Shell 裡，因此 `BootCurrent` 的標記（「*」）位置正確。
 
 

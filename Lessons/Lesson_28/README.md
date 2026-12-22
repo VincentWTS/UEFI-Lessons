@@ -1,9 +1,9 @@
-The latest ACPI specification can be found under UEFI specifications page https://uefi.org/specifications
+最新的 ACPI 規格可在 UEFI 規格頁面找到，見 https://uefi.org/specifications
 
-The current latest specification is "ACPI Specification Version 6.4 (released January 2021)" (https://uefi.org/specs/ACPI/6.4/)
+原文撰寫時的最新版為《ACPI Specification Version 6.4》（2021 年 1 月發布，<https://uefi.org/specs/ACPI/6.4/>）。
 
 
-Use the same tactic we used for SMBIOS tables to print ACPI entry point table address:
+沿用讀取 SMBIOS 資料表的方法，印出 ACPI Entry Point 的位址。
 ```
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
@@ -26,7 +26,7 @@ UefiMain (
 }
 ```
 
-Use `dmem` to peak inside ACPI table memory:
+使用 `dmem` 查看 ACPI 資料表的記憶體內容。
 ```
 FS0:\> AcpiInfo.efi
 ACPI table is placed at 7B7E014
@@ -39,18 +39,18 @@ Memory Address 0000000007B7E014 30 Bytes
 FS0:\>
 ```
 
-The signature `RSP PTR` stands for `Root System Description Pointer (RSDP) Structure` (https://uefi.org/specs/ACPI/6.4/05_ACPI_Software_Programming_Model/ACPI_Software_Programming_Model.html#root-system-description-pointer-rsdp-structure).
+上方的 Signature `RSD PTR` 代表 `Root System Description Pointer (RSDP) Structure`（<https://uefi.org/specs/ACPI/6.4/05_ACPI_Software_Programming_Model/ACPI_Software_Programming_Model.html#root-system-description-pointer-rsdp-structure>）。
 
-It contains addresses for `RSDT` and `XSDT` tables. If you calculate offsets, you'll get these addresses from our memory dump:
+結構裡存有 `RSDT` 和 `XSDT` 的位址。算出欄位的位移量後，就能從記憶體內容讀出下列位址。
 ```
 XSDT=0x07B7D0E8
 RSDT=0x07B7D074
 ```
-These tables in turn would cointain pointers to other ACPI tables that actualy contain data useful to OS.
+這兩張表又指向其他 ACPI 資料表，後者才存放 OS 所需的實際資料。
 
-According to the spec "platforms provide the RSDT to enable compatibility with ACPI 1.0 operating systems. The XSDT supersedes RSDT functionality". So if you peak these addresses with `dmem`, table contents would be pretty much the same except table signatures. Therefore in our app code we would be parsing XSDT table data.
+依照規格，Platform 提供 RSDT 是為了相容於 ACPI 1.0 的作業系統，XSDT 已承接 RSDT 的功能。因此用 `dmem` 查看這兩個位址時，會發現兩張表的 Signature 不同，但指向的內容大致相同。本例選擇解析 XSDT。
 
-Ok, it's time to write some code. ACPI structures are defined in the following header files:
+開始寫程式吧。ACPI 結構定義在下列標頭檔。
 ```
 $ ls -1 MdePkg/Include/IndustryStandard/Acpi*
 MdePkg/Include/IndustryStandard/Acpi.h
@@ -67,12 +67,12 @@ MdePkg/Include/IndustryStandard/Acpi63.h
 MdePkg/Include/IndustryStandard/AcpiAml.h
 ```
 
-Keep in mind that headers for latter standards include headers for earlier standards in itself.
+注意，新版標準的標頭檔會引入舊版標準的標頭檔。
 ```
 Acpi.h > Acpi63.h > Acpi62.h > ... > Acpi10.h > AcpiAml.h
 ```
 
-Let's look at RSDP structure definition at the most latest ACPI standard header file
+先看本例所用最新版本的 ACPI 標頭檔裡，RSDP 結構如何定義。
 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/Acpi63.h
 ```
 ///
@@ -91,7 +91,7 @@ typedef struct {
 } EFI_ACPI_6_3_ROOT_SYSTEM_DESCRIPTION_POINTER;
 ```
 
-We can use it to print addresses of RSDT/XSDT tables.
+利用這個結構就能印出 RSDT 和 XSDT 的位址。
 ```
 EFI_ACPI_6_3_ROOT_SYSTEM_DESCRIPTION_POINTER* RSDP = NULL;
 
@@ -125,7 +125,7 @@ Print(L"\tXSDT table is placed at address %p\n", RSDP->XsdtAddress);
 Print(L"\n");
 ```
 
-In the same file (https://github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/Acpi63.h) you can find description for XSDT structure:
+同一份檔案（<https://github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/Acpi63.h>）也定義了 XSDT 結構。
 ```
 //
 // Extended System Description Table
@@ -134,7 +134,7 @@ In the same file (https://github.com/tianocore/edk2/blob/master/MdePkg/Include/I
 //
 ```
 
-The definition for `EFI_ACPI_DESCRIPTION_HEADER` can be found here https://github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/Acpi10.h:
+`EFI_ACPI_DESCRIPTION_HEADER` 的定義見 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/Acpi10.h
 ```
 #pragma pack(1)
 ///
@@ -154,7 +154,7 @@ typedef struct {
 #pragma pack()
 ```
 
-Let's check information about other ACPI tables that are present in the system:
+查看系統裡其他 ACPI 資料表的資訊。
 ```
 EFI_ACPI_DESCRIPTION_HEADER* XSDT = (EFI_ACPI_DESCRIPTION_HEADER*)RSDP->XsdtAddress;
 if (((CHAR8)((XSDT->Signature >>  0) & 0xFF) != 'X') ||
@@ -182,11 +182,11 @@ while (offset < XSDT->Length) {
 }
 ```
 
-There is one more thing that we need to check. Some ACPI tables can contatin pointers to another ACPI tables. For example Fixed ACPI Description Table (`FADT`) can contain pointers to `DSDT` and `FACS` tables.
+還有一點要留意。某些 ACPI 資料表裡還有指向其他表的指標。例如 Fixed ACPI Description Table（`FADT`）可能包含指向 `DSDT` 和 `FACS` 的指標。
 
-You can check `FADT` description in ACPI specification (https://uefi.org/specs/ACPI/6.4/05_ACPI_Software_Programming_Model/ACPI_Software_Programming_Model.html#fixed-acpi-description-table-fadt).
+`FADT` 的說明可參閱 ACPI 規格（<https://uefi.org/specs/ACPI/6.4/05_ACPI_Software_Programming_Model/ACPI_Software_Programming_Model.html#fixed-acpi-description-table-fadt>）。
 
-In edk2 there is a structure for `FADT` in the https://github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/Acpi63.h file:
+edk2 中 `FADT` 的結構定義見 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/Acpi63.h
 
 `EFI_ACPI_6_3_FIXED_ACPI_DESCRIPTION_TABtruct {
   EFI_ACPI_DESCRIPTION_HEADER             Header;
@@ -195,9 +195,9 @@ In edk2 there is a structure for `FADT` in the https://github.com/tianocore/edk2
   ...
 } EFI_ACPI_6_3_FIXED_ACPI_DESCRIPTION_TABLE;
 
-`FirmwareCtrl` field contains pointer to the `FACS` table and `Dsdt` field contains pointer to the `DSDT` table.
+`FirmwareCtrl` 欄位指向 `FACS`，`Dsdt` 欄位則指向 `DSDT`。
 
-Let's write a `CheckSubtables` function that can check if the ACPI table is FADT and if it is look for its subtables: 
+撰寫 `CheckSubtables` 函式，檢查目前的 ACPI 資料表是否為 FADT。若是，就繼續尋找它指向的子表。
 ```
 VOID CheckSubtables(EFI_ACPI_6_3_COMMON_HEADER* table)
 {
@@ -230,12 +230,12 @@ VOID CheckSubtables(EFI_ACPI_6_3_COMMON_HEADER* table)
 }
 ```
 
-Call this funtion in our while loop right after the `Print` statement:
+在 while 迴圈中，把這個函式的呼叫加在 `Print` 後面。
 ```
 CheckSubtables(table);
 ```
 
-If you build our app and execute it under OVMF now you would get:
+現在建置應用程式並在 OVMF 下執行，結果如下。
 ```
 FS0:\> AcpiInfo.efi
 RSDP table is placed at 7B7E014
@@ -253,26 +253,26 @@ Main ACPI tables:
         BGRT table is placed at address 7B77000 with length 0x38
 ```
 
-Pretty neat, our system has 4 ACPI data tables:
+連同 FADT 指向的兩個結構，這個系統共列出以下六項 ACPI 資料。
 - Fixed ACPI Description Table (`FACP`) - https://uefi.org/specs/ACPI/6.4/05_ACPI_Software_Programming_Model/ACPI_Software_Programming_Model.html#fixed-acpi-description-table-fadt
 - Differentiated System Description Table (`DSDT`) - https://uefi.org/specs/ACPI/6.4/05_ACPI_Software_Programming_Model/ACPI_Software_Programming_Model.html#differentiated-system-description-table-dsdt
 - Firmware ACPI Control Structure (`FACS`) - https://uefi.org/specs/ACPI/6.4/05_ACPI_Software_Programming_Model/ACPI_Software_Programming_Model.html#firmware-acpi-control-structure-facs
 - Multiple APIC Description Table (`MADT`) - https://uefi.org/specs/ACPI/6.4/05_ACPI_Software_Programming_Model/ACPI_Software_Programming_Model.html#multiple-apic-description-table-madt
-- IA-PC High Precision Event Timer Table (`HPET`) - http://www.intel.com/content/dam/www/public/us/en/documents/technical-specifications/software-developers-hpet-spec-1-0a.pdf - This one is not present in ACPI spec, but in a separate document from the page https://uefi.org/acpi
+- IA-PC High Precision Event Timer Table（`HPET`）見 <http://www.intel.com/content/dam/www/public/us/en/documents/technical-specifications/software-developers-hpet-spec-1-0a.pdf>。這份規格獨立於 ACPI 規格，可從 https://uefi.org/acpi 找到。
 - Boot Graphics Resource Table (`BGRT`) - https://uefi.org/specs/ACPI/6.4/05_ACPI_Software_Programming_Model/ACPI_Software_Programming_Model.html#boot-graphics-resource-table-bgrt
 
 
-Keep in mind that as with SMBIOS tables we could use a protocol to get the same data. `GetAcpiTable()` function of a `EFI_ACPI_SDT_PROTOCOL` can help to get the same information. This protocol also is defined by UEFI PI specification.
+和 SMBIOS 一樣，也能透過 Protocol 取得這些資料。使用 `GetAcpiTable()` 函式即可，所屬的 `EFI_ACPI_SDT_PROTOCOL` 同樣由 UEFI PI 規格定義。
 
-In edk2 it is defined under https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/AcpiSystemDescriptionTable.h
+edk2 的定義見 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/AcpiSystemDescriptionTable.h
 
-# Use `EFI_SHELL_PROTOCOL` to save table data
+# 使用 `EFI_SHELL_PROTOCOL` 儲存資料表
 
-Now let's try to save ACPI tables from memory to files.
+接著試著將記憶體裡的 ACPI 資料表存成檔案。
 
-To do this we can utilize `EFI_SHELL_PROTOCOL` that is defined in UEFI Shell specification (https://uefi.org/sites/default/files/resources/UEFI_Shell_2_2.pdf). It has many functions for File I/O.
+可以使用 UEFI Shell 規格定義的 `EFI_SHELL_PROTOCOL`（<https://uefi.org/sites/default/files/resources/UEFI_Shell_2_2.pdf>），它提供許多檔案 I/O 函式。
 
-The necessary header in edk2 is https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/Shell.h
+需要的 edk2 標頭檔見 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/Shell.h
 ```
 typedef struct _EFI_SHELL_PROTOCOL {
   EFI_SHELL_EXECUTE                         Execute;
@@ -325,7 +325,7 @@ typedef struct _EFI_SHELL_PROTOCOL {
 } EFI_SHELL_PROTOCOL;
 ```
 
-We will use 3 functions from this protocol `OpenFileByName`/`WriteFile`/`CloseFile`:
+這次會用到這個 Protocol 的三個函式，分別是 `OpenFileByName`、`WriteFile` 和 `CloseFile`。
 ```
 EFI_SHELL_PROTOCOL.OpenFileByName()
 
@@ -394,17 +394,17 @@ Description	This function closes a specified file handle. All “dirty” cached
 
 ```
 
-Now let's start coding. Add necessary include to our *.c file:
+開始寫程式。先在 *.c 檔引入必要的標頭檔。
 ```
 #include <Protocol/Shell.h>
 ```
-And necessary protocol guid to our *.inf file:
+再將需要的 Protocol GUID 加入 *.inf 檔。
 ```
 [Protocols]
   gEfiShellProtocolGuid
 ```
 
-In our program we need to acquire `EFI_SHELL_PROTOCOL`, this can be done via `LocateProtocol` function from the BootServices:
+程式需要取得 `EFI_SHELL_PROTOCOL`，可以呼叫 Boot Services 的 `LocateProtocol` 函式。
 ```
 EFI_SHELL_PROTOCOL* ShellProtocol;
 EFI_STATUS Status = gBS->LocateProtocol(
@@ -419,13 +419,13 @@ if (EFI_ERROR(Status)) {
 }
 ```
 
-We would hide all save file functionality behind our custom `SaveACPITable` function. 
+將所有存檔操作封裝在自訂的 `SaveACPITable` 函式內。
 ```
 EFI_STATUS SaveACPITable(UINT32 Signature,  // table signature
                          VOID* addr,        // table address
                          UINTN size)        // table size
 ```
-With it our main while loop would look like this:
+這樣一來，主要的 while 迴圈就會變成下列寫法。
 ```
 while (offset < XSDT->Length) {
   UINT64* table_address = (UINT64*)((UINT8*)XSDT + offset);
@@ -445,11 +445,11 @@ while (offset < XSDT->Length) {
   offset += sizeof(UINT64);
 }
 ```
-Also don't forget to add it to our `CheckSubtables` function to save `DSDT` and `FACS` tables as well.
+也別忘了在 `CheckSubtables` 函式內呼叫它，才能一併儲存 `DSDT` 和 `FACS`。
 
-As we would be using `EFI_SHELL_PROTOCOL* ShellProtocol` in every call of our `SaveACPITable` function we can either pass it everywhere as a parameter, or move `ShellProtocol` to global variables. Let's use the second approach in our small program.
+每次都會用到 `EFI_SHELL_PROTOCOL* ShellProtocol`，可以每次呼叫 `SaveACPITable` 時將它當作參數傳入，也可以將 `ShellProtocol` 設為全域變數。這個小程式採用第二種做法。
 
-Now it time to write this `SaveACPITable` function. It would save ACPI table data to the file "<signature>.aml". We use `.aml` extension for our files because in ACPI language source files usually have *.asl/*.dsl extension (ACPI Source Language), and compiled files have *.aml extension (ACPI Machine Language):
+現在來寫 `SaveACPITable` 函式，把 ACPI 資料表存成名為 `<signature>.aml` 的檔案。選用 `.aml` 副檔名是因為 ACPI 原始檔通常使用 *.asl 或 *.dsl（ACPI Source Language），編譯後的檔案則用 *.aml（ACPI Machine Language）。
 ```
 EFI_STATUS SaveACPITable(UINT32 Signature, VOID* addr, UINTN size) {
   CHAR16 TableName[5];
@@ -484,11 +484,11 @@ EFI_STATUS SaveACPITable(UINT32 Signature, VOID* addr, UINTN size) {
 }
 ```
 
-To create a string with a file name we use `StrCatS` and `StrCpyS` functions. They are safe versions of string concatention/string copy functions similar to their C++ analogs `strcat_s`/`strcpy_s`. You can check out them in a library https://github.com/tianocore/edk2/blob/master/MdePkg/Library/BaseLib/SafeString.c
+使用 `StrCatS` 和 `StrCpyS` 組出檔名字串。兩者分別是具備安全檢查的字串串接與複製函式，類似 C++ 環境中的 `strcat_s` 和 `strcpy_s`。實作見 https://github.com/tianocore/edk2/blob/master/MdePkg/Library/BaseLib/SafeString.c
 
-With a help of `EFI_SHELL_PROTOCOL` file operation functions writing data to a file is pretty similar to standard system programming. We open handle, write data to it, and finally close handle.
+透過 `EFI_SHELL_PROTOCOL` 的檔案操作函式寫入資料，與一般系統程式設計很類似。先開啟檔案取得 Handle，寫入資料，最後關閉 Handle。
 
-If you build our app and execute it under OVMF you would get 4 files in our `UEFI_disk` shared folder:
+建置後在 OVMF 下執行，就能在 `UEFI_disk` 共用目錄中看到下列六個檔案。
 ```
 $ ls -1 ~/UEFI_disk/*.aml
 /home/kostr/UEFI_disk/apic.aml
@@ -499,7 +499,7 @@ $ ls -1 ~/UEFI_disk/*.aml
 /home/kostr/UEFI_disk/hpet.aml
 ```
 
-You can use `iasl` compiler to disassemle ACPI table data:
+可以用 `iasl` 編譯器反組譯 ACPI 資料表。
 ```
 $ iasl -d ~/UEFI_disk/*.aml
 
@@ -550,9 +550,9 @@ Acpi Data Table [HPET] decoded
 Formatted output:  /home/kostr/UEFI_disk/hpet.dsl - 1891 bytes
 ```
 
-Now you have *.dsl files in the same `UEFI_disk` shared folder.
+現在同一個 `UEFI_disk` 共用目錄下也有 *.dsl 檔案了。
 
-For example here is a content for `APIC` table:
+以下以 `APIC` 資料表的內容為例。
 ```
 $ cat ~/UEFI_disk/apic.dsl
 /*

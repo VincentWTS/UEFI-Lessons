@@ -1,30 +1,30 @@
-In this lesson we would try to list OptionROMs that are present in the PCI devices in our system.
+這一課要試著列出系統中各 PCI 裝置的 Option ROM。
 
-# Theory
+# 基本觀念
 
-Some PCI devices like graphic cards require additional 'drivers' to work at the BIOS stage.
+有些 PCI 裝置（例如顯示卡）在 BIOS 階段需要額外的 Driver 才能運作。
 
-But BIOS is not an OS, it can't have all the drivers for all the possible PCI devices that you can plug into your board. To solve this problem such complex PCI devices store its 'driver' it its own firmware. This is a concept known as a PCI Option ROM https://en.wikipedia.org/wiki/Option_ROM
+BIOS 很難像 OS 一樣，為主機板上可能插入的各種 PCI 裝置備妥所有 Driver。因此，這類較複雜的 PCI 裝置會把 Driver 放在自己的韌體中。這就是 PCI Option ROM 的概念，詳見 https://en.wikipedia.org/wiki/Option_ROM
 
-BIOS queries PCI configuration space in every PCI device and determines if it has an option ROM. If it has BIOS can execute code from the option ROM depending on the BIOS settings.
+BIOS 會查詢各 PCI 裝置的 Configuration Space，判斷裝置是否有 Option ROM。若有，就能依 BIOS 設定決定是否執行其中的程式碼。
 
-PCI Option ROM can have several code images in itself. The common case is that option ROM contains two images:
-- driver for the legacy BIOS (Legacy OpROM)
-- driver for the UEFI BIOS (UEFI OpROM)
+一份 PCI Option ROM 可以包含多個 Code Image。常見的組合有兩個。
+- 供 Legacy BIOS 使用的 Driver（Legacy OpROM）
+- 供 UEFI BIOS 使用的 Driver（UEFI OpROM）
 
-Keep in mind that older cards can contain only driver for the legacy BIOS, newer/future ones can contain only driver for the UEFI BIOS.
+注意，舊卡可能只有 Legacy BIOS 的 Driver，新卡則可能只有 UEFI BIOS 的 Driver。
 
-Currently the world is in the transition process from Legacy BIOS interface to UEFI. UEFI firmware doesn't work with Legacy OpROMs. But for now vendors still leave a possibility to work with such legacy interfaces via CSM mode.
+原文撰寫時，業界正從 Legacy BIOS 介面轉向 UEFI。純 UEFI 模式無法執行 Legacy OpROM，當時部分廠商仍保留 CSM 模式以相容舊介面。
 
-But you wouldn't see any output, if you set a BIOS policy to load only UEFI OpROMs, but your graphic card only contains Legacy OpROM.
+如果 BIOS 設定為只載入 UEFI OpROM，而顯示卡只有 Legacy OpROM，開機時就可能看不到畫面。
 
-Also OptionROM can have various code images for different CPU architectures, so this PCI device could work both with ARM CPU host and x86 CPU host.
+Option ROM 也能為不同 CPU 架構提供多個 Code Image，讓同一個 PCI 裝置能在 ARM 和 x86 主機上運作。
 
-As you can see it might be very interesting to know which OptionROMs your PCI device contain. So let's write the UEFI Shell utility that can show us that.
+可見，了解 PCI 裝置的 Option ROM 包含哪些內容相當有用。接著就寫一個 UEFI Shell 工具把這些資訊列出來。
 
 # `EFI_PCI_IO_PROTOCOL`
 
-To access PCI devices we would utilize `EFI_PCI_IO_PROTOCOL` https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/PciRootBridgeIo.h
+這次用 `EFI_PCI_IO_PROTOCOL` 存取 PCI 裝置。可對照 Root Bridge 介面的定義 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/PciRootBridgeIo.h
 ```
 typedef struct _EFI_PCI_IO_PROTOCOL {
 EFI_PCI_IO_PROTOCOL_POLL_IO_MEM PollMem;
@@ -47,7 +47,7 @@ EFI_PCI_IO_PROTOCOL_POLL_IO_MEM PollMem;
 } EFI_PCI_IO_PROTOCOL;
 ```
 
-As you can see it is pretty similar to the `EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL` we've used in the last lesson. Here is a comparision of these two:
+它和上一課使用的 `EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL` 很相似。以下比較兩者。
 ```
 typedef struct _EFI_PCI_IO_PROTOCOL {                        typedef struct _EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL {
                                                               EFI_HANDLE ParentHandle;
@@ -73,9 +73,9 @@ typedef struct _EFI_PCI_IO_PROTOCOL {                        typedef struct _EFI
 } EFI_PCI_IO_PROTOCOL;                                       } EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL;
 ```
 
-The main difference is that `EFI_PCI_IO_PROTOCOL` is attached to every PCI device in the system and the `EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL` is attached only to PCI Root Bridges.
+主要差異是 `EFI_PCI_IO_PROTOCOL` 安裝在各 PCI 裝置的 Handle 上，`EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL` 則只安裝在 PCI Root Bridge 的 Handle 上。
 
-To access PCI OptionROM we would need to utilize these parameters from the `EFI_PCI_IO_PROTOCOL`:
+要存取 PCI Option ROM，會用到 `EFI_PCI_IO_PROTOCOL` 的下列欄位。
 ```
 RomSize 	The size, in bytes, of the ROM image.
 RomImage 	A pointer to the in memory copy of the ROM image. The PCI Bus Driver is responsible
@@ -86,7 +86,7 @@ RomImage 	A pointer to the in memory copy of the ROM image. The PCI Bus Driver i
 		the RomImage buffer was initialized
 ```
 
-First let's try to enumerate PCI devices in our system with this `EFI_PCI_IO_PROTOCOL`. The logic is similar to the one, that we've used in the previous lesson. First we find all handles that have `EFI_PCI_IO_PROTOCOL` protocol via `LocateHandleBuffer` API and then we actually get the each protocol with a `OpenProtocol` call. On every protocol we would execute our `PrintPCI` function that we would write next:
+先用 `EFI_PCI_IO_PROTOCOL` 列舉系統中的 PCI 裝置。做法與上一課類似。要找出所有安裝了 `EFI_PCI_IO_PROTOCOL` 的 Handle，先呼叫 `LocateHandleBuffer` API，再逐一呼叫 `OpenProtocol` 取得 Protocol 介面。每取得一個介面，就呼叫稍後要寫的 `PrintPCI` 函式。
 ```
 EFI_STATUS
 EFIAPI
@@ -137,7 +137,7 @@ UefiMain (
 }
 ```
 
-When we have a `EFI_PCI_IO_PROTOCOL` we can execute `GetLocation()` to know the current PCI controller’s address:
+取得 `EFI_PCI_IO_PROTOCOL` 後，呼叫 `GetLocation()` 即可得知目前 PCI Controller 的位址。
 ```
 EFI_PCI_IO_PROTOCOL.GetLocation()
 
@@ -169,7 +169,7 @@ values can be used with the PCI Root Bridge I/O Protocol to perform PCI configur
 controller, or any of its peer PCI controller’s on the same PCI Host Bridge.
 ```
 
-So let's write our `PrintPCI` function:
+現在撰寫 `PrintPCI` 函式。
 ```
 EFI_STATUS PrintPCI(EFI_PCI_IO_PROTOCOL* PciIo)
 {
@@ -209,9 +209,9 @@ EFI_STATUS PrintPCI(EFI_PCI_IO_PROTOCOL* PciIo)
 }
 
 ```
-After using `GetLocation` API we've used `Pci.Read` call to read PCI configuration space like we did in earlier lesson.
+呼叫 `GetLocation` 後，和之前一樣使用 `Pci.Read` 讀取 PCI Configuration Space。
 
-If you'll build and execute our app now you would get the same list of PCI devices, that we've received with a `EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL`.
+現在建置並執行應用程式，應該會得到與先前使用 `EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL` 時相同的 PCI 裝置清單。
 ```
 FS0:\> PCIRomInfo.efi
 00:00.00 - Vendor:8086, Device:1237
@@ -221,7 +221,7 @@ FS0:\> PCIRomInfo.efi
 00:02.00 - Vendor:1234, Device:1111
 ```
 
-But right now we are interested only in devices that have PCI Option ROM, so replace the `Print` statement to:
+這次只關心有 PCI Option ROM 的裝置，因此把 `Print` 敘述改成以下內容。
 ```
 if (PciIo->RomSize) {
   Print(L"%02x:%02x.%02x - Vendor:%04x, Device:%04x", BusNumber,
@@ -245,11 +245,11 @@ if (PciIo->RomSize) {
   PrintOptionROM(PciIo->RomImage, PciIo->RomSize);
 }
 ```
-Here I've used a `FindPCIDevDescription` function, you need to copy it from the last lesson. Also the main OptionROM printing would be happening in a `PrintOptionROM` that we'll write next.
+這裡使用了 `FindPCIDevDescription` 函式，請從上一課複製過來。印出 Option ROM 資訊的主要工作交給接下來要寫的 `PrintOptionROM`。
 
-But first some theory.
+先了解一些基本觀念。
 
-OptionROM image in memory would have a special header. edk2 definition for the header structure is `PCI_EXPANSION_ROM_HEADER`. This header contains signature field that is equal to `0xAA55`. You can check out definitions in a file https://github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/Pci22.h:
+記憶體中的 Option ROM 映像有特定的標頭。edk2 將這個標頭結構定義為 `PCI_EXPANSION_ROM_HEADER`，其中 Signature 欄位的值為 `0xAA55`。定義見 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/Pci22.h
 ```
 #define PCI_EXPANSION_ROM_HEADER_SIGNATURE              0xaa55
 
@@ -265,7 +265,7 @@ typedef struct {
   UINT16  PcirOffset;
 } PCI_EXPANSION_ROM_HEADER;
 ```
-This header has offset (`PcirOffset`) to another header `PCI_DATA_STRUCTURE`. It also has a `signature` field which is equal to `PCIR` in this case:
+這個標頭內有個位移量（`PcirOffset`），指向另一個標頭 `PCI_DATA_STRUCTURE`。後者也有 `signature` 欄位，值為 `PCIR`。
 ```
 ///
 /// PCI Data Structure Format
@@ -286,12 +286,12 @@ typedef struct {
   UINT16  Reserved1;
 } PCI_DATA_STRUCTURE;
 ```
-These two headers prepends every code image in an Option ROM. As you remember there can be several code images in the Option ROM. To find all of them we need to loop through the header structures.
-Two fields will help us to do it:
-- `PCI_DATA_STRUCTURE.ImageLength` - describes the total code image size in 512 byte increments,
-- `PCI_DATA_STRUCTURE.Indicator` - the most significant bit of this byte tells if this is the last code image in the option ROM
+Option ROM 中的每個 Code Image 都有這兩個標頭。還記得嗎？一份 Option ROM 可能有好幾個 Code Image。要找出全部映像，就得用迴圈逐一走訪標頭結構。
+以下兩個欄位能幫助我們走訪映像。
+- `PCI_DATA_STRUCTURE.ImageLength` 表示整個 Code Image 的大小，單位為 512 位元組。
+- `PCI_DATA_STRUCTURE.Indicator` 的最高有效位元表示這是否為 Option ROM 的最後一個 Code Image。
 
-With this in mind let's write the main loop for the Option ROM parsing:
+了解這些欄位後，就能寫出解析 Option ROM 的主要迴圈。
 ```
 VOID PrintOptionROM(VOID *RomImage, UINT64 RomSize)
 {
@@ -325,13 +325,13 @@ VOID PrintOptionROM(VOID *RomImage, UINT64 RomSize)
 }
 ```
 
-In the `<...>` we should write an actual parsing of the code image.
+在 `<...>` 的位置填入實際解析 Code Image 的程式碼。
 
-UEFI specification was trying to adapt to the current Option ROM design that was already present when UEFI is originated. It appears that original Option ROM design wasn't thought with extendability in mind. Therefore UEFI extended it as it could, and now the parsing process may look a little bit strange. 
+制定 UEFI 規格時，Option ROM 已有既定格式。原本的設計似乎沒考慮到日後的擴充需求，UEFI 必須在既有格式上擴充，所以現在的解析流程看起來有點奇特。
 
-First we need to look at the field `PCI_DATA_STRUCTURE.CodeType` in the second header. And by this field interpret the first `PCI_EXPANSION_ROM_HEADER`.
+先讀取第二個標頭的 `PCI_DATA_STRUCTURE.CodeType` 欄位，再依這個值決定如何解讀第一個標頭 `PCI_EXPANSION_ROM_HEADER`。
 
-That is why there is a strange `union` in the https://github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/Pci22.h:
+這也解釋了為什麼會看到這個看似奇怪的 `union`，定義見 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/Pci22.h
 ```
 typedef union {
   UINT8                           *Raw;
@@ -340,13 +340,13 @@ typedef union {
   EFI_LEGACY_EXPANSION_ROM_HEADER *PcAt;
 } EFI_PCI_ROM_HEADER;
 ```
-It means that:
-- if an image is Legacy (`PCI_DATA_STRUCTURE.CodeType = 0x00`) then you should treat `EFI_PCI_ROM_HEADER` as a `EFI_LEGACY_EXPANSION_ROM_HEADER`
-- if an image is UEFI (`PCI_DATA_STRUCTURE.CodeType = 0x03`) then you should treat `EFI_PCI_ROM_HEADER` as a `EFI_PCI_EXPANSION_ROM_HEADER`
-- if you don't know image type yet, you can only treat `EFI_PCI_ROM_HEADER` as a `PCI_EXPANSION_ROM_HEADER`
+實際解讀方式如下。
+- 若為 Legacy 映像（`PCI_DATA_STRUCTURE.CodeType = 0x00`），就將 `EFI_PCI_ROM_HEADER` 視為 `EFI_LEGACY_EXPANSION_ROM_HEADER`。
+- 若為 UEFI 映像（`PCI_DATA_STRUCTURE.CodeType = 0x03`），就將 `EFI_PCI_ROM_HEADER` 視為 `EFI_PCI_EXPANSION_ROM_HEADER`。
+- 尚未確定映像類型時，只能將 `EFI_PCI_ROM_HEADER` 視為 `PCI_EXPANSION_ROM_HEADER`。
 
 
-There is nothing useful for us in the `EFI_LEGACY_EXPANSION_ROM_HEADER`, so we would only print additional information if the image is EFI:
+`EFI_LEGACY_EXPANSION_ROM_HEADER` 沒有本例需要的其他資訊，因此只在遇到 EFI 映像時印出額外資訊。
 ```
 Print(L"---Code Image %d---\n", RomImageIndex);
 Print(L"Address: %p-%p\n", RomHeader, (UINT8*)RomHeader + (RomImage->ImageLength)*512);
@@ -379,7 +379,7 @@ if (RomImage->CodeType == 0x03) {
 }
 ```
 
-If the image is EFI we can print its type, target CPU architecture and compression:
+若為 EFI 映像，就能印出映像類型、目標 CPU 架構與壓縮方式。
 ```
 Print(L"Subsystem: ");
 switch (EfiRomHeader->EfiSubsystem) {
@@ -444,20 +444,20 @@ switch (EfiRomHeader->CompressionType) {
     break;
 }
 ```
-Check out "PCI Option ROMs" part in the UEFI spec for the explanation of the parsing process.
-Also some of these case statements use constants from the PE specification, therefore we have to include PE Image header https://github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/PeImage.h:
+解析流程可參閱 UEFI 規格的「PCI Option ROMs」一節。
+有些 case 敘述會用到 PE 規格的常數，因此還要引入 PE Image 標頭檔，見 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/PeImage.h
 ```
 #include <IndustryStandard/PeImage.h>
 ```
 
-Build our program. After that copy its `*.efi` executable to our QEMU shared folder and run OVMF with a command:
+建置程式，將 `*.efi` 執行檔複製到 QEMU 共用目錄，再用下列指令啟動 OVMF。
 ```
 $ qemu-system-x86_64 -drive if=pflash,format=raw,file=Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd \
                      -nographic \
                      -net none
 ```
 
-If you execute our program now you would get:
+現在執行程式，結果如下。
 ```
 FS0:\> PCIRomInfo.efi
 00:02.00 - Vendor:1234, Device:1111:    Undefined, Undefined
@@ -470,7 +470,7 @@ Type: IA-32, PC-AT compatible
 ------------------
 ```
 
-You can use `dmem` to peak in the Option ROM regions. At the `6EA5018` you can see the first header with its `AA55` signature:
+用 `dmem` 查看 Option ROM 所在的記憶體區域。在 `6EA5018` 可以看到第一個標頭，Signature 為 `AA55`。
 ```
 FS0:\> dmem 6EA5018 30
 Memory Address 0000000006EA5018 30 Bytes
@@ -478,7 +478,7 @@ Memory Address 0000000006EA5018 30 Bytes
   06EA5028: 00 00 00 00 00 00 00 00-3C 98 00 00 00 00 49 42  *........<.....IB*
   06EA5038: 4D 00 2E 8B 16 C6 98 85-D2 74 01 EE C2 02 00 66  *M........t.....f*
 ```
-And at the `6EAE854` you can observe the second header with its `PCIR` signature. After it immediately follows PCI vendor/device pair (`1234:1111`):
+在 `6EAE854` 可以看到第二個標頭，Signature 為 `PCIR`。緊接著就是 PCI Vendor ID 和 Device ID（`1234:1111`）。
 ```
 FS0:\> dmem 6EAE854 30
 Memory Address 0000000006EAE854 30 Bytes
@@ -488,12 +488,12 @@ Memory Address 0000000006EAE854 30 Bytes
 ```
 
 
-Now let's rerun our QEMU without `-net none` option:
+這次移除 `-net none` 選項，重新啟動 QEMU。
 ```
 $ qemu-system-x86_64 -drive if=pflash,format=raw,file=Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd \
                      -nographic
 ```
-And execute our program again:
+再次執行程式。
 ```
 FS0:\> PCIRomInfo.efi
 00:02.00 - Vendor:1234, Device:1111:    Undefined, Undefined
@@ -521,11 +521,11 @@ Machine type: X64
 Uncompressed
 ------------------
 ```
-Now besides the Legacy Option ROM for the `1234:1111` VGA QEMU device there is another Option ROM.
+現在除了 `1234:1111` 這個 QEMU VGA 裝置的 Legacy Option ROM，還多了一份 Option ROM。
 
-This second Option ROM is for the PCI network card and it has two code images in itself: for legacy BIOS and for UEFI.
+第二份 Option ROM 屬於 PCI 網路卡，內含兩個 Code Image，分別供 Legacy BIOS 和 UEFI 使用。
 
-If you peak in the second image you'll see some strings that will give you a clue that this is an iPXE image (https://ipxe.org/start):
+仔細查看第二個映像，會發現一些字串，從中可以推斷這是 iPXE 映像（<https://ipxe.org/start>）。
 ```
 FS0:\> dmem 6E59018 c0
 Memory Address 0000000006E59018 C0 Bytes

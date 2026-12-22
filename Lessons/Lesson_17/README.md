@@ -1,18 +1,18 @@
-In the last lesson we've added our own boot option.
+上一課加入了自訂的開機選項。
 
-Let's boot it.
+這次就用它開機。
 
-Type `exit` in the UEFI shell to go to the BIOS menu:
+在 UEFI Shell 輸入 `exit`，回到 BIOS 選單。
 ```
 Shell> exit
 ```
-Navigate to the `Boot Manager` window. Our `HelloWorld` option would be present here:
+進入 `Boot Manager` 畫面，就能看到 `HelloWorld` 選項。
 ![Boot Manager](BootManager.png?raw=true "Boot manager")
 
-If you'll try to boot it, app would print its strings and immediately return.
+試著從這個選項開機，會發現程式印完字串就立刻返回。
 
-Let's fix it. Let's add wait for a key input from user in our app code.
-To do it we will need `WaitForEvent` blocking function:
+來調整一下程式，讓它等待使用者按鍵。
+這裡需要用到會阻塞呼叫端的 `WaitForEvent` 函式。
 
 ```
 EFI_BOOT_SERVICES.WaitForEvent()
@@ -36,7 +36,7 @@ Event 		An array of EFI_EVENT.
 Index 		Pointer to the index of the event which satisfied the wait condition.
 ```
 
-To our task we should use `EFI_EVENT WaitForKey` from the `EFI_SIMPLE_TEXT_INPUT_PROTOCOL` (which is placed in a `gST->ConIn`)
+這次要等的事件是 `EFI_EVENT WaitForKey`，由 `EFI_SIMPLE_TEXT_INPUT_PROTOCOL` 提供，可從 `gST->ConIn` 取得。
 ```
 typedef struct _EFI_SIMPLE_TEXT_INPUT_PROTOCOL {
  EFI_INPUT_RESET Reset;
@@ -45,18 +45,18 @@ typedef struct _EFI_SIMPLE_TEXT_INPUT_PROTOCOL {
 } EFI_SIMPLE_TEXT_INPUT_PROTOCOL;
 ```
 
-Now when we now all this API add this code to the end of the `HelloWorld` app main function:
+了解這些 API 後，將下列程式碼加到 `HelloWorld` 主函式的最後。
 ```
 UINTN Index;
 gBS->WaitForEvent(1, &(gST->ConIn->WaitForKey), &Index);
 ```
 
-Compile OVMF again and try to boot our `HelloWorld` boot option through the `Boot Manager` BIOS menu.
-Now output of the app stops and waits for the user keystroke.
+重新編譯 OVMF，再從 BIOS 的 `Boot Manager` 選單選擇 `HelloWorld` 開機。
+現在程式印出內容後會停下來，等待使用者按鍵。
 
-Everything works fine except a fact that if we choose `Enter` as our keystroke, `HelloWorld` app would be immediately launched again.
+大致上都正常，只有按下 `Enter` 時，`HelloWorld` 會立刻再執行一次。
 
-This happens because we didn't read or clear the input buffer. As we don't need keystroke information let's simply reset it with a `Reset` function:
+原因是我們沒有讀取或清空輸入緩衝區。既然不需要知道按了哪個鍵，直接用 `Reset` 函式重設即可。
 ```
 EFI_SIMPLE_TEXT_INPUT_PROTOCOL.Reset()
 
@@ -82,10 +82,10 @@ The implementation of Reset is required to clear the contents of any input queue
 used for buffering keystroke data and put the input stream in a known empty state
 ```
 
-Add this to the end of our app:
+在程式最後加入下列程式碼。
 ```
 gST->ConIn->Reset(gST->ConIn, FALSE);
 ```
 
-Now if we boot our app from the `Boot Manager` BIOS menu it would work correctly for any keystroke.
+現在從 BIOS 的 `Boot Manager` 選單啟動程式，按任何鍵都能正常返回。
 

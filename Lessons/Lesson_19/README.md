@@ -1,37 +1,37 @@
-In this lesson we would be messing with the NVRAM variables (BIOS settings), i.e. variables that are persistent between boots.
+這一課要操作 NVRAM 變數（BIOS 設定）。這些變數在重新開機後仍會保留。
 
-As you remember after OVMF build we have these files:
+回想一下，建置 OVMF 後會得到下列檔案。
 ```
 $ ls -l Build/OvmfX64/RELEASE_GCC5/FV/OVMF*
 -rw-r--r-- 1 kostr kostr 4194304 Jun 25 14:40 Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd
 -rw-r--r-- 1 kostr kostr 3653632 Jun 25 14:40 Build/OvmfX64/RELEASE_GCC5/FV/OVMF_CODE.fd
 -rw-r--r-- 1 kostr kostr  540672 Jun 25 14:38 Build/OvmfX64/RELEASE_GCC5/FV/OVMF_VARS.fd
 ```
-- `OVMF_CODE.fd` - code image (read-only)
-- `OVMF_VARS.fd` - NVRAM variables image (read-write)
-- `OVMF.fd` - combined image (`OVMF_CODE.fd` + `OVMF_VARS.fd`)
+- `OVMF_CODE.fd` 為程式碼映像檔（唯讀）
+- `OVMF_VARS.fd` 為 NVRAM 變數映像檔（可讀寫）
+- `OVMF.fd` 為合併後的映像檔（`OVMF_CODE.fd` + `OVMF_VARS.fd`）
 
-We can boot QEMU either with:
+可以用下列指令啟動 QEMU。
 ```
 $ qemu-system-x86_64 -drive if=pflash,format=raw,file=Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd \
                      ...
 ```
-or with
+也可以用另一種方式。
 ```
 $ qemu-system-x86_64 -drive if=pflash,format=raw,readonly,file=Build/OvmfX64/RELEASE_GCC5/FV/OVMF_CODE.fd \
                      -drive if=pflash,format=raw,file=Build/OvmfX64/RELEASE_GCC5/FV/OVMF_VARS.fd \
                      ...
 ```
 
-It was fine to use short form earlier, but in this lesson we would modify NVRAM variables, so it is best to use full form with a separate copy of `OVMF_VARS.fd`, so you could always revert things to their initial state.
+之前使用簡短的寫法就夠了。這次會修改 NVRAM 變數，建議改用完整寫法，搭配獨立的 `OVMF_VARS.fd` 副本，方便隨時還原初始狀態。
 
-Let's undo our modifications to the `OvmfPkg` package and rebuild it:
+先復原之前對 `OvmfPkg` 所做的修改，再重新建置。
 ```
 $ git restore OvmfPkg
 $ build --platform=OvmfPkg/OvmfPkgX64.dsc --arch=X64 --buildtarget=RELEASE --tagname=GCC5
 ```
 
-After that create a backup copy of `OVMF_VARS.fd` and run QEMU with it:
+接著備份 `OVMF_VARS.fd`，用副本啟動 QEMU。
 ```
 $ cp Build/OvmfX64/RELEASE_GCC5/FV/OVMF_VARS.fd ../
 $ qemu-system-x86_64 -drive if=pflash,format=raw,readonly,file=Build/OvmfX64/RELEASE_GCC5/FV/OVMF_CODE.fd \
@@ -41,7 +41,7 @@ $ qemu-system-x86_64 -drive if=pflash,format=raw,readonly,file=Build/OvmfX64/REL
                      -net none
 ```
 
-Check boot variables with the help of `bcfg boot dump`:
+執行 `bcfg boot dump` 檢查開機變數。
 ```
 Shell> bcfg boot dump
 Option: 00. Variable: Boot0000
@@ -62,13 +62,13 @@ Option: 03. Variable: Boot0003
   Optional- N
 ```
 
-Besides showing boot options `bcfg` command can add/remove boot options or change their order.
-You can check out help for `bcfg` via:
+`bcfg` 指令除了列出開機選項，也能新增、移除選項或調整順序。
+可以用下列指令查看 `bcfg` 的說明。
 ```
 bcfg -? -b
 ```
 
-Now let's try to add our `InteractiveApp.efi` to the boot options.
+現在試著把 `InteractiveApp.efi` 加入開機選項。
 
 ```
 Shell> fs0:
@@ -98,12 +98,12 @@ Option: 04. Variable: Boot0004
   Optional- N
 ```
 
-Now if you navigate to the `Boot Manager` you'll see our app:
+進入 `Boot Manager` 就能看到這個應用程式。
 ![Boot Manager](BootManager.png?raw=true "Boot manager")
 
-As soon as you don't change `OVMF_VARS.fd` this option would be present even between QEMU restarts.
+只要繼續使用同一份 `OVMF_VARS.fd`，即使重新啟動 QEMU，這個選項也會保留。
 
-We can go further and even place our app as a first boot source:
+還可以進一步把應用程式排在開機順序的第一位。
 ```
 Shell> bcfg boot mv 4 0
 Shell> bcfg boot dump
@@ -129,14 +129,14 @@ Option: 04. Variable: Boot0003
   Optional- N
 ```
 
-Now if you reboot UEFI shell with a `reset` command, or rerun QEMU, you will need to pass our app before you can go to the BIOS menu:
+現在無論在 UEFI Shell 執行 `reset` 重新開機，或重新啟動 QEMU，都得先完成這個應用程式的操作，才能進入 BIOS 選單。
 ```
 BdsDxe: loading Boot0004 "Interactive app" from PciRoot(0x0)/Pci(0x1,0x1)/Ata(Primary,Master,0x0)/HD(1,MBR,0xBE1AFDFA,0x3F,0xFBFC1)/\InteractiveApp.efi
 BdsDxe: starting Boot0004 "Interactive app" from PciRoot(0x0)/Pci(0x1,0x1)/Ata(Primary,Master,0x0)/HD(1,MBR,0xBE1AFDFA,0x3F,0xFBFC1)/\InteractiveApp.efi
 Try to guess the secret symbol!
 ```
 
-Input correct symbol, go to the `Boot manager` menu and run UEFI shell so we could delete our app from the boot sources:
+輸入正確的字元，進入 `Boot manager` 選單並啟動 UEFI Shell，再從開機選項移除這個應用程式。
 ```
 FS0:\> bcfg boot dump
 Option: 00. Variable: Boot0004

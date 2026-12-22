@@ -1,7 +1,7 @@
-One of the main BIOS/UEFI task is to present OS memory map. Operating system needs to know how much RAM is available in the systems and what regions of it OS can use and what regions it can't use.
+BIOS/UEFI 的主要任務之一，是提供作業系統（OS）所需的 Memory Map。OS 需要知道系統有多少 RAM，以及哪些區域可以使用、哪些不能使用。
 
 
-For this purpose UEFI specification defines `EFI_BOOT_SERVICES.GetMemoryMap()` function:
+為此，UEFI 規格定義了 `EFI_BOOT_SERVICES.GetMemoryMap()` 函式。
 ```
 EFI_BOOT_SERVICES.GetMemoryMap()
 
@@ -74,11 +74,11 @@ Attribute 	Attributes of the memory region that describe the bit mask of
 		settings for that memory region.
 ```
 
-EFI_BOOT_SERVICES.AllocatePages() allocates 4KB pages according to spec
+依照規格，EFI_BOOT_SERVICES.AllocatePages() 以 4 KB 為一頁來配置記憶體。
 
 
 
-Code for our app:
+以下是應用程式的程式碼。
 ```
 EFI_STATUS
 EFIAPI
@@ -150,9 +150,9 @@ UefiMain (
 }
 ```
 
-The first call to `GetMemoryMap` function should fail with `EFI_BUFFER_TOO_SMALL` as `MemoryMapSize=0` is obviously not enough to store all the memory descriptors. But this first call will fill the same `MemoryMapSize` with an actual size that we need to allocate.
+第一次呼叫 `GetMemoryMap` 時，因為 `EFI_BUFFER_TOO_SMALL` 放不下所有的 Memory Descriptor，預期會回傳 `MemoryMapSize=0`。不過這次呼叫也會把實際需要配置的大小寫回 `MemoryMapSize`。
 
-We allocate the necessary size with the `gBS->AllocatePool` call
+呼叫 `gBS->AllocatePool` 配置所需的記憶體。
 ```
 EFI_BOOT_SERVICES.AllocatePool()
 
@@ -187,11 +187,11 @@ EFI_INVALID_PARAMETER 	PoolType is EfiPersistentMemory.
 EFI_INVALID_PARAMETER 	Buffer is NULL
 ```
 
-As a `EFI_MEMORY_TYPE` we pass `EfiBootServicesData` which signifies the data that is connected to the BootServices and would be freed after OS starts execution.
-Other possible values for `EFI_MEMORY_TYPE` can be found in a spec or here https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiMultiPhase.h
+`EFI_MEMORY_TYPE` 參數傳入 `EfiBootServicesData`，表示這塊記憶體用來存放 Boot Services 相關資料，OS 結束 Boot Services 後即可回收。
+`EFI_MEMORY_TYPE` 的其他可用值請參閱規格或 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiMultiPhase.h
 
 
-If the memory was successfully allocated we need to dealocate it with the `gBS->FreePool` call in the end:
+成功配置記憶體後，記得在最後呼叫 `gBS->FreePool` 釋放。
 ```
 EFI_BOOT_SERVICES.FreePool()
 
@@ -216,11 +216,11 @@ EFI_SUCCESS 		The memory was returned to the system.
 EFI_INVALID_PARAMETER 	Buffer was invalid. 
 ```
 
-If the second call to the `GetMemoryMap` function was successful we would get array of `EFI_MEMORY_DESCRIPTOR` objects starting at `MemoryMap` address.
+第二次呼叫 `GetMemoryMap` 若成功，就會取得由 `EFI_MEMORY_DESCRIPTOR` 組成的陣列，起始位址為 `MemoryMap`。
 
-We walk through that array and print information in each descriptor.
+逐一走訪陣列，印出每個 Descriptor 的資訊。
 
-To convert memory type value to a string we create `memory_type_to_str` helper function:
+撰寫輔助函式 `memory_type_to_str`，把記憶體類型轉成字串。
 ```
 const CHAR16 *memory_types[] = {
     L"EfiReservedMemoryType",
@@ -251,8 +251,8 @@ memory_type_to_str(UINT32 type)
 }
 ```
 
-To convert memory attrributes to a string we create `memory_attrs_to_str` helper function.
-I'm not proud of this macro solution, as macros generally considered error prone design, but this gives us an easy way to concatenate all possible attriburtes which are defined as `EFI_MEMORY_XXX` in a edk2 codebase.
+再撰寫輔助函式 `memory_attrs_to_str`，把記憶體屬性轉成字串。
+我對這個巨集寫法不太滿意，因為巨集容易出錯。不過這樣就能輕鬆串接 edk2 中以 `EFI_MEMORY_XXX` 定義的各種屬性名稱。
 ```
 #define ATTRIBUTE_STR_SIZE 50
 
@@ -286,20 +286,20 @@ memory_attrs_to_str(CHAR16* str, UINT64 attrs)
 }
 ```
 
-In the last snippet we've used some edk2 string manipulation functions:
+上一段程式碼用到了幾個 edk2 的字串處理函式。
 - StrCpyS:
 https://github.com/tianocore/edk2/blob/master/MdePkg/Library/BaseLib/SafeString.c
-(According to https://edk2-docs.gitbook.io/edk-ii-secure-coding-guide/secure_coding_guidelines_general StrCpy is a deprecated API and should be replaced with StrCpyS)
+（依據 https://edk2-docs.gitbook.io/edk-ii-secure-coding-guide/secure_coding_guidelines_general 的說明，StrCpy 已列為不建議使用的 API，應改用 StrCpyS。）
 - StrLen: https://github.com/tianocore/edk2/blob/master/MdePkg/Library/BaseLib/String.c
-This functions are similar to their analogs from the standard C library.
+這些函式的用法類似標準 C 函式庫中對應的函式。
 
-For these string functions we need to add one more include:
+要使用這些字串函式，還需要引入一個標頭檔。
 ```
 #include <Library/BaseMemoryLib.h>
 ```
 
 
-If we build and execute our app under OVMF it will give us something like this:
+建置應用程式並在 OVMF 下執行，結果大致如下。
 ```
 FS0:\> MemoryInfo.efi
 [#00] Type: EfiBootServicesCode  Attr:  UC WC WT WB
@@ -535,7 +535,7 @@ FS0:\> MemoryInfo.efi
 ```
 
 
-You could verify our result if you execute `memmap` shell command:
+執行 Shell 指令 `memmap`，就能核對結果。
 ```
 Shell> memmap
 Type       Start            End              # Pages          Attributes
@@ -675,4 +675,4 @@ MMIO       00000000FFC00000-00000000FFFFFFFF 0000000000000400 8000000000000001
 Total Memory:            127 MB (133,300,224 Bytes)
 ```
 
-As you can see, the regions are the same that we've got with our program.
+可以看到，列出的記憶體區域與程式取得的結果相同。

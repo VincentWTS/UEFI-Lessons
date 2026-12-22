@@ -1,24 +1,24 @@
 # Dynamic PCD
 
-Now let's try to add Dynamic PCD to our module. In the DEC file PCDs of this type go under the `[PcdsDynamic]` section (`UefiLessonsPkg/UefiLessonsPkg.dec`):
+現在試著把 Dynamic PCD 加入 Module。這類 PCD 要放在 DEC 檔的 `[PcdsDynamic]` 區段（`UefiLessonsPkg/UefiLessonsPkg.dec`）。
 ```
 [PcdsDynamic]
   gUefiLessonsPkgTokenSpaceGuid.PcdDynamicInt32|0xCAFECAFE|UINT32|0x4F9259A3
 ```
-Now populate it to the INF. This time you should type it under the `[Pcd]` section:
+再加入 INF 檔，這次要放在 `[Pcd]` 區段。
 ```
 [Pcd]
   gUefiLessonsPkgTokenSpaceGuid.PcdDynamicInt32
 ```
 
-In the *.c code use the `PcdGet32`/`PcdSet32S` API to work with the variable:
+在 *.c 中使用 `PcdGet32` 和 `PcdSet32S` API 讀寫這個變數。
 ```
 Print(L"PcdDynamicInt32=0x%x\n", PcdGet32(PcdDynamicInt32));
 PcdSet32S(PcdDynamicInt32, 0xBEEFBEEF);
 Print(L"PcdDynamicInt32=0x%x\n", PcdGet32(PcdDynamicInt32));
 ```
 
-Now let's look at the AutoGen code. Our PCD wouldn't bring anything to the `AutoGen.c`, but in the `AutoGen.h` file it would give you this:
+來看 AutoGen 產生的程式碼。這個 PCD 不會在 `AutoGen.c` 產生任何內容，但 `AutoGen.h` 會多出下列定義。
 ```
 #define _PCD_TOKEN_PcdDynamicInt32  0U
 #define _PCD_GET_MODE_32_PcdDynamicInt32  LibPcdGet32(_PCD_TOKEN_PcdDynamicInt32)
@@ -27,60 +27,60 @@ Now let's look at the AutoGen code. Our PCD wouldn't bring anything to the `Auto
 #define _PCD_SET_MODE_32_S_PcdDynamicInt32(Value)  LibPcdSet32S(_PCD_TOKEN_PcdDynamicInt32, (Value))
 ```
 
-So if you remember that [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PcdLib.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PcdLib.h):
+回想 [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PcdLib.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PcdLib.h) 中的定義。
 ```
 #define PcdGet32(TokenName)  _PCD_GET_MODE_32_##TokenName
 #define PcdSet32S(TokenName, Value)  _PCD_SET_MODE_32_S_##TokenName    ((Value))
 ```
-our API calls would translate like this:
+我們的 API 呼叫會展開如下。
 ```
 PcdGet32(PcdDynamicInt32) -> _PCD_GET_MODE_32_PcdDynamicInt32 -> LibPcdGet32(_PCD_TOKEN_PcdDynamicInt32) -> LibPcdGet32(0U)
 PcdSet32S(PcdDynamicInt32, 0xBEEFBEEF) -> _PCD_SET_MODE_32_S_PcdDynamicInt32 ((0xBEEFBEEF)) -> LibPcdSet32S(_PCD_TOKEN_PcdDynamicInt32, (0xBEEFBEEF)) -> LibPcdSet32S(0U, (0xBEEFBEEF))
 ```
 
-So in the end we have:
+最後得到以下結果。
 ```
 PcdGet32(PcdDynamicInt32)              -> LibPcdGet32(0U)
 PcdSet32S(PcdDynamicInt32, 0xBEEFBEEF) -> LibPcdSet32S(0U, (0xBEEFBEEF))
 ```
 
-This doesn't sound right. As we already know in the PCD Database the local token numbering starts from 1. So 0 is invalid token number.
-If you build and execute our aplication now you would probably get a system fault.
+這就奇怪了。PCD 資料庫的 Local Token 從 1 開始編號，0 是無效的 Token 編號。
+現在建置並執行應用程式，很可能會引發系統錯誤。
 
-What is wrong?
+問題出在哪裡？
 
-`LibPcdGet`/`LibPcdSet` API is intendend to access the current PCD Database. So when we execute our application under the OVMF the `LibPcdGet`/`LibPcdSet` would access the OVMF PCD Database.
+`LibPcdGet` 和 `LibPcdSet` API 會存取目前系統的 PCD 資料庫。因此在 OVMF 下執行應用程式時，`LibPcdGet` 和 `LibPcdSet` 存取的是 OVMF 的 PCD 資料庫。
 
-But as you remember the PCD DB is static in a way, that all of its PCDs must be gathered at the image build time. It is not possible to add more Dynamic PCDs to the Database at run-time. Which Dynamic PCDs go the PCD Database? Only the Dynamic PCDs of the modules that would go to the final flash image.
+還記得 PCD 資料庫的項目在建置映像檔時就已確定嗎？執行時無法再新增 Dynamic PCD。哪些 Dynamic PCD 會納入資料庫？只有最終 Flash 映像檔所含 Module 使用的 Dynamic PCD。
 
-The general mechanics is this:
-- For all of the modules that go to the final flash image assign `LocalToken` numbers to all their `[DynamicPcds]`. This is a global platfrom level assignment which starts from 1
-- Using all of the `[DynamicPcds]` above generate PCD DB images for the `PCD_IS_DRIVER = PEI_PCD_DRIVER/DXE_PCD_DRIVER` modules
+大致流程如下。
+- 針對會放入最終 Flash 映像檔的所有 Module，指派 `LocalToken` 編號給各個 Dynamic PCD（原文記作 `[DynamicPcds]`）。整個 Platform 統一從 1 開始編號。
+- 依照上述所有 `[DynamicPcds]`，為設定了 `PCD_IS_DRIVER = PEI_PCD_DRIVER/DXE_PCD_DRIVER` 的 Module 產生 PCD 資料庫映像檔。
 
-Our application it not a part of a OVMF image, therefore there is no notion of our `PcdDynamicInt32` in the OVMF PCD Database. And our package doesn't create any flash image itself. Therefore the build system can't assign any local token number to our PCD.
+我們的應用程式並未納入 OVMF 映像檔，OVMF 的 PCD 資料庫自然沒有 `PcdDynamicInt32`。而我們自己的 Package 又不會產生 Flash 映像檔，因此建置系統無法為這個 PCD 指派 Local Token 編號。
 
-So our error has happend because our module with its Dynamic PCD was compiled separately from the main firmare with a PCD Database.
+問題就出在使用 Dynamic PCD 的 Module 和含有 PCD 資料庫的主韌體是分開編譯的。
 
-To fix this we need to include our application to the OVMF flash image.
+解決方式是將應用程式納入 OVMF Flash 映像檔。
 
-Add our image to the end of the `[FV.DXEFV]` section in the `OvmfPkg/OvmfPkgX64.fdf`:
+在 `[FV.DXEFV]` 區段的最後加入應用程式，檔案位於 `OvmfPkg/OvmfPkgX64.fdf`。
 ```
 [FV.DXEFV]
 ...
 INF  UefiLessonsPkg/PCDLesson/PCDLesson.inf
 ```
-And for the correct compilation also add it to `[Components]` section in the `OvmfPkg/OvmfPkgX64.dsc`:
+為了讓編譯順利完成，也要將它加入 `[Components]` 區段，檔案位於 `OvmfPkg/OvmfPkgX64.dsc`。
 ```
 [Components]
 ...
 UefiLessonsPkg/PCDLesson/PCDLesson.inf
 ```
-Now we need to rebuild the OVMF image:
+接著重新建置 OVMF 映像檔。
 ```
 $ build --platform=OvmfPkg/OvmfPkgX64.dsc --arch=X64 --buildtarget=RELEASE --tagname=GCC5
 ```
 
-If you will execute the PCD Database parser program now, you would notice that the max local token number is now one number more. It is 41 instead of 40 that was before. We can also find our PCD by its magic number value:
+再次執行 PCD 資料庫解析工具，會看到最大的 Local Token 編號從 40 增加到 41。也能利用先前設定的特殊數值找到我們的 PCD。
 ```
 $ ./parse_pcd_db \
   --peidb "Build/OvmfX64/RELEASE_GCC5/X64/MdeModulePkg/Universal/PCD/Pei/Pcd/OUTPUT/PEIPcdDataBase.raw" \
@@ -102,9 +102,9 @@ Value:
 ...
 ```
 
-Now let's check our application AutoGen files. Keep in mind that our application current build would be not in the `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/` folder, but in the `Build/OvmfX64/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/` folder, as we've build the `OvmfX64` package.
+再看應用程式的 AutoGen 檔案。注意，這次的建置目錄已從 `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/` 改為 `Build/OvmfX64/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/`，因為這次建置的是 `OvmfX64`。
 
-So, if you look at the `Build/OvmfX64/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/PCDLesson/DEBUG/AutoGen.h`, you'll see that now our PCD has correct token number assigned:
+查看 `Build/OvmfX64/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/PCDLesson/DEBUG/AutoGen.h`，可以看到這個 PCD 已獲指派正確的 Token 編號。
 ```
 #define _PCD_TOKEN_PcdDynamicInt32  38U
 #define _PCD_GET_MODE_32_PcdDynamicInt32  LibPcdGet32(_PCD_TOKEN_PcdDynamicInt32)
@@ -112,31 +112,31 @@ So, if you look at the `Build/OvmfX64/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/
 #define _PCD_SET_MODE_32_PcdDynamicInt32(Value)  LibPcdSet32(_PCD_TOKEN_PcdDynamicInt32, (Value))
 #define _PCD_SET_MODE_32_S_PcdDynamicInt32(Value)  LibPcdSet32S(_PCD_TOKEN_PcdDynamicInt32, (Value))
 ```
-The number 38 is exactly the one that we saw in the `parse_pcd_db` output before.
+編號 38 正好與先前 `parse_pcd_db` 輸出的結果相符。
 
-Now copy the correct execatable to the shared folder:
+將正確的執行檔複製到共用目錄。
 ```
 $ cp Build/OvmfX64/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/PCDLesson/DEBUG/PCDLesson.efi ~/UEFI_disk/
 ```
-And execute it under the updated OVMF image:
+在更新後的 OVMF 映像檔下執行。
 ```
 FS0:\> PCDLesson.efi
 ...
 PcdDynamicInt32=0xCAFECAFE
 PcdDynamicInt32=0xBEEFBEEF
 ```
-So, now the Get and Set methods are working correctly.
+現在 Get 和 Set 都能正常運作。
 
-If you'll execute the application one more time, you could notice that the last application call has changed the PCD value:
+再執行一次應用程式，會發現上一次執行已經改變了 PCD 的值。
 ```
 FS0:\> PCDLesson.efi
 ...
 PcdDynamicInt32=0xBEEFBEEF
 PcdDynamicInt32=0xBEEFBEEF
 ```
-But this change only exists at this boot. The PCD Database module loads database files from the flash into the RAM, and all the PCD changes modify only the current RAM values, not affecting the flash code.
+不過這項變更只在本次開機期間有效。PCD 資料庫 Module 會從 Flash 將資料庫檔案載入 RAM，本例修改 PCD 時只會改到 RAM 裡的值，Flash 的內容保持不變。
 
-Therefore if you rerun QEMU, the PCD would start from its initial values from the database:
+因此重新啟動 QEMU 後，PCD 又會從資料庫裡的初始值開始。
 ```
 FS0:\> PCDLesson.efi
 ...
@@ -144,14 +144,14 @@ PcdDynamicInt32=0xCAFECAFE
 PcdDynamicInt32=0xBEEFBEEF
 ```
 
-As we don't always use our application as a part of Ovmf package it would be better to guard the `PcdDynamicInt32` access for cases when local tokan is unassigned.
+由於應用程式有時會獨立建置，最好在存取 `PcdDynamicInt32` 前檢查是否已指派 Local Token。
 
-We can do it with a help of a `PcdToken` macro:
+可以使用 `PcdToken` 巨集。
 ```
 #define PcdToken(TokenName)  _PCD_TOKEN_##TokenName
 ```
 
-Code usage as simple as this:
+用法很簡單。
 ```
 if (PcdToken(PcdDynamicInt32)) {
   Print(L"PcdDynamicInt32=0x%x\n", PcdGet32(PcdDynamicInt32));
@@ -161,50 +161,50 @@ if (PcdToken(PcdDynamicInt32)) {
   Print(L"PcdDynamicInt32 token is unassigned\n");
 }
 ```
-At least now if you accidently copy `Build/UefiLessonsPkg/RELEASE_GCC5/X64/PCDLesson.efi` instead of `Build/OvmfX64/RELEASE_GCC5/X64/PCDLesson.efi` the application won't break the OVMF.
+這樣即使誤將 `Build/UefiLessonsPkg/RELEASE_GCC5/X64/PCDLesson.efi` 當成 `Build/OvmfX64/RELEASE_GCC5/X64/PCDLesson.efi` 複製過去，應用程式也不會因為存取這個無效的 Token 而讓 OVMF 出錯。
 
 # Dynamic Ex PCD
 
-Suppose we already have the necessary PCD in the PCD Database. And we want to access it via application from the UEFI Shell.
+假設 PCD 資料庫已經有我們需要的 PCD，現在想從 UEFI Shell 執行應用程式來存取它。
 
-The only way to do it with Dynamic PCD is to include this application to the image build. In other case, when we compile the application separately, the build system is anaware about the local token numbering system used in the image PCD DB, and would generate 0 as a token number.
+在本例中，使用 Dynamic PCD 就得把應用程式納入映像檔的建置。若分開編譯，建置系統無從得知映像檔內 PCD 資料庫的 Local Token 編號，產生的 Token 編號就會是 0。
 
-But sometimes we don't have a sources for the flash image. So it is not possible to compile our application as a part of image. What can be done in such case?
+但有時我們拿不到 Flash 映像檔的原始碼，無法將應用程式和映像檔一起編譯。這時該怎麼辦？
 
-For this case there is another dynamic PCD type - `Dynamic Ex PCD`. To work with this PCD you need to provide a `Token number` (the one that we write when we declare PCD) and a `Token Guid`.
+這正是另一類 Dynamic PCD 派上用場的時候。使用 `Dynamic Ex PCD` 時，必須提供 `Token number`（宣告 PCD 時寫入的編號）和 `Token Guid`。
 
-In the DEC file PCDs of this type go under the `[PcdsDynamicEx]` section (`UefiLessonsPkg/UefiLessonsPkg.dec`):
+在 DEC 檔中，這類 PCD 放在 `[PcdsDynamicEx]` 區段（`UefiLessonsPkg/UefiLessonsPkg.dec`）。
 ```
 [PcdsDynamicEx]
   gUefiLessonsPkgTokenSpaceGuid.PcdDynamicExInt32|0xBABEBABE|UINT32|0xAF35F3B2
 ```
-And in the INF file they go under the `[PcdEx]` section (`UefiLessonsPkg/PCDLesson/PCDLesson.inf`):
+在 INF 檔中則放在 `[PcdEx]` 區段（`UefiLessonsPkg/PCDLesson/PCDLesson.inf`）。
 ```
 [PcdEx]
   gUefiLessonsPkgTokenSpaceGuid.PcdDynamicExInt32
 ```
 
-We still need to include this PCD in the OVMF PCD database.
+我們仍需先讓 OVMF 的 PCD 資料庫包含這個 PCD。
 
-But we already have our application included in the `OvmfPkg/OvmfPkgX64.fdf`:
+先前已經把應用程式加入 `OvmfPkg/OvmfPkgX64.fdf`。
 ```
 [FV.DXEFV]
 ...
 INF  UefiLessonsPkg/PCDLesson/PCDLesson.inf
 ```
-And in the `OvmfPkg/OvmfPkgX64.dsc`:
+`OvmfPkg/OvmfPkgX64.dsc` 也已經加入了這個應用程式。
 ```
 [Components]
 ...
 UefiLessonsPkg/PCDLesson/PCDLesson.inf
 ```
 
-So the only thing that we need to do is to rebuild OVMF image:
+因此只要重新建置 OVMF 映像檔即可。
 ```
 $ build --platform=OvmfPkg/OvmfPkgX64.dsc --arch=X64 --buildtarget=RELEASE --tagname=GCC5
 ```
 
-You can verify that our new PCD was added to the updated PCD Database:
+可以確認新的 PCD 已加入更新後的 PCD 資料庫。
 ```
 $ ./parse_pcd_db \
   --peidb "Build/OvmfX64/RELEASE_GCC5/X64/MdeModulePkg/Universal/PCD/Pei/Pcd/OUTPUT/PEIPcdDataBase.raw" \
@@ -226,19 +226,19 @@ Value:
 0xbabebabe (=3133061822)
 ```
 
-The `DynamicEx Token = 0xaf35f3b2` is the token number that we've used in the DEC file:
+`DynamicEx Token = 0xaf35f3b2` 就是我們在 DEC 檔使用的 Token 編號。
 ```
 [PcdsDynamicEx]
   gUefiLessonsPkgTokenSpaceGuid.PcdDynamicExInt32|0xBABEBABE|UINT32|0xAF35F3B2
 ```
-And `DynamicEx GUID  = 150cab53-ad47-4385-b5ddbcfc76bacaf0` is a GUID of the token space declared in the same DEC file:
+`DynamicEx GUID  = 150cab53-ad47-4385-b5ddbcfc76bacaf0` 則是同一份 DEC 檔中宣告的 Token Space GUID。
 ```
 [Guids]
   ...
   gUefiLessonsPkgTokenSpaceGuid = {0x150cab53, 0xad47, 0x4385, {0xb5, 0xdd, 0xbc, 0xfc, 0x76, 0xba, 0xca, 0xf0}}
 ```
 
-And this is the code added to the `Build/OvmfX64/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/PCDLesson/DEBUG/AutoGen.h` (`2939548594=0xAF35F3B2`):
+以下是 `Build/OvmfX64/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/PCDLesson/DEBUG/AutoGen.h` 新增的程式碼（`2939548594=0xAF35F3B2`）。
 ```
 #define _PCD_TOKEN_gUefiLessonsPkgTokenSpaceGuid_PcdDynamicExInt32  2939548594U
 #define _PCD_TOKEN_PcdDynamicExInt32  _PCD_TOKEN_gUefiLessonsPkgTokenSpaceGuid_PcdDynamicExInt32
@@ -260,36 +260,36 @@ And this is the code added to the `Build/OvmfX64/RELEASE_GCC5/X64/UefiLessonsPkg
 #define _PCD_TOKEN_EX_PcdDynamicExInt32(GuidPtr)   __PCD_PcdDynamicExInt32_ADDR_CMP(GuidPtr) ? __PCD_PcdDynamicExInt32_ADDR_CMP(GuidPtr) : __PCD_PcdDynamicExInt32_VAL_CMP(GuidPtr)
 ```
 
-The important part is that if we build our `UefiLessonsPkg` package now:
+重點來了，現在即使單獨建置 `UefiLessonsPkg`，
 ```
 $ build
 ```
-the application would get the same code in its `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/PCDLesson/DEBUG/AutoGen.h` file. 
+應用程式的 `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/PCDLesson/DEBUG/AutoGen.h` 也會產生相同的程式碼。
 
-So even without any connection to the OVMF source code, the build system generates correct credentials to access the necessary PCD. We can make some other application in our package, and still use it to access the same PCD that we've created with our app.
+即使沒有 OVMF 原始碼，建置系統仍能產生存取這個 PCD 所需的正確識別資訊。也可以在 Package 中另外寫一個應用程式，存取先前建立的同一個 PCD。
 
-This is the main difference between the Dynamic and DynamicEx PCDs - we don't need to build the application as a part of a main flash image build.
+這就是 Dynamic 和 DynamicEx PCD 的主要差異。對已收錄在資料庫的 DynamicEx PCD，應用程式可以獨立於主韌體映像檔建置。
 
-Now let's try to access the PCD, this is done via `PcdGetEx32`/`PcdSetEx32S` functions from the [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PcdLib.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PcdLib.h):
+接著試用 `PcdGetEx32` 和 `PcdSetEx32S` 函式存取這個 PCD，定義見 [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PcdLib.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PcdLib.h)。
 ```
 #define PcdTokenEx(Guid, TokenName)  _PCD_TOKEN_EX_##TokenName(Guid)
 #define PcdGetEx32(Guid, TokenName)  LibPcdGetEx32 ((Guid), PcdTokenEx(Guid,TokenName))
 #define PcdSetEx32S(Guid, TokenName, Value)  LibPcdSetEx32S ((Guid), PcdTokenEx(Guid,TokenName), (Value))
 ```
-As you can see, API in this case a little bit different. The `Guid` in these defines is a pointer to the GUID, so we need to use `&gUefiLessonsPkgTokenSpaceGuid` in our case. Here is the code:
+這次 API 的用法稍有不同。巨集中的 `Guid` 是指向 GUID 的指標，因此本例要傳入 `&gUefiLessonsPkgTokenSpaceGuid`。程式碼如下。
 ```
 Print(L"PcdDynamicExInt32=0x%x\n", PcdGetEx32(&gUefiLessonsPkgTokenSpaceGuid, PcdDynamicExInt32));
 PcdSet32S(gUefiLessonsPkgTokenSpaceGuid, PcdDynamicExInt32, 0x77777777);
 Print(L"PcdDynamicExInt32=0x%x\n", PcdGetEx32(&gUefiLessonsPkgTokenSpaceGuid, PcdDynamicExInt32));
 ```
-We don't need to do anything to import `gUefiLessonsPkgTokenSpaceGuid` as it is already in its `AutoGen.c` file:
+不必另外引入 `gUefiLessonsPkgTokenSpaceGuid`，因為 `AutoGen.c` 已經包含它。
 ```
 ...
 GLOBAL_REMOVE_IF_UNREFERENCED EFI_GUID gUefiLessonsPkgTokenSpaceGuid = {0x150cab53, 0xad47, 0x4385, {0xb5, 0xdd, 0xbc, 0xfc, 0x76, 0xba, 0xca, 0xf0}};
 ...
 ```
 
-It is kinda hard to unravel the preprocessor code like we used to, because of all the if/then/else guardian logic, but in the end we would just call `LibPcdGetEx32`/`LibPcdSetEx32S` functions with these arguments:
+這裡有不少 if/then/else 條件檢查，要像先前那樣逐步展開巨集比較費事。不過最後還是會用下列引數呼叫 `LibPcdGetEx32` 和 `LibPcdSetEx32S`。
 ```
 PcdGetEx32(gUefiLessonsPkgTokenSpaceGuid, PcdDynamicExInt32)
 -> LibPcdGetEx32 ((gUefiLessonsPkgTokenSpaceGuid), PcdTokenEx(gUefiLessonsPkgTokenSpaceGuid,PcdDynamicExInt32))
@@ -303,34 +303,34 @@ PcdSetEx32S(gUefiLessonsPkgTokenSpaceGuid, PcdDynamicExInt32, 0x77777777)
 -> LibPcdSetEx32S ( {0x150cab53, 0xad47, 0x4385, {0xb5, 0xdd, 0xbc, 0xfc, 0x76, 0xba, 0xca, 0xf0}}, 2939548594U, (0x77777777) )
 ```
 
-Now build our application and copy results to the shared disk. Again, in the case of DynamicEx PCD you can use the result of the package build, i.e. `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/PCDLesson/DEBUG/PCDLesson.efi` file.
+建置應用程式並將結果複製到共用磁碟。再次提醒，使用 DynamicEx PCD 時可以直接採用單獨建置 Package 的結果，也就是 `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/PCDLesson/DEBUG/PCDLesson.efi`。
 
-The behaviour is similar to the Dynamic PCD. For the first time you'll get initial PCD value:
+行為與 Dynamic PCD 類似。第一次執行時會讀到 PCD 的初始值。
 ```
 FS0:\> PCDLesson.efi
 ...
 PcdDynamicExInt32=0xBABEBABE
 PcdDynamicExInt32=0x77777777
 ```
-But since the program updates PCD, at the next launches it would start with the updated value:
+程式會更新 PCD，因此後續執行時會從更新後的值開始。
 ```
 FS0:\> PCDLesson.efi
 ...
 PcdDynamicExInt32=0x77777777
 PcdDynamicExInt32=0x77777777
 ```
-And QEMU re-launch takes things to the start.
+重新啟動 QEMU 後就會回到初始狀態。
 
-# Using Dynamic API functions to access Dynamic Ex PCDs
+# 使用 Dynamic API 存取 DynamicEx PCD
 
-It is important to notice that the `PcdGet32`/`PcdSet32S` functions are not specific Dynamic API functions. These functons are generic API that can be used with all types of PCD including the Dynamic Ex PCDs. For an example add this code to our application:
+特別注意，`PcdGet32` 和 `PcdSet32S` 是通用 API，可用於各類 PCD，包含 DynamicEx PCD。試著在應用程式中加入下列程式碼。
 ```
 Print(L"PcdDynamicExInt32=0x%x\n", PcdGet32(PcdDynamicExInt32));
 PcdSet32S(PcdDynamicExInt32, 0x88888888);
 Print(L"PcdDynamicExInt32=0x%x\n", PcdGet32(PcdDynamicExInt32));
 ```
 
-If you are interested how it works check `Build/OvmfX64/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/PCDLesson/DEBUG/AutoGen.h`:
+想了解運作方式，可以查看 `Build/OvmfX64/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/PCDLesson/DEBUG/AutoGen.h`。
 ```
 #define _PCD_TOKEN_gUefiLessonsPkgTokenSpaceGuid_PcdDynamicExInt32  2939548594U
 #define _PCD_TOKEN_PcdDynamicExInt32  _PCD_TOKEN_gUefiLessonsPkgTokenSpaceGuid_PcdDynamicExInt32
@@ -339,19 +339,19 @@ If you are interested how it works check `Build/OvmfX64/RELEASE_GCC5/X64/UefiLes
 #define _PCD_SET_MODE_32_PcdDynamicExInt32(Value)  LibPcdSetEx32(&gUefiLessonsPkgTokenSpaceGuid, _PCD_TOKEN_PcdDynamicExInt32, (Value))
 #define _PCD_SET_MODE_32_S_PcdDynamicExInt32(Value)  LibPcdSetEx32S(&gUefiLessonsPkgTokenSpaceGuid, _PCD_TOKEN_PcdDynamicExInt32, (Value))
 ```
-and remember `PcdGet32`/`PcdSet32S` definitions:
+再回顧 `PcdGet32` 和 `PcdSet32S` 的定義。
 ```
 #define PcdGet32(TokenName)  _PCD_GET_MODE_32_##TokenName
 #define PcdSet32S(TokenName, Value)  _PCD_SET_MODE_32_S_##TokenName    ((Value))
 ```
 
-The code can be unravelled like this:
+程式碼可以展開如下。
 ```
 PcdGet32(PcdDynamicExInt32) -> _PCD_GET_MODE_32_PcdDynamicExInt32 -> LibPcdGetEx32(&gUefiLessonsPkgTokenSpaceGuid, _PCD_TOKEN_PcdDynamicExInt32)
 PcdSet32S(PcdDynamicExInt32, 0x88888888) -> _PCD_SET_MODE_32_S_PcdDynamicExInt32 ((0x88888888)) -> LibPcdSetEx32S(&gUefiLessonsPkgTokenSpaceGuid, _PCD_TOKEN_PcdDynamicExInt32, (0x88888888))
 ```
 
-You can rebuild our application and verify that it still works:
+重新建置應用程式，確認仍能正常運作。
 ```
 FS0:\> PCDLesson.efi
 ...
@@ -363,18 +363,18 @@ PcdDynamicExInt32=0x88888888
 
 # `PCD_DYNAMIC_AS_DYNAMICEX`
 
-EDK2 has an easy way to change all the Dynamic PCDs to Dynamic Ex type. For that all you need to do is to ad a special define to the platform DSC file.
+EDK II 提供一種簡單的方式，能將所有 Dynamic PCD 轉為 DynamicEx。只需在 Platform 的 DSC 檔中加入一項特殊定義。
 
-To check it, add this code to the `OvmfPkg/OvmfPkgX64.dsc` file:
+將下列內容加入 `OvmfPkg/OvmfPkgX64.dsc` 來驗證。
 ```
 [Defines]
   ...
   PCD_DYNAMIC_AS_DYNAMICEX = TRUE
 ```
 
-When you'll rebuild OVMF, you could notice that setting this define will lead to significant ammount of recompilation.
+重新建置 OVMF 時，會發現加入這項定義後，需要重新編譯許多檔案。
 
-After the build check the PCD DB files:
+建置完成後查看 PCD 資料庫檔案。
 ```
 $ ./parse_pcd_db \
   --peidb "Build/OvmfX64/RELEASE_GCC5/X64/MdeModulePkg/Universal/PCD/Pei/Pcd/OUTPUT/PEIPcdDataBase.raw" \
@@ -698,9 +698,9 @@ DynamicEx GUID  = 93bb96af-b9f2-4eb8-9462e0ba74564236 [gUefiOvmfPkgTokenSpaceGui
 _____
 ```
 
-As we already now, we can use `PcdGet32`/`PcdSet32S` functions to access Dynamic Ex PCDs. So we don't need to change anything in our modules because of this transition.
+前面已經看過，`PcdGet32` 和 `PcdSet32S` 也能存取 DynamicEx PCD。因此轉換類型後，不必修改 Module。
 
-Look at the generated file `Build/OvmfX64/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/PCDLesson/DEBUG/AutoGen.h`:
+查看產生的 `Build/OvmfX64/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/PCDLesson/DEBUG/AutoGen.h`。
 ```
 #define _PCD_TOKEN_gUefiLessonsPkgTokenSpaceGuid_PcdDynamicInt32  1334991267U
 #define _PCD_TOKEN_PcdDynamicInt32  _PCD_TOKEN_gUefiLessonsPkgTokenSpaceGuid_PcdDynamicInt32
@@ -738,9 +738,9 @@ Look at the generated file `Build/OvmfX64/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLes
   )
 #define _PCD_TOKEN_EX_PcdDynamicExInt32(GuidPtr)   __PCD_PcdDynamicExInt32_ADDR_CMP(GuidPtr) ? __PCD_PcdDynamicExInt32_ADDR_CMP(GuidPtr) : __PCD_PcdDynamicExInt32_VAL_CMP(GuidPtr)
 ```
-Here you can see how both PCD defines in the end now call `LibPcdGetEx`/`LibPcdSetEx` functions.
+可以看到兩個 PCD 的巨集最後都會呼叫 `LibPcdGetEx` 和 `LibPcdSetEx`。
 
-You can verify that OVMF still boots and our application still works as expected:
+實際驗證 OVMF 是否仍能開機，以及應用程式是否如預期運作。
 ```
 FS0:\> PCDLesson.efi
 ...
@@ -754,14 +754,14 @@ PcdDynamicExInt32=0x88888888
 
 # `PCD_INFO_GENERATION`
 
-There is another interesting platform level PCD define - `PCD_INFO_GENERATION`. Add this setting to the `OvmfPkg/OvmfPkgX64.dsc` (and remove `PCD_DYNAMIC_AS_DYNAMICEX = TRUE`):
+另一項值得了解的 Platform 層級 PCD 設定是 `PCD_INFO_GENERATION`。把這項設定加入 `OvmfPkg/OvmfPkgX64.dsc`，同時移除 `PCD_DYNAMIC_AS_DYNAMICEX = TRUE`。
 ```
 [Defines]
   ...
   PCD_INFO_GENERATION = TRUE
 ```
 
-Recompile OVMF and check PCD DB files:
+重新編譯 OVMF 並檢查 PCD 資料庫檔案。
 ```
 $ ./parse_pcd_db \
     --peidb "Build/OvmfX64/RELEASE_GCC5/X64/MdeModulePkg/Universal/PCD/Pei/Pcd/OUTPUT/PEIPcdDataBase.raw" \
@@ -1093,23 +1093,23 @@ Value:
 _____
 ```
 
-Now every token has `TokenSpaceName`/`PcdName` fields. They are present because PCD Database now fills its `PcdNameTable` part that in the usual build is empty. With this information it is much easier to understand the databse content.
+現在每個 Token 都有 `TokenSpaceName` 和 `PcdName` 欄位。這是因為 PCD 資料庫填入了通常留空的 `PcdNameTable`。有了這些資訊，資料庫的內容就容易理解多了。
 
 # `DumpDynPcd`
 
-The `MdeModulePkg` contains an application to dump Dynamic PCD information at runtime - [https://github.com/tianocore/edk2/tree/master/MdeModulePkg/Application/DumpDynPcd](https://github.com/tianocore/edk2/tree/master/MdeModulePkg/Application/DumpDynPcd).
+`MdeModulePkg` 提供一個可以在執行時列出 Dynamic PCD 資訊的應用程式，原始碼見 [https://github.com/tianocore/edk2/tree/master/MdeModulePkg/Application/DumpDynPcd](https://github.com/tianocore/edk2/tree/master/MdeModulePkg/Application/DumpDynPcd)。
 
-To build it use this command:
+使用下列指令建置。
 ```
 $ build --platform=MdeModulePkg/MdeModulePkg.dsc --module=MdeModulePkg/Application/DumpDynPcd/DumpDynPcd.inf --arch=X64 --buildtarget=RELEASE --tagname=GCC5
 ```
 
-Copy result to the shared disk:
+將結果複製到共用磁碟。
 ```
 $ cp Build/MdeModule/RELEASE_GCC5/X64/DumpDynPcd.efi ~/UEFI_disk/
 ```
 
-If you'll execute this program under UEFI shell, you'll get the output similar to the one that we get from the `parse_pcd_db` program:
+在 UEFI Shell 下執行，輸出與 `parse_pcd_db` 的結果類似。
 ```
 FS0:\> DumpDynPcd.efi
 Current system SKU ID: 0x0
@@ -1242,7 +1242,7 @@ A1AFF049-FDEB-442A-B320-13AB4CB72BBC
   Token = 0xAF35F3B2 - Type = UINT32:DYNAMICEX  - Size = 0x4 - Value = 0xBABEBABE
 ```
 
-If the platfrom was generated with the `PCD_INFO_GENERATION = TRUE` define, this program would also display PCD name information:
+如果建置 Platform 時設定了 `PCD_INFO_GENERATION = TRUE`，程式也會顯示 PCD 名稱。
 ```
 FS0:\> DumpDynPcd.efi
 Current system SKU ID: 0x0
@@ -1375,7 +1375,7 @@ gUefiLessonsPkgTokenSpaceGuid.PcdDynamicExInt32
   Token = 0xAF35F3B2 - Type = UINT32:DYNAMICEX  - Size = 0x4 - Value = 0xBABEBABE
 ```
 
-In this case it is also possible to access individual PCDs by name:
+這時還可以依名稱查詢個別 PCD。
 ```
 FS0:\> DumpDynPcd.efi gUefiLessonsPkgTokenSpaceGuid.PcdDynamicExInt32
 Current system SKU ID: 0x0
@@ -1384,9 +1384,9 @@ gUefiLessonsPkgTokenSpaceGuid.PcdDynamicExInt32
   Token = 0xAF35F3B2 - Type = UINT32:DYNAMICEX  - Size = 0x4 - Value = 0xBABEBABE
 ```
 
-# Summary
+# 小結
 
-Here are all the PCD functions. You can find their definition in the [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PcdLib.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PcdLib.h):
+以下列出各種 PCD 函式，定義見 [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PcdLib.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PcdLib.h)。
 ```
 FixedPcdGetBool (TokenName)
 FixedPcdGet8    (TokenName)
@@ -1431,16 +1431,16 @@ PcdGetExPtr     (Guid, TokenName)        PcdSetExPtrS    (Guid, TokenName, SizeO
 PcdGetExSize    (Guid, TokenName)
 ```
 
-Summary table:
+各類 PCD 的對照如下。
 
 |               | Fixed at build                    | Feature Flag                      | Patchable                          | Dynamic                                                      | DynamicEx                                                          |
 |---------------|-----------------------------------|-----------------------------------|------------------------------------|--------------------------------------------------------------|--------------------------------------------------------------------|
-| .dec section: | [PcdsFixedAtBuild]                | [PcdsFeatureFlag]                 | [PcdsPatchableInModule]            | [PcdsDynamic]                                                | [PcdsDynamicEx]                                                    |
-| .dsc section: | [PcdsFixedAtBuild]                | [PcdsFeatureFlag]                 | [PcdsPatchableInModule]            | [PcdsDynamicDefault]<br>[PcdsDynamicHii]<br>[PcdsDynamicVpd] | [PcdsDynamicExDefault]<br>[PcdsDynamicExHii]<br>[PcdsDynamicExVpd] |
-| .inf section: | [FixedPcd]<br>[Pcd]               | [FeaturePcd]<br>[Pcd]             | [PatchPcd]<br>[Pcd]                | [Pcd]                                                        | [PcdEx]                                                            |
-| Get:          | `PcdGet<Type>`<br>`FixedPcdGet<Type>` | `PcdGetBool`<br>`FeaturePcdGet`       | `PcdGet<Type>`<br>`PatchPcdGet<Type>`  | `PcdGet<Type>`                                                 | `PcdGet<Type>`<br>`PcdGetEx<Type>`                                     |
-| Set:          | -                                 | -                                 | `PcdSet<Type>S`<br>`PatchPcdSet<Type>` | `PcdSet<Type>S`                                                | `PcdSet<Type>S`<br>`PcdSetEx<Type>S`                                   |
-| Scope:        | Every module have its own copy | Every module have its own copy | Every module have its own copy  | Global for<br>platform                                       | Global for<br>platform                                             |
+| .dec 區段 | [PcdsFixedAtBuild]                | [PcdsFeatureFlag]                 | [PcdsPatchableInModule]            | [PcdsDynamic]                                                | [PcdsDynamicEx]                                                    |
+| .dsc 區段 | [PcdsFixedAtBuild]                | [PcdsFeatureFlag]                 | [PcdsPatchableInModule]            | [PcdsDynamicDefault]<br>[PcdsDynamicHii]<br>[PcdsDynamicVpd] | [PcdsDynamicExDefault]<br>[PcdsDynamicExHii]<br>[PcdsDynamicExVpd] |
+| .inf 區段 | [FixedPcd]<br>[Pcd]               | [FeaturePcd]<br>[Pcd]             | [PatchPcd]<br>[Pcd]                | [Pcd]                                                        | [PcdEx]                                                            |
+| 讀取          | `PcdGet<Type>`<br>`FixedPcdGet<Type>` | `PcdGetBool`<br>`FeaturePcdGet`       | `PcdGet<Type>`<br>`PatchPcdGet<Type>`  | `PcdGet<Type>`                                                 | `PcdGet<Type>`<br>`PcdGetEx<Type>`                                     |
+| 寫入          | -                                 | -                                 | `PcdSet<Type>S`<br>`PatchPcdSet<Type>` | `PcdSet<Type>S`                                                | `PcdSet<Type>S`<br>`PcdSetEx<Type>S`                                   |
+| 適用範圍 | 每個 Module 各有一份 | 每個 Module 各有一份 | 每個 Module 各有一份 | 整個 Platform 共用 | 整個 Platform 共用 |
 
 
 \<Type\> = 8|16|32|64|Bool|Ptr

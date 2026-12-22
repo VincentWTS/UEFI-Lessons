@@ -1,4 +1,4 @@
-In previous lesson we've developed an app that showed us current boot options:
+上一課寫的應用程式會列出目前的開機選項。
 ```
 FS0:\> ShowBootVariables.efi
 Boot0000
@@ -22,16 +22,16 @@ UEFI PXEv4 (MAC:525400123456)
 PciRoot(0x0)/Pci(0x3,0x0)/MAC(525400123456,0x1)/IPv4(0.0.0.0)
 ```
 
-If you want to know information about the printed GUIDs here it is:
+以下說明輸出中的 GUID 分別代表什麼。
 - `FILE_GUID = 7C04A583-9E3E-4f1c-AD65-E05268D0B4D1 # gUefiShellFileGuid`
 https://github.com/tianocore/edk2/blob/master/ShellPkg/Application/Shell/Shell.inf
-- `FILE_GUID = 462CAA21-7614-4503-836E-8AB6F4662331` - UiApp module is driver for BDS phase
+- `FILE_GUID = 462CAA21-7614-4503-836E-8AB6F4662331` 對應到 BDS 階段使用的 UiApp Module。
 https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Application/UiApp/UiApp.inf
 
-As for the `7CB8BDC9-F8EB-4F34-AAEA-3EE4AF6516A1` it is a GUID for the firmware volume in our OVMF image.
+至於 `7CB8BDC9-F8EB-4F34-AAEA-3EE4AF6516A1`，則是 OVMF 映像檔中一個 Firmware Volume 的 GUID。
 https://github.com/tianocore/edk2/blob/master/OvmfPkg/OvmfPkgX64.fdf
 
-This *.fdf file lists what drivers/apps are placed in every volume in the image (this includes volumes for SEC, PEI or DXE stages): 
+這份 *.fdf 檔案列出映像檔中每個 Firmware Volume 包含哪些 Driver 和應用程式，涵蓋 SEC、PEI 和 DXE 等階段。
 ```
 ...
 
@@ -62,13 +62,13 @@ INF  ShellPkg/Application/Shell/Shell.inf          <--- this apps are placed in 
 INF  MdeModulePkg/Application/UiApp/UiApp.inf
 ```
 
-For the complete edk2 FDF file specification look at the https://edk2-docs.gitbook.io/edk-ii-fdf-specification/
+完整的 edk2 FDF 規格請參閱 https://edk2-docs.gitbook.io/edk-ii-fdf-specification/
 
-If you look at the https://github.com/tianocore/edk2/blob/master/ShellPkg/Application/Shell/Shell.inf you'll see that EFI Shell is a simple `UEFI_APPLICATION`. We've developed a lot of those in these lessons, so let's try to add one of our apps to boot options.
+查看 https://github.com/tianocore/edk2/blob/master/ShellPkg/Application/Shell/Shell.inf 就會發現，EFI Shell 只是個普通的 `UEFI_APPLICATION`。前幾課已經寫過不少這類程式，這次就選一個加入開機選項。
 
-We will try to add our `HelloWorld` application to the boot options. We will look at how Shell app is included and try to do the same.
+我們要把 `HelloWorld` 應用程式加入開機選項。先看看 Shell 是怎麼加入的，再照著做。
 
-First we need to add our app to OVMF image. So let's add `UefiLessonsPkg/HelloWorld/HelloWorld.inf` to the `[FV.DXEFV]` section next to `INF  ShellPkg/Application/Shell/Shell.inf` in a `OvmfPkg/OvmfPkgX64.fdf b/OvmfPkg/OvmfPkgX64.fdf` we've already discussed.
+先將應用程式加入 OVMF 映像檔。在前面提到的 `OvmfPkg/OvmfPkgX64.fdf` 中，將 `UefiLessonsPkg/HelloWorld/HelloWorld.inf` 加到 `[FV.DXEFV]` 區段，放在 `INF  ShellPkg/Application/Shell/Shell.inf` 旁邊。
 
 ```
 [FV.DXEFV]
@@ -83,7 +83,7 @@ FvAlignment        = 16
 ...
 ```
 
-If we try to build OVMF now we would get:
+現在試著建置 OVMF，會得到以下結果。
 ```
 $ build --platform=OvmfPkg/OvmfPkgX64.dsc --arch=X64 --buildtarget=RELEASE --tagname=GCC5
 ...
@@ -92,7 +92,7 @@ build.py...
 ...
 ```
 
-Ok, so we need to add information to the `OvmfPkg/OvmfPkgX64.dsc` file. If you look at this file, you'll see that `ShellPkg/Application/Shell/Shell.inf` is listed under `[Components]` section. We've already used it in our first lesson when we've tried to compile our app without package. Add `UefiLessonsPkg/HelloWorld/HelloWorld.inf` next to the Shell INF file.
+看來還需要修改 `OvmfPkg/OvmfPkgX64.dsc`。開啟後會看到 `ShellPkg/Application/Shell/Shell.inf` 列在 `[Components]` 區段。第一課嘗試在沒有自建 Package 的情況下編譯應用程式時，就用過這個區段。把 `UefiLessonsPkg/HelloWorld/HelloWorld.inf` 加在 Shell 的 INF 檔旁邊。
 ```
 [Components]
   ...
@@ -102,16 +102,16 @@ Ok, so we need to add information to the `OvmfPkg/OvmfPkgX64.dsc` file. If you l
 + UefiLessonsPkg/HelloWorld/HelloWorld.inf
   ...
 ```
-Shell.inf file has some information inside the brackets `{...}`. Don't mind it, we don't need such info for our simple `HelloWorld.inf`.
+Shell.inf 後面的 `{...}` 內還有一些設定。先略過即可，簡單的 `HelloWorld.inf` 用不到這些設定。
 
 
-Now we can compile OVMF without errors:
+現在就能順利編譯 OVMF。
 ```
 $ build --platform=OvmfPkg/OvmfPkgX64.dsc --arch=X64 --buildtarget=RELEASE --tagname=GCC5
 ```
-Our `HelloWorld` app would be compiled and embedded in the OVMF image but unfortunately in wouldn't be listed in a boot options.
+`HelloWorld` 已經編譯好並嵌入 OVMF 映像檔，不過還沒出現在開機選項裡。
 
-When we used our `ShowBootVariables.efi` app we saw that UEFI shell boot option had a description `EFI Internal Shell`. Let's try search for that in a edk2 codebase:
+先前執行 `ShowBootVariables.efi` 時，UEFI Shell 開機選項的說明是 `EFI Internal Shell`。試著在 edk2 原始碼中搜尋這段文字。
 ```
 $ grep "EFI Internal Shell" -r ./ --exclude=Build
 ./ArmVirtPkg/Library/PlatformBootManagerLib/PlatformBm.c:    &gUefiShellFileGuid, L"EFI Internal Shell", LOAD_OPTION_ACTIVE
@@ -120,7 +120,7 @@ $ grep "EFI Internal Shell" -r ./ --exclude=Build
 ./OvmfPkg/Library/PlatformBootManagerLibGrub/BdsPlatform.c:    &gUefiShellFileGuid, L"EFI Internal Shell", LOAD_OPTION_ACTIVE
 ```
 
-For our case we're interested in a `./OvmfPkg/Library/PlatformBootManagerLib/BdsPlatform.c` file:
+這裡要看的是 `./OvmfPkg/Library/PlatformBootManagerLib/BdsPlatform.c`。
 ```
 VOID
 EFIAPI
@@ -139,7 +139,7 @@ PlatformBootManagerAfterConsole (
   ...
 }
 ```
-If you grep for a `gUefiShellFileGuid`:
+用 grep 搜尋 `gUefiShellFileGuid`。
 ```
 ./OvmfPkg/Library/PlatformBootManagerLib/BdsPlatform.c:    &gUefiShellFileGuid, L"EFI Internal Shell", LOAD_OPTION_ACTIVE
 ./OvmfPkg/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf:  gUefiShellFileGuid
@@ -147,9 +147,9 @@ If you grep for a `gUefiShellFileGuid`:
 ./ShellPkg/ShellPkg.dec:  gUefiShellFileGuid              = {0x7c04a583, 0x9e3e, 0x4f1c, {0xad, 0x65, 0xe0, 0x52, 0x68, 0xd0, 0xb4, 0xd1}}
 ```
 
-Ok it looks like we need to create a `UefiLessonsPkg/UefiLessonsPkg.dec` file with something like `gHelloWorldFileGuid` with a value equal to the one that is listed in a `UefiLessonsPkg/HelloWorld/HelloWorld.inf` file.
+看來要建立 `UefiLessonsPkg/UefiLessonsPkg.dec`，並定義一個名稱如 `gHelloWorldFileGuid` 的 GUID，其值必須與 `UefiLessonsPkg/HelloWorld/HelloWorld.inf` 中列出的相同。
 
-Let's do it:
+實際寫法如下。
 ```
 [Defines]
   DEC_SPECIFICATION              = 0x00010005
@@ -162,16 +162,16 @@ Let's do it:
   gHelloWorldFileGuid            = {0x2e55fa38, 0xf148, 0x42d3, {0xaf, 0x90, 0x1b, 0xe2, 0x47, 0x32, 0x3e, 0x30}}
 
 ```
-EDK2 Package Declaration (DEC) File Format Specification can be found at link https://edk2-docs.gitbook.io/edk-ii-dec-specification/
+EDK2 Package Declaration (DEC) File Format Specification 請參閱 https://edk2-docs.gitbook.io/edk-ii-dec-specification/
 
-Let's add our GUID to the `OvmfPkg/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf` file
+將這個 GUID 加入 `OvmfPkg/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf`。
 ```
 [Guids]
  ...
   gUefiShellFileGuid
 + gHelloWorldFileGuid
 ```
-So we could use it in a `OvmfPkg/Library/PlatformBootManagerLib/BdsPlatform.c` file:
+這樣就能在 `OvmfPkg/Library/PlatformBootManagerLib/BdsPlatform.c` 使用它。
 ```
 VOID
 EFIAPI
@@ -197,7 +197,7 @@ PlatformBootManagerAfterConsole (
 }
 ```
 
-If we try to build OVMF now we would get an error:
+現在建置 OVMF 會發生錯誤。
 ```
 $ build --platform=OvmfPkg/OvmfPkgX64.dsc --arch=X64 --buildtarget=RELEASE --tagname=GCC5
 ...
@@ -212,7 +212,7 @@ build.py...
         /home/kostr/tiano/edk2/ShellPkg/ShellPkg.dec
 ...
 ```
-To correct in we need our newly created `UefiLessonsPkg/UefiLessonsPkg.dec` to the `OvmfPkg/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf`:
+要排除錯誤，請將剛建立的 `UefiLessonsPkg/UefiLessonsPkg.dec` 加入 `OvmfPkg/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf`。
 ```
 [Packages]
   ...
@@ -220,9 +220,9 @@ To correct in we need our newly created `UefiLessonsPkg/UefiLessonsPkg.dec` to t
   UefiLessonsPkg/UefiLessonsPkg.dec
 ```
 
-Finally we can successfully build OVMF. Let's run it and test our newly created boot option.
+終於可以成功建置 OVMF 了。接著執行並測試新的開機選項。
 
-Execute QEMU launch as usual. Now if you'll execute our `ShowBootVariables.efi` app you would get:
+照平常的方式啟動 QEMU，再執行 `ShowBootVariables.efi`，會得到以下結果。
 ```
 FS0:\> ShowBootVariables.efi
 Boot0000
@@ -250,9 +250,9 @@ UEFI PXEv4 (MAC:525400123456)
 PciRoot(0x0)/Pci(0x3,0x0)/MAC(525400123456,0x1)/IPv4(0.0.0.0)
 ```
 
-Hooraay! Our boot option is present in the system.
+成功了！系統已列出我們新增的開機選項。
 
-UEFI shell has a command `bcfg` to print boot variables. You can check that the data from our app is correct, if you execute `bcfg boot dump`:
+UEFI Shell 提供 `bcfg` 指令來列出開機變數。執行 `bcfg boot dump` 即可核對應用程式輸出的資料。
 ```
 Shell> bcfg boot dump
 Option: 00. Variable: Boot0000
@@ -281,6 +281,6 @@ Option: 05. Variable: Boot0005
   Optional- Y
 ```
 
-Just in case I've placed `Ovmf.diff` in this lesson folder that shows all the necessary changes.
+本課目錄中也附上了 `Ovmf.diff`，列出所有必要的修改。
 
 

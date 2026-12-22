@@ -1,11 +1,11 @@
-Let's try to get information from one of the system tables that we've discovered.
+從上一課找到的系統資料表中選一個，試著讀取其中的資訊。
 
-You can find the most recent version of the "System Management BIOS (SMBIOS) Reference Specification" on the DMTF site https://www.dmtf.org/dsp/DSP0134
-For example now 3.4.0 is the most recent version https://www.dmtf.org/sites/default/files/standards/documents/DSP0134_3.4.0.pdf
+最新版的《System Management BIOS (SMBIOS) Reference Specification》可在 DMTF 網站找到，請參閱 https://www.dmtf.org/dsp/DSP0134
+原文撰寫時的最新版為 3.4.0，見 https://www.dmtf.org/sites/default/files/standards/documents/DSP0134_3.4.0.pdf
 
-From the previous lesson we now, that SMBIOS table is declared under `gEfiSmbiosTableGuid`.
+上一課提到，SMBIOS 資料表以 `gEfiSmbiosTableGuid` 識別。
 
-Let's create an app, that would print the address of this table.
+建立一個應用程式，印出這個資料表的位址。
 ```
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
@@ -28,7 +28,7 @@ UefiMain (
 }
 ```
 
-In this code we've used `CompareGuid` function from the https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/BaseMemoryLib.h:
+這段程式碼使用了 `CompareGuid` 函式，宣告見 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/BaseMemoryLib.h
 ```
 /**
   Compares two GUIDs.
@@ -49,22 +49,22 @@ CompareGuid (
   );
 ```
 
-Don't forget to add:
+別忘了加入下列內容。
 ```
 [Guids]
   gEfiSmbiosTableGuid
 ```
-to app *inf file.
+請將它放在應用程式的 *.inf 檔案中。
 
-Let's build our app and execute it under OVMF:
+建置應用程式並在 OVMF 下執行。
 ```
 FS0:\> SmbiosInfo.efi
 SMBIOS table is placed at 7941000
 ```
 
-# Get SMBIOS tables with `dmem`
+# 用 `dmem` 讀取 SMBIOS 資料表
 
-UEFI shell has a command `dmem` for memory dump:
+UEFI Shell 提供 `dmem` 指令來顯示記憶體內容。
 ```
 FS0:\> dmem -? -b
 Displays the contents of system or device memory.
@@ -98,7 +98,7 @@ EXAMPLES:
     Shell> dmem 1af3088 16 -MMIO
 ```
 
-Let's use it to print 0x30 bytes from the 0x7941000 address that we count as a SMBIOS table pointer.
+用它從剛才取得的 SMBIOS 資料表位址 0x7941000 開始，印出 0x30 個位元組。
 ```
 FS0:\> dmem 7941000 30
 Memory Address 0000000007941000 30 Bytes
@@ -107,11 +107,11 @@ Memory Address 0000000007941000 30 Bytes
   07941020: AF AF AF AF AF AF AF AF-AF AF AF AF AF AF AF AF  *................*
 ```
 
-If you look at SMBIOS specification for SMBIOS Entry Point structure you'll see, that `_SM_` and `_DMI_` are predefined values in this structure.
+查閱 SMBIOS 規格中的 SMBIOS Entry Point 結構，會發現 `_SM_` 和 `_DMI_` 都是結構中的預定值。
 
 ![SMBIOS_entry_structure](SMBIOS_entry_structure.png?raw=true "SMBIOS_entry_structure")
 
-You can find definition for the structure itself in edk2 under https://github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/SmBios.h
+edk2 的結構定義見 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/SmBios.h
 ```
 typedef struct {
   UINT8   AnchorString[4];
@@ -131,13 +131,13 @@ typedef struct {
 } SMBIOS_TABLE_ENTRY_POINT;
 ```
 
-If you calculate offsets for different fields you can parse memory dump:
+計算各欄位的位移量，就能解讀這段記憶體內容。
 
 ![SMBIOS_entry_structure_dump](SMBIOS_entry_structure_dump.png?raw=true "SMBIOS_entry_structure_dump")
 
-System has 9 SMBIOS structures placed from 0x07940000 to (0x07940000+0x191).
+系統共有 9 個 SMBIOS 結構，起始位址為 0x07940000，總長度為 0x191 位元組。
 
-Now when we know address for SMBIOS structures, we can dump them as well.
+知道 SMBIOS 結構的位址後，也可以把它們的內容印出來。
 ```
 FS0:\> dmem 07940000 191
 Memory Address 0000000007940000 191 Bytes
@@ -169,11 +169,11 @@ Memory Address 0000000007940000 191 Bytes
   07940190: 00                                               *.*
 ```
 
-# Use EFI_SMBIOS_PROTOCOL to parse SMBIOS data
+# 使用 EFI_SMBIOS_PROTOCOL 解析 SMBIOS 資料
 
-We can use direct pointer arithmetics to parse SMBIOS tables, but that would be very tedious.
+直接用指標運算也能解析 SMBIOS 資料表，但過程相當繁瑣。
 
-Luckily UEFI PI specification defines a `EFI_SMBIOS_PROTOCOL`, that we can use to get SMBIOS data.
+好在 UEFI PI 規格定義了 `EFI_SMBIOS_PROTOCOL`，方便我們取得 SMBIOS 資料。
 
 ```
 EFI_SMBIOS_PROTOCOL
@@ -206,7 +206,7 @@ produces this protocol is responsible for creating the SMBIOS data tables and in
 to the tables in the EFI System Configuration Table.
 ```
 
-Right now we are interested in SMBIOS table parsing, so we need to utilize `GetNext` function:
+這次要逐一解析 SMBIOS 資料表，會用到 `GetNext` 函式。
 ```
 EFI_SMBIOS_PROTOCOL.GetNext()
 
@@ -249,7 +249,7 @@ EFI_SUCCESS 	.SMBIOS record information was successfully returned in Record.
 EFI_NOT_FOUND 	The SMBIOS record with SmbiosHandle was the last available record.
 ```
 
-First let's get this protocol in our app.
+先在應用程式裡取得這個 Protocol。
 ```
 EFI_SMBIOS_PROTOCOL* SmbiosProtocol;
 EFI_STATUS Status = gBS->LocateProtocol (
@@ -261,17 +261,17 @@ if (EFI_ERROR (Status)) {
   return Status;
 }
 ```
-To use it we need to add include to our app https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/Smbios.h:
+需要引入以下標頭檔，內容見 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/Smbios.h
 ```
 #include <Protocol/Smbios.h>
 ```
-And add protocol guid to our *.inf file:
+並在 *.inf 檔加入 Protocol GUID。
 ```
 [Protocols]
   gEfiSmbiosProtocolGuid
 ```
 
-Now let's try to get SMBIOS tables. We would be using `SMBIOS_HANDLE_PI_RESERVED` as `EFI_SMBIOS_HANDLE` in protocol calls. You can find explanation in https://github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/SmBios.h:
+接著試著取得 SMBIOS 資料表。第一次呼叫 Protocol 函式時，使用 `SMBIOS_HANDLE_PI_RESERVED` 作為 `EFI_SMBIOS_HANDLE` 的初始值。說明見 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/SmBios.h
 ```
 ///
 /// Reference SMBIOS 2.7, chapter 6.1.2.
@@ -282,7 +282,7 @@ Now let's try to get SMBIOS tables. We would be using `SMBIOS_HANDLE_PI_RESERVED
 #define SMBIOS_HANDLE_PI_RESERVED 0xFFFE
 ```
 
-Also before we start writing code look at the definition of `EFI_SMBIOS_TABLE_HEADER` structure, that we would receive on `GetNext` calls.
+動手寫程式前，先看看 `EFI_SMBIOS_TABLE_HEADER` 的結構定義，這是呼叫 `GetNext` 時會取得的標頭。
 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/Smbios.h
 ```
 typedef SMBIOS_STRUCTURE    EFI_SMBIOS_TABLE_HEADER;
@@ -299,7 +299,7 @@ typedef struct {
 } SMBIOS_STRUCTURE;
 ```
 
-Now we are ready to write some code. Write a code to print all types of Smbios tables that are present in the system:
+準備好了。先寫一段程式碼，印出系統中所有 SMBIOS 資料表的類型。
 ```
 EFI_SMBIOS_HANDLE SmbiosHandle = SMBIOS_HANDLE_PI_RESERVED;
 EFI_SMBIOS_TABLE_HEADER* Record;
@@ -318,7 +318,7 @@ while (!EFI_ERROR(Status)) {
 }
 ```
 
-If you build our app and test it under OVMF you would get:
+建置後在 OVMF 下測試，結果如下。
 ```
 SMBIOS table is placed at 7941000
 SMBIOS Type 1
@@ -331,9 +331,9 @@ SMBIOS Type 32
 SMBIOS Type 0
 ```
 
-Ok, now let's write code that can parse information in these tables.
+接著撰寫解析這些資料表的程式碼。
 
-Let's start with Type 0 table. edk2 has a structure description at https://github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/SmBios.h:
+先從 Type 0 開始。edk2 的結構定義見 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/SmBios.h
 ```
 ///
 /// BIOS Information (Type 0).
@@ -358,9 +358,9 @@ typedef struct {
 } SMBIOS_TABLE_TYPE0;
 ```
 
-In this structure `SMBIOS_STRUCTURE Hdr` is a mandatory field that is the same as `EFI_SMBIOS_TABLE_HEADER` that we receive from our protocol function call.
+結構中的 `SMBIOS_STRUCTURE Hdr` 是必要欄位，與呼叫 Protocol 函式取得的 `EFI_SMBIOS_TABLE_HEADER` 相同。
 
-Also `SMBIOS_TABLE_STRING` is just an UINT8 value that defines a string number in an ASCII string array that is placed directly after the structure.
+`SMBIOS_TABLE_STRING` 其實是個 UINT8，代表字串編號。對應的 ASCII 字串陣列緊接在結構之後。
 
 ```
 ///
@@ -377,7 +377,7 @@ Also `SMBIOS_TABLE_STRING` is just an UINT8 value that defines a string number i
 typedef UINT8 SMBIOS_TABLE_STRING;
 ```
 
-So let's write a simple function that returns actual ASCII string from a `EFI_SMBIOS_TABLE_HEADER*` and a string number:
+寫一個簡單的函式，傳入 `EFI_SMBIOS_TABLE_HEADER*` 和字串編號，就能取得實際的 ASCII 字串。
 ```
 CHAR8* GetRecordString(EFI_SMBIOS_TABLE_HEADER* Record, UINTN number)
 {
@@ -393,7 +393,7 @@ CHAR8* GetRecordString(EFI_SMBIOS_TABLE_HEADER* Record, UINTN number)
   return String;
 }
 ```
-Here we've used `AsciiStrSize` function that is defined in https://github.com/tianocore/edk2/blob/master/MdePkg/Library/BaseLib/String.c file.
+這裡用到 `AsciiStrSize` 函式，定義見 https://github.com/tianocore/edk2/blob/master/MdePkg/Library/BaseLib/String.c
 ```
 /**
   Returns the size of a Null-terminated ASCII string in bytes, including the
@@ -414,7 +414,7 @@ AsciiStrSize (
   )
 ```
 
-Now we have everything to write actual parsing code in our `while` loop:
+現在可以在 `while` 迴圈裡加入實際的解析程式碼。
 
 ```
 while (!EFI_ERROR(Status)) {
@@ -441,10 +441,10 @@ while (!EFI_ERROR(Status)) {
                                    NULL);
 }
 ```
-To print ASCII strings here we've used `%a` format code (https://github.com/tianocore/edk/blob/master/Foundation/Library/Pei/PeiLib/Print/Print.c).
+這裡用 `%a` 格式印出 ASCII 字串（<https://github.com/tianocore/edk/blob/master/Foundation/Library/Pei/PeiLib/Print/Print.c>）。
 
 
-If you build and execute our app under OVMF you would get:
+建置後在 OVMF 下執行，結果如下。
 ```
 FS0:\> SmbiosInfo.efi
 SMBIOS table is placed at 7941000
@@ -472,11 +472,11 @@ SMBIOS Type 0
         SystemBiosMinorRelease=0x0
 ```
 
-If you look closely at `dmem` dump from earlier, you'll see that these are the exact strings that were actually present in memory.
+仔細比對先前 `dmem` 顯示的記憶體內容，就會看到完全相同的字串。
 
-We can easily to add code to parse other SMBIOS tables.
+沿用相同的方法，就能加入解析其他 SMBIOS 資料表的程式碼。
 
-For example here is some parsing code for table type 1 structure:
+以下示範如何解析 Type 1 結構。
 ```
 case EFI_SMBIOS_TYPE_SYSTEM_INFORMATION: {
   SMBIOS_TABLE_TYPE1* Type1Record = (SMBIOS_TABLE_TYPE1*) Record;
@@ -491,7 +491,7 @@ case EFI_SMBIOS_TYPE_SYSTEM_INFORMATION: {
   break;
 }
 ```
-Structure itself is:
+結構本身的定義如下。
 ```
 typedef struct {
   SMBIOS_STRUCTURE        Hdr;
@@ -506,7 +506,7 @@ typedef struct {
 } SMBIOS_TABLE_TYPE1;
 ```
 
-Build and execute:
+建置並執行。
 ```
 FS0:\> SmbiosInfo.efi
 SMBIOS table is placed at 7941000
@@ -541,21 +541,21 @@ SMBIOS Type 0
         SystemBiosMinorRelease=0x0
 ```
 
-As you remember the same information that is present in these SMBIOS tables is present in the main BIOS menu:
+還記得嗎？這些 SMBIOS 資料表中的資訊也會出現在 BIOS 主選單。
 
 ![BIOS_menu](BIOS_menu.png?raw=true "BIOS_menu")
 
-And in case you wonder where OVMF defines all these information for its SMBIOS structures, checkout https://github.com/tianocore/edk2/blob/master/OvmfPkg/SmbiosPlatformDxe/SmbiosPlatformDxe.c and implementation of a `EFI_SMBIOS_PROTOCOL` is placed here https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/SmbiosDxe/SmbiosDxe.c
+想知道 OVMF 在哪裡設定這些 SMBIOS 結構的內容，可查看 <https://github.com/tianocore/edk2/blob/master/OvmfPkg/SmbiosPlatformDxe/SmbiosPlatformDxe.c>，而 `EFI_SMBIOS_PROTOCOL` 的實作則位於 https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/SmbiosDxe/SmbiosDxe.c
 
-# `smbiosview` command
+# `smbiosview` 指令
 
-We can use `EFI_SMBIOS_PROTOCOL` to parse SMBIOS table information, but actually if you just want to see SMBIOS information there is a better option.
+我們可以用 `EFI_SMBIOS_PROTOCOL` 解析 SMBIOS 資料表。如果只想查看 SMBIOS 資訊，還有更方便的方式。
 
-UEFI shell has a `smbiosview` command that does exactly what we need.
+UEFI Shell 的 `smbiosview` 指令正好能滿足這個需求。
 
-You can checkout sources for this command here: https://github.com/tianocore/edk2/tree/master/ShellPkg/Library/UefiShellDebug1CommandsLib/SmbiosView
+指令的原始碼見 https://github.com/tianocore/edk2/tree/master/ShellPkg/Library/UefiShellDebug1CommandsLib/SmbiosView
 
-First checkout help for this command:
+先查看指令的使用說明。
 ```
 FS0:\> smbiosview -?
 Displays SMBIOS information.
@@ -627,7 +627,7 @@ NOTES:
        /? --------  Show help
 ```
 
-Try to dump one of the structures that we've tried to parse manually:
+試著列出剛才手動解析過的其中一個結構。
 ```
 FS0:\> smbiosview -t 0
 SMBIOS Entry Point Structure:
@@ -685,12 +685,12 @@ SystemBiosMinorRelease: 0
 EmbeddedControllerFirmwareMajorRelease: 255
 EmbeddedControllerFirmwareMinorRelease: 255
 ```
-As you can see it is all the same info that we've received using `EFI_SMBIOS_PROTOCOL`.
+可以看到，內容與使用 `EFI_SMBIOS_PROTOCOL` 取得的資訊相同。
 
-You can use this command to see what is inside all of the SMBIOS structures using:
+若要查看所有 SMBIOS 結構的內容，請執行下列指令。
 ```
 FS0:\> smbiosview -b
 ...
 ```
 
-The output is too big to paste here, so check it out yourself!
+輸出太長，這裡就不全部貼出了。請自己試試看！

@@ -1,28 +1,28 @@
-The Platform Configuration Database (PCD) is a database that contains a variety of current platform settings or directives that can be accessed by a driver or application.
+Platform Configuration Database（PCD）儲存目前 Platform 的各項設定與指示，供 Driver 或應用程式存取。
 
-You can checkout edk2 specification https://edk2-docs.gitbook.io/edk-ii-pcd-specification/ or https://www.intel.com/content/dam/www/public/us/en/documents/white-papers/edkii-platform-config-database-entries-paper.pdf for more explanation on PCD.
+想進一步了解 PCD，可參閱 edk2 規格 https://edk2-docs.gitbook.io/edk-ii-pcd-specification/ 或 Intel 的說明 https://www.intel.com/content/dam/www/public/us/en/documents/white-papers/edkii-platform-config-database-entries-paper.pdf
 
-PCD entry is also called PCD, so we will use this term further.
+PCD 裡的每一筆項目也稱為 PCD，以下沿用這個稱呼。
 
-The PCD entry is defined in a DEC file in a format:
+在 DEC 檔中定義 PCD 的格式如下。
 ```
 <TokenSpaceGuidCName>.<PcdCName>|<DefaultValue>|<DatumType>|<Token>
 ```
-`<TokenSpaceGuidCName>` is a GUID value, `<Token>` is a 32-bit value. Together they are used to uniqely identify PCD.
+`<TokenSpaceGuidCName>` 代表 GUID，`<Token>` 是 32 位元數值。兩者合起來就能唯一識別一個 PCD。
 
-First let's declare a Token Space that would contain all our PCDs.
-Usually in is defined as a `g<PackageName>TokenSpaceGuid`, so add this to our `UefiLessonsPkg/UefiLessonsPkg.dec`:
+先宣告一個 Token Space，容納我們所有的 PCD。
+通常會命名為 `g<PackageName>TokenSpaceGuid`。將下列內容加入 `UefiLessonsPkg/UefiLessonsPkg.dec`。
 ```
 [Guids]
   ...
   gUefiLessonsPkgTokenSpaceGuid = {0x150cab53, 0xad47, 0x4385, {0xb5, 0xdd, 0xbc, 0xfc, 0x76, 0xba, 0xca, 0xf0}}
 ```
-As for the `<Token>` values, usually the package creators just start to write them sequentially from `0x00000001`.
-Also very often when they want to indicate that some PCDs are belong to one logical group, they can start using the token numbers to indicate that. For example the token groups can be `0x1XXXXXXX`, `0x2XXXXXXX`, and so on, or something similar.
+至於 `<Token>` 的值，Package 作者通常會從 `0x00000001` 開始依序編號。
+也常用 Token 編號區分不同群組，讓人一眼看出哪些 PCD 屬於同一組。例如各組分別使用 `0x1XXXXXXX`、`0x2XXXXXXX` 等編號。
 
-In any way as the package evolve some PCD are getting added and some are getting removed. And if you use such sequential numbering this can give you headache. For example at one point you can end up in situation when you have PCDs with the tokens `0x0000000A` and `0x0000000B` and the most logical way to put your new PCD is after the one with a `0x0000000A` token. Off course you can assign PCD token to `0x0000000C` and do it, but what is the point of a sequential numbering then?
+隨著 Package 演進，PCD 會陸續新增或移除，連續編號可能帶來困擾。假設已有兩個 PCD，Token 分別為 `0x0000000A` 和 `0x0000000B`，而新 PCD 最適合放在 `0x0000000A` 後面。當然可以把新 Token 設成 `0x0000000C` 再插進去，但這樣依序編號還有什麼意義呢？
 
-Because of that I've created `./scripts/genToken.sh` script that generates random 4-byte token number:
+因此我寫了 `./scripts/genToken.sh` 指令稿，隨機產生 4 位元組的 Token 編號。
 ```
 #!/bin/bash
 
@@ -32,54 +32,54 @@ Because of that I've created `./scripts/genToken.sh` script that generates rando
 
 hexdump -vn4 -e'"0x%08X\n"' /dev/urandom
 ```
-The usage is simple as this:
+用法很簡單。
 ```
 $ ./scripts/genToken.sh
 0x3B81CDF1
 ```
 
-Now we can define our PCD in the same `*.dec` file that we've used to define `gUefiLessonsPkgTokenSpaceGuid`. Let's start with a PCD `UINT8 PcdInt8 = 0x88`:
+現在可以在同一份 `*.dec` 檔案中定義 PCD，先前的 `gUefiLessonsPkgTokenSpaceGuid` 也是在這裡定義的。先來定義 `UINT8 PcdInt8 = 0x88`。
 ```
 [PcdsFixedAtBuild]
   gEfiUefiLessonsPkgTokenSpaceGuid.PcdInt8|0x88|UINT8|0x3B81CDF1
 ```
 
-Now create an app `PCDLesson` with the following code in its entry point function:
+建立 `PCDLesson` 應用程式，在 Entry Point 函式加入以下程式碼。
 ```
 Print(L"PcdInt8=0x%x\n", FixedPcdGet8(PcdInt8));
 ```
-To use `FixedPcdGet8` in our code we need to add the necessary include:
+要使用 `FixedPcdGet8`，需要引入下列標頭檔。
 ```
 #include <Library/PcdLib.h>
 ```
-If you check out this file (https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PcdLib.h) you'll see that `FixedPcdGet8` is simply a define statement:
+查看這個檔案（<https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PcdLib.h>），會發現 `FixedPcdGet8` 其實只是個巨集。
 ```
 #define FixedPcdGet8(TokenName)            _PCD_VALUE_##TokenName
 ```
 
-If we try to build our app now, build will fail, as we don't have such define in our app:
+現在試著建置應用程式會失敗，因為程式裡還缺少對應的巨集定義。
 ```
 /home/kostr/tiano/edk2/MdePkg/Include/Library/PcdLib.h:97:45: error: ‘_PCD_VALUE_PcdInt8’ undeclared (first use in this function)
    97 | #define FixedPcdGet8(TokenName)            _PCD_VALUE_##TokenName
       |                                             ^~~~~~~~~~~
 ```
 
-To fix this we need to add this PCD to our app `*.inf` file:
+將這個 PCD 加入應用程式的 `*.inf` 檔案即可處理這個問題。
 ```
 [FixedPcd]
   gUefiLessonsPkgTokenSpaceGuid.PcdInt8
 ```
 
-Also we need to include "dec" file that defines this PCD:
+還要引入定義這個 PCD 的 DEC 檔。
 ```
 [Packages]
   ...
   UefiLessonsPkg/UefiLessonsPkg.dec
 ```
 
-Now compilation would succeed.
+現在就能編譯成功。
 
-If you check out the content of autogenerated files `AutoGen.h`/`AutoGen.c`, you'll see, that our PCD is there:
+查看自動產生的 `AutoGen.h` 和 `AutoGen.c`，就能找到剛才的 PCD。
 
 - `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/PCDLesson/DEBUG/AutoGen.h`
 ```
@@ -100,51 +100,51 @@ extern const  UINT8  _gPcd_FixedAtBuild_PcdInt8;
 GLOBAL_REMOVE_IF_UNREFERENCED const UINT8 _gPcd_FixedAtBuild_PcdInt8 = _PCD_VALUE_PcdInt8;
 ```
 
-So in our case the preprocessor expands code like this:
+在這個例子中，前置處理器會將程式碼展開如下。
 ```
 FixedPcdGet8(PcdInt8) -> _PCD_VALUE_PcdInt8 -> 0x88U
 ```
 
-If you execute app code under OVMF you would get correct value printed:
+在 OVMF 下執行應用程式，就會印出正確的值。
 ```
 FS0:\> PCDLesson.efi
 PcdInt8=0x88
 ```
 
-There are multiple types of PCDs. `FixedAtBuild` PCD is only one of them. In our code we've used `FixedPcdGet8` call to get PCD value, this call would only work if PCD is `FixedAtBuild`. However there is a generic `PcdGet8` call that can be used to get a value of PCD regardless its PCD type.
+PCD 有好幾種類型，`FixedAtBuild` 只是其中一種。剛才用來讀值的 `FixedPcdGet8` 只適用於 `FixedAtBuild`。也可以改用通用的 `PcdGet8` 讀取不同類型的 PCD。
 
 [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PcdLib.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PcdLib.h):
 ```
 #define PcdGet8(TokenName)                 _PCD_GET_MODE_8_##TokenName
 ```
 
-In our case this would expand to:
+在本例中會展開如下。
 ```
 PcdGet8(PcdInt8) -> _PCD_GET_MODE_8_PcdInt8 -> _gPcd_FixedAtBuild_PcdInt8
 ```
-The latter one is a variable that is defined in a `AutoGen.c` file:
+最後一項是定義在 `AutoGen.c` 裡的變數。
 ```
  GLOBAL_REMOVE_IF_UNREFERENCED const UINT8 _gPcd_FixedAtBuild_PcdInt8 = _PCD_VALUE_PcdInt8   // =0x88U;
 ```
-So as you can see result would be the same. The difference is that `PcdGet` would work with other PCD types, that we would cover in the next lessons.
+兩種寫法結果相同。差別在於 `PcdGet` 也適用於後面幾課會介紹的其他 PCD 類型。
 
-You can verify that this code:
+可以執行下列程式碼驗證。
 ```
 Print(L"PcdInt8=%d\n", FixedPcdGet8(PcdInt8));
 Print(L"PcdInt8=%d\n", PcdGet8(PcdInt8));
 ```
-Would produce the output:
+預期輸出如下。
 ```
 FS0:\> PCDLesson.efi
 PcdInt8=0x88
 PcdInt8=0x88
 ```
 
-# Other simple PCD types
+# 其他基本 PCD 資料型別
 
-In the example above we've used `UINT8` as a `<DatumType>` of our PCD. Along with this type EDK2 also allows you to use other integer data types `UINT16`, `UINT32` `UINT64` integer data types and a `BOOLEAN` type.
+上例用 `UINT8` 作為 PCD 的 `<DatumType>`。EDK II 也允許使用其他整數型別 `UINT16`、`UINT32`、`UINT64`，以及 `BOOLEAN` 型別。
 
-Add these PCDs to the `UefiLessonsPkg/UefiLessonsPkg.dec`:
+將以下 PCD 加入 `UefiLessonsPkg/UefiLessonsPkg.dec`。
 ```
 [PcdsFixedAtBuild]
   ...
@@ -154,7 +154,7 @@ Add these PCDs to the `UefiLessonsPkg/UefiLessonsPkg.dec`:
   gUefiLessonsPkgTokenSpaceGuid.PcdBool|TRUE|BOOLEAN|0x69E88A63
 ```
 
-And include them in our module `UefiLessonsPkg/PCDLesson/PCDLesson.inf`:
+再將它們加入 Module 的 `UefiLessonsPkg/PCDLesson/PCDLesson.inf`。
 ```
 [FixedPcd]
   ...
@@ -164,7 +164,7 @@ And include them in our module `UefiLessonsPkg/PCDLesson/PCDLesson.inf`:
   gUefiLessonsPkgTokenSpaceGuid.PcdBool
 ```
 
-This would populate them to the `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/PCDLesson/DEBUG/AutoGen.h`:
+這樣就會在 `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/PCDLesson/DEBUG/AutoGen.h` 產生對應內容。
 ```
 #define _PCD_TOKEN_PcdInt16  0U
 #define _PCD_SIZE_PcdInt16 2
@@ -199,7 +199,7 @@ extern const  BOOLEAN  _gPcd_FixedAtBuild_PcdBool;
 //#define _PCD_SET_MODE_BOOL_PcdBool  ASSERT(FALSE)  // It is not allowed to set value for a FIXED_AT_BUILD PCD
 ```
 
-And to the `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/PCDLesson/DEBUG/AutoGen.c`:
+`Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/PCDLesson/DEBUG/AutoGen.c` 也會產生對應內容。
 ```
 GLOBAL_REMOVE_IF_UNREFERENCED const UINT16 _gPcd_FixedAtBuild_PcdInt16 = _PCD_VALUE_PcdInt16;
 GLOBAL_REMOVE_IF_UNREFERENCED const UINT32 _gPcd_FixedAtBuild_PcdInt32 = _PCD_VALUE_PcdInt32;
@@ -207,9 +207,9 @@ GLOBAL_REMOVE_IF_UNREFERENCED const UINT64 _gPcd_FixedAtBuild_PcdInt64 = _PCD_VA
 GLOBAL_REMOVE_IF_UNREFERENCED const BOOLEAN _gPcd_FixedAtBuild_PcdBool = _PCD_VALUE_PcdBool;
 ```
 
-Everything is similar to the `UINT8` case.
+做法與 `UINT8` 類似。
 
-Like before you can use either `FixedPcdGet` or `PcdGet` API to get the PCD values:
+同樣可以使用 `FixedPcdGet` 或 `PcdGet` API 讀取 PCD。
 ```
 Print(L"PcdInt16=0x%x\n", FixedPcdGet16(PcdInt16));
 Print(L"PcdInt32=0x%x\n", FixedPcdGet32(PcdInt32));
@@ -221,7 +221,7 @@ Print(L"PcdInt64=0x%x\n", PcdGet64(PcdInt64));
 Print(L"PcdIntBool=0x%x\n", PcdGetBool(PcdBool));
 ```
 
-Once again the values would be the same:
+兩種寫法讀到的值仍然相同。
 ```
 FS0:\> PCDLesson.efi
 ...
@@ -235,11 +235,11 @@ PcdInt64=0x64646464
 PcdIntBool=0x1
 ```
 
-# Expressions in initialization values
+# 在初始值中使用運算式
 
-It is possible to use expressions in initialization values. Keep in mind that when you use `|` character in you operations, you must put the expression inside the brackets `(...)`.
+初始值可以使用運算式。注意，運算式若含 `|` 字元，必須用括號 `(...)` 括起來。
 
-Here are some examples:
+以下是幾個例子。
 ```
 [PcdsFixedAtBuild]
   ...
@@ -249,7 +249,7 @@ Here are some examples:
   gUefiLessonsPkgTokenSpaceGuid.PcdExpression_3|(56 < 78) || !(23 > 44)|BOOLEAN|0x45EDE955
 ```
 
-Populate them to the INF file:
+將這些 PCD 加入 INF 檔。
 ```
 [FixedPcd]
   ...
@@ -259,7 +259,7 @@ Populate them to the INF file:
   gUefiLessonsPkgTokenSpaceGuid.PcdExpression_3
 ```
 
-And if you build and look at the `AutoGen.h` you'll see that values are calculated correctly:
+建置後查看 `AutoGen.h`，可以確認數值都已正確算出。
 ```
 ...
 #define _PCD_VALUE_PcdExpression  4294967295U		// =0xffffffff
@@ -272,22 +272,22 @@ And if you build and look at the `AutoGen.h` you'll see that values are calculat
 ...
 ```
 
-# `VOID*` PCD data type
+# `VOID*` PCD 資料型別
 
-Besides the simple types `UINT8`/`UINT16`/`UINT32`/`UINT64`/`BOOLEAN` EDKII allows to use `VOID*` type. Let's look at the ways how it can be used.
+除了 `UINT8`、`UINT16`、`UINT32`、`UINT64`、`BOOLEAN` 等基本型別，EDK II 也支援 `VOID*`。接下來看看有哪些用法。
 
-## String PCDs
+## 字串 PCD
 
-Add these PCDs to the `UefiLessonsPkg/UefiLessonsPkg.dec`:
+將以下 PCD 加入 `UefiLessonsPkg/UefiLessonsPkg.dec`。
 ```
 [PcdsFixedAtBuild]
   ...
   gUefiLessonsPkgTokenSpaceGuid.PcdAsciiStr|"hello"|VOID*|0xB29914B5
   gUefiLessonsPkgTokenSpaceGuid.PcdUCS2Str|L"hello"|VOID*|0xF22124E5
 ```
-In case you didn't notice the difference is in that in the first case the value provided as `"<...>"`, and in the second case as `L"<...>"`.
+留意兩者的差別，第一個值寫成 `"<...>"`，第二個則是 `L"<...>"`。
 
-Now add the PCDs to the `UefiLessonsPkg/PCDLesson/PCDLesson.inf`:
+接著將這些 PCD 加入 `UefiLessonsPkg/PCDLesson/PCDLesson.inf`。
 ```
 [FixedPcd]
   ...
@@ -295,7 +295,7 @@ Now add the PCDs to the `UefiLessonsPkg/PCDLesson/PCDLesson.inf`:
   gUefiLessonsPkgTokenSpaceGuid.PcdUCS2Str
 ```
 
-Build and investigate generated AutoGen files:
+建置後查看產生的 AutoGen 檔案。
 
 - `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/PCDLesson/DEBUG/AutoGen.h`:
 ```
@@ -323,11 +323,11 @@ GLOBAL_REMOVE_IF_UNREFERENCED const UINT16 _gPcd_FixedAtBuild_PcdUCS2Str[6] = {1
 GLOBAL_REMOVE_IF_UNREFERENCED const UINTN _gPcd_FixedAtBuild_Size_PcdUCS2Str = 12;
 ```
 
-As you can see the array for the `PcdAsciiStr` consists from the UINT8 elements, while the `PcdUCS2Str` array consists of `UINT16` elements.
+`PcdAsciiStr` 陣列的元素型別為 UINT8，`PcdUCS2Str` 陣列的元素型別則是 `UINT16`。
 
-Another important difference is that the constants for the string sizes in bytes are generated (effectively it is the `sizeof()` value). These values are calculated dynamically by the build system.
+另一個重要差異是建置系統會依字串內容計算大小，產生以位元組為單位的常數，實際上就是 `sizeof()` 的值。
 
-To get the `VOID*` fixed type PCD value you can use `FixedPcdGetPtr`/`PcdGetPtr` APIs and to get its size in bytes you can use `FixedPcdGetSize`/`PcdGetSize` APIs:
+若 FixedAtBuild PCD 的型別為 `VOID*`，可用 `FixedPcdGetPtr` 或 `PcdGetPtr` 取得指標，用 `FixedPcdGetSize` 或 `PcdGetSize` 取得位元組數。
 ```cpp
 Print(L"PcdAsciiStr=%a\n", FixedPcdGetPtr(PcdAsciiStr));
 Print(L"PcdAsciiStrSize=%d\n", FixedPcdGetSize(PcdAsciiStr));
@@ -335,7 +335,7 @@ Print(L"PcdUCS2Str=%s\n", PcdGetPtr(PcdUCS2Str));
 Print(L"PcdUCS2StrSize=%d\n", PcdGetSize(PcdUCS2Str));
 ```
 
-Here are results:
+結果如下。
 ```
 FS0:\> PCDLesson.efi
 ...
@@ -345,7 +345,7 @@ PcdUCS2Str=hello
 PcdUCS2StrSize=12
 ```
 
-If you want to understand preprocessor substitutions, you can unravel its logic like we did before using the defines from the [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PcdLib.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PcdLib.h):
+想了解前置處理器如何替換巨集，可以像先前一樣，依照 [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PcdLib.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PcdLib.h) 中的定義逐步展開。
 ```cpp
 #define FixedPcdGetPtr(TokenName)  ((VOID *)_PCD_VALUE_##TokenName)
 #define FixedPcdGetSize(TokenName)  _PCD_SIZE_##TokenName
@@ -353,27 +353,27 @@ If you want to understand preprocessor substitutions, you can unravel its logic 
 #define PcdGetSize(TokenName)  _PCD_GET_MODE_SIZE_##TokenName
 ```
 
-In our example we've used `"..."/L"..."` syntax for string initialization, but it is also possible to use `'...'/L'...'` syntax.
+上例以 `"..."/L"..."` 初始化字串，也可以用 `'...'/L'...'` 的寫法。
 
-## Byte Array PCDs
+## 位元組陣列 PCD
 
-The more general usage for `VOID*` is byte arrays.
+`VOID*` 更一般的用法是表示位元組陣列。
 
-As an example add this PCD to the `UefiLessonsPkg/UefiLessonsPkg.dec`:
+舉例來說，將以下 PCD 加入 `UefiLessonsPkg/UefiLessonsPkg.dec`。
 ```
 [PcdsFixedAtBuild]
   ...
   gUefiLessonsPkgTokenSpaceGuid.PcdArray|{0xA5, 0xA6, 0xA7}|VOID*|0xD5DB9A27
 ```
 
-Populate it to the `UefiLessonsPkg/PCDLesson/PCDLesson.inf`:
+再將它加入 `UefiLessonsPkg/PCDLesson/PCDLesson.inf`。
 ```
 [FixedPcd]
   ...
   gUefiLessonsPkgTokenSpaceGuid.PcdArray
 ```
 
-And look at the AutoGen files:
+查看 AutoGen 檔案。
 
 - `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/PCDLesson/DEBUG/AutoGen.h`:
 ```
@@ -391,14 +391,14 @@ GLOBAL_REMOVE_IF_UNREFERENCED const UINT8 _gPcd_FixedAtBuild_PcdArray[3] = {0xA5
 GLOBAL_REMOVE_IF_UNREFERENCED const UINTN _gPcd_FixedAtBuild_Size_PcdArray = 3;
 ```
 
-Here is a one way of how we can print elements of our array. We need the `(UINT8*)` cast as the data is cast to `(VOID *)` in `AutoGen.h`.
+以下示範如何印出陣列元素。這裡需要轉型為 `(UINT8*)`，因為資料已轉型為 `(VOID *)`，相關定義見 `AutoGen.h`。
 ```
 for (UINTN i=0; i<FixedPcdGetSize(PcdArray); i++) {
   Print(L"PcdArray[%d]=0x%02x\n", i, ((UINT8*)FixedPcdGetPtr(PcdArray))[i]);
 }
 ```
 
-Verify the output:
+核對輸出結果。
 ```
 FS0:\> PCDLesson.efi
 ...
@@ -407,9 +407,9 @@ PcdArray[1]=0xA6
 PcdArray[2]=0xA7
 ```
 
-## GUID PCDs
+## GUID PCD
 
-With the byte array initialization syntax you can initialize any custom structure, as soon as you understand its type. Let's take `EFI_GUID` (`=GUID`) structure:
+只要了解型別的記憶體配置，就能用位元組陣列的初始化語法來初始化自訂結構。以 `EFI_GUID`（`=GUID`）結構為例。
 ```
 typedef struct {
   UINT32  Data1;
@@ -421,25 +421,25 @@ typedef struct {
 typedef GUID EFI_GUID;
 ```
 
-If you want to encode GUID "f1740707-691d-4203-bfab-99e132fa4166" you can do it like this:
+若要編碼 GUID「f1740707-691d-4203-bfab-99e132fa4166」，可以這樣寫。
 ```
 [PcdsFixedAtBuild]
   ...
   gUefiLessonsPkgTokenSpaceGuid.PcdGuidInBytes|{0x07, 0x07, 0x74, 0xF1, 0x1D, 0x69, 0x03, 0x42, 0xBF, 0xAB, 0x99, 0xE1, 0x32, 0xFA, 0x41, 0x66}|VOID*|0xB9E0CDC0
 ```
 
-So as you can see you need to reshuffle some bytes to get a correct representation. This is necessary because x86 is little-endian, and in such systems bytes of a number are placed in memory from highest to lowest.
+要得到正確的表示方式，必須調整部分位元組的順序。這是因為 x86 採用 little-endian，多位元組數值的最低有效位元組放在最低位址。
 
-So this is the thing that you need to keep in mind when you would encode byte array initializations for you custom structures.
+用位元組陣列初始化自訂結構時，請記得考慮位元組順序。
 
-As GUIDs are excessively used in UEFI code, EDK2 has a helper syntax for GUID PCD initialization. Let's define another PCD via this helper syntax:
+UEFI 程式碼大量使用 GUID，因此 EDK II 提供了初始化 GUID PCD 的簡便語法。用這個寫法再定義一個 PCD。
 ```
 [PcdsFixedAtBuild]
   ...
   gUefiLessonsPkgTokenSpaceGuid.PcdGuid|{GUID("f1740707-691d-4203-bfab-99e132fa4166")}|VOID*|0x7F2066F7
 ```
 
-Now populate both values to INF:
+將兩個 PCD 都加入 INF 檔。
 ```
 [FixedPcd]
   ...
@@ -447,7 +447,7 @@ Now populate both values to INF:
   gUefiLessonsPkgTokenSpaceGuid.PcdGuid
 ```
 
-Now build and look at the AutoGen files:
+建置後查看 AutoGen 檔案。
 
 - `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/PCDLesson/PCDLesson/DEBUG/AutoGen.h`
 ```
@@ -476,15 +476,15 @@ GLOBAL_REMOVE_IF_UNREFERENCED const UINT8 _gPcd_FixedAtBuild_PcdGuid[16] = {0x07
 GLOBAL_REMOVE_IF_UNREFERENCED const UINTN _gPcd_FixedAtBuild_Size_PcdGuid = 16;
 ```
 
-As you can see in the output, the PCD encoding and initialization are the same in both cases.
+從輸出可以看出，兩種寫法產生的 PCD 編碼和初始值完全相同。
 
-If we want to use GUIDs in code, we still need not forget to cast them from `(VOID *)` to `(EFI_GUID*)`:
+在程式中使用 GUID 時，仍要記得將 `(VOID *)` 轉型為 `(EFI_GUID*)`。
 ```cpp
 Print(L"PcdGuidInBytes=%g\n", *(EFI_GUID*)FixedPcdGetPtr(PcdGuidInBytes));
 Print(L"PcdGuid=%g\n", *(EFI_GUID*)FixedPcdGetPtr(PcdGuid));
 ```
 
-The result of both `Print` statements would be the same:
+兩次呼叫 `Print` 的結果相同。
 ```
 FS0:\> PCDLesson.efi
 ...
@@ -492,7 +492,7 @@ PcdGuidInBytes=F1740707-691D-4203-BFAB-99E132FA4166
 PcdGuid=F1740707-691D-4203-BFAB-99E132FA4166
 ```
 
-There are two more more methods how you can initialize PCD containing GUID. You can either use another GUID for initialization or standard C syntax for `EFI_GUID` structure initialization:
+要初始化內含 GUID 的 PCD，還有兩種方法。可以引用另一個 GUID，或採用標準 C 語法初始化 `EFI_GUID` 結構。
 ```
 [PcdsFixedAtBuild]
   ...
@@ -500,7 +500,7 @@ There are two more more methods how you can initialize PCD containing GUID. You 
   gUefiLessonsPkgTokenSpaceGuid.PcdGuidByEfiGuid|{GUID({0x150cab53, 0xad47, 0x4385, {0xb5, 0xdd, 0xbc, 0xfc, 0x76, 0xba, 0xca, 0xf0}})}|VOID*|0x613506D5
 ```
 
-This would `AutoGen.c`:
+產生的 `AutoGen.c` 如下。
 ```cpp
 GLOBAL_REMOVE_IF_UNREFERENCED const UINT8 _gPcd_FixedAtBuild_PcdGuidByPCD[16] = {0x53, 0xAB, 0x0C, 0x15, 0x47, 0xAD, 0x85, 0x43, 0xB5, 0xDD, 0xBC, 0xFC, 0x76, 0xBA, 0xCA, 0xF0};
 GLOBAL_REMOVE_IF_UNREFERENCED const UINTN _gPcd_FixedAtBuild_Size_PcdGuidByPCD = 16;
@@ -510,9 +510,9 @@ GLOBAL_REMOVE_IF_UNREFERENCED const UINTN _gPcd_FixedAtBuild_Size_PcdGuidByEfiGu
 
 ## `DEVICE_PATH`
 
-Besides the `GUID(...)` helper, EDKII also has `DEVICE_PATH(...)` helper, to initialize another special UEFI structure - device path. We'll investigate this structure another time.
+除了 `GUID(...)`，EDK II 也提供 `DEVICE_PATH(...)`，用來初始化另一種 UEFI 特有的結構 Device Path。之後再深入介紹這個結構。
 
-But for an example, the paths that are printed at the start of UEFI shell are text representation of UEFI device paths:
+舉例來說，UEFI Shell 啟動時列出的路徑，就是 UEFI Device Path 的文字表示法。
 ```
 UEFI Interactive Shell v2.2
 EDK II
@@ -527,84 +527,84 @@ Mapping table
 Press ESC in 5 seconds to skip startup.nsh or any other key to continue.
 ```
 
-Let's use one of them for PCD initialization:
+選其中一條路徑來初始化 PCD。
 ```
 [PcdsFixedAtBuild]
   ...
   gUefiLessonsPkgTokenSpaceGuid.PcdDevicePath|{DEVICE_PATH("PciRoot(0x0)/Pci(0x1,0x1)/Ata(0x0)")}|VOID*|0xC56EE1E2
 ```
 
-This would produce the following array in the `AutoGen.c`:
+這會在 `AutoGen.c` 產生下列陣列。
 ```
 GLOBAL_REMOVE_IF_UNREFERENCED const UINT8 _gPcd_FixedAtBuild_PcdDevicePath[30] = {0x02,0x01,0x0c,0x00,0xd0,0x41,0x03,0x0a,0x00,0x00,0x00,0x00,0x01,0x01,0x06,0x00,0x01,0x01,0x03,0x01,0x08,0x00,0x00,0x00,0x00,0x00,0x7f,0xff,0x04,0x00};
 GLOBAL_REMOVE_IF_UNREFERENCED const UINTN _gPcd_FixedAtBuild_Size_PcdDevicePath = 30;
 ```
 
-To verify that the array are correct, let's print created device path in our program. For this we need to include `DevicePathLib.h` header:
+為了驗證陣列內容，在程式中印出剛建立的 Device Path。先引入 `DevicePathLib.h` 標頭檔。
 ```cpp
 #include <Library/DevicePathLib.h>
 ```
 
-And use `ConvertDevicePathToText` function:
+再呼叫 `ConvertDevicePathToText` 函式。
 ```cpp
 Print(L"PcdDevicePath: %s\n", ConvertDevicePathToText((EFI_DEVICE_PATH_PROTOCOL*) FixedPcdGetPtr(PcdDevicePath), FALSE, FALSE));
 ```
 
-Here is the output:
+輸出如下。
 ```
 FS0:\> PCDLesson.efi
 ...
 PcdDevicePath: PciRoot(0x0)/Pci(0x1,0x1)/Ata(Primary,Master,0x0)
 ```
 
-## Using integer casts
+## 使用整數轉型
 
-It is possible to initialize `VOID*` array using `UINT8(...)`, `UINT16(...)`, `UINT32(...)`, `UINT64(...)` cast helpers:
+初始化 `VOID*` 陣列時，可以使用 `UINT8(...)`、`UINT16(...)`、`UINT32(...)`、`UINT64(...)` 來指定整數型別。
 ```
 [PcdsFixedAtBuild]
   ...
   gUefiLessonsPkgTokenSpaceGuid.PcdIntCasts|{UINT16(0x1122), UINT32(0x33445566), UINT8(0x77), UINT64(0x8899aabbccddeeff)}|VOID*|0x647456A6
 ```
 
-If you look at the `AutoGen.c` you'll see that array is initialized with respect to little-endian architecture:
+查看 `AutoGen.c`，可以看到陣列是依 little-endian 的順序初始化。
 ```
 GLOBAL_REMOVE_IF_UNREFERENCED const UINT8 _gPcd_FixedAtBuild_PcdIntCasts[15] = {0x22, 0x11, 0x66, 0x55, 0x44, 0x33, 0x77, 0xFF, 0xEE, 0xDD, 0xCC, 0xBB, 0xAA, 0x99, 0x88};
 GLOBAL_REMOVE_IF_UNREFERENCED const UINTN _gPcd_FixedAtBuild_Size_PcdIntCasts = 15;
 ```
 
-## `LABEL` and `OFFSET_OF`
+## `LABEL` 與 `OFFSET_OF`
 
-It is possible to assign labels to some elemets and get offsets of these elements via `LABEL(...)/OFFSET_OF(...)` syntax. Example:
+可以為部分元素加上標籤，再用 `LABEL(...)/OFFSET_OF(...)` 語法取得元素的位移量。範例如下。
 ```
 [PcdsFixedAtBuild]
   ...
   UefiLessonsPkgTokenSpaceGuid.PcdWithLabels|{ 0x0A, 0x0B, OFFSET_OF(End), 0x0C, LABEL(Start) 0x0D, LABEL(End) 0x0E, 0x0F, OFFSET_OF(Start) }|VOID*|0xD91A8BF6
 ```
 
-This will give you this in `AutoGen.c`:
+`AutoGen.c` 中會產生下列內容。
 ```
 GLOBAL_REMOVE_IF_UNREFERENCED const UINT8 _gPcd_FixedAtBuild_PcdWithLabels[8] = {0x0A, 0x0B, 0x05, 0x0C, 0x0D, 0x0E, 0x0F, 0x04};
 GLOBAL_REMOVE_IF_UNREFERENCED const UINTN _gPcd_FixedAtBuild_Size_PcdWithLabels = 8;
 ```
 
-## Combined array initialization
+## 混合使用多種陣列初始化方式
 
-It is possible to combine different methods of byte array initialization:
+初始化位元組陣列時，也可以混用不同寫法。
 ```
 gUefiLessonsPkgTokenSpaceGuid.PcdArrayExt|{0x11, UINT16(0x2233), UINT32(0x44556677), L"hello", "world!", GUID("09b9b358-70bd-421e-bafb-4f97e2ac7d44")}|VOID*|0x7200C5DF
 ```
 
-This will give you:
+結果如下。
 ```
 GLOBAL_REMOVE_IF_UNREFERENCED const UINT8 _gPcd_FixedAtBuild_PcdArrayExt[42] = {0x11, 0x33, 0x22, 0x77, 0x66, 0x55, 0x44, 0x68, 0x00, 0x65, 0x00, 0x6C, 0x00, 0x6C, 0x00, 0x6F, 0x00, 0x00, 0x00, 0x77, 0x6F, 0x72, 0x6C, 0x64, 0x21, 0x0    0, 0x58, 0xB3, 0xB9, 0x09, 0xBD, 0x70, 0x1E, 0x42, 0xBA, 0xFB, 0x4F, 0x97, 0xE2, 0xAC, 0x7D, 0x44};
 GLOBAL_REMOVE_IF_UNREFERENCED const UINTN _gPcd_FixedAtBuild_Size_PcdArrayExt = 42;
 ```
 
-# Custom types
+# 自訂型別
 
-It is possible to create custom types for you PCDs.
+也能為 PCD 建立自訂型別。
 
-For example create this file `UefiLessonsPkg/Include/CustomPcdTypes.h`:
+例如建立 `UefiLessonsPkg/Include/CustomPcdTypes.h`，內容如下。
 ```
 #ifndef CUSTOM_PCD_TYPES_H
 #define CUSTOM_PCD_TYPES_H
@@ -631,13 +631,13 @@ typedef struct {
 #endif
 ```
 
-Add the `Include` folder to the DEC file:
+將 `Include` 目錄加入 DEC 檔。
 ```
 [Includes]
   Include
 ```
 
-You can use the created `CustomStruct` structure type and initialize its values via this sytnax:
+現在可以使用剛建立的 `CustomStruct` 結構型別，依下列語法初始化欄位。
 ```
 gUefiLessonsPkgTokenSpaceGuid.PcdCustomStruct|{0}|CustomStruct|0x535D4CB5 {
   <Packages>
@@ -653,12 +653,12 @@ gUefiLessonsPkgTokenSpaceGuid.PcdCustomStruct.ValStruct.Name|L'Hello'
 gUefiLessonsPkgTokenSpaceGuid.PcdCustomStruct.ValUnion.BitFields.Field2|0xF
 ```
 
-`AutoGen.c` will be created with the following data:
+`AutoGen.c` 會包含下列資料。
 ```
 GLOBAL_REMOVE_IF_UNREFERENCED const UINT8 _gPcd_FixedAtBuild_PcdCustomStruct[44] = {0x11,0x00,0x00,0x00,0x55,0x44,0x33,0x22,0x99,0x88,0x77,0x66,0x07,0x07,0x74,0xf1,0x1d,0x69,0x03,0x42,0xbf,0xab,0x99,0xe1,0x32,0xfa,0x41,0x66,0x48,0x00,0x65,0x00,0x6c,0x00,0x6c,0x00,0x6f,0x00,0x00,0x00,0x1e,0x00,0x00,0x00};
 GLOBAL_REMOVE_IF_UNREFERENCED const UINTN _gPcd_FixedAtBuild_Size_PcdCustomStruct = 44;
 ```
-If you group you fields, you'll see that all of them were initialized as intendend:
+將資料依欄位分組，就能看出每個欄位都已依預期初始化。
 ```
 {
   0x11,                                                                            // UINT8 Val8
@@ -672,7 +672,7 @@ If you group you fields, you'll see that all of them were initialized as intende
 }
 ```
 
-If a field-by-filed initialization seem too long, you can use in-place C style array initialization with the help of a special `CODE(...)` syntax. But in this case you can't use helpers like `GUID(...)` or `L'...'` initialization. So the same initialization for our structure would look like this: 
+若覺得逐一初始化欄位太冗長，也可以用特殊語法 `CODE(...)` 直接寫出 C 風格的陣列初始值。不過這時就不能用 `GUID(...)` 或 `L'...'` 等寫法。同一個結構要改寫如下。
 ```
 gUefiLessonsPkgTokenSpaceGuid.PcdCustomStruct_1|{CODE(
   {
@@ -692,15 +692,15 @@ gUefiLessonsPkgTokenSpaceGuid.PcdCustomStruct_1|{CODE(
 }
 ```
 
-You can verify that the result is the same data, if you look at the `AutoGen.c` file:
+查看 `AutoGen.c` 即可確認兩種寫法產生的資料相同。
 ```
 GLOBAL_REMOVE_IF_UNREFERENCED const UINT8 _gPcd_FixedAtBuild_PcdCustomStruct_1[44] = {0x11,0x00,0x00,0x00,0x55,0x44,0x33,0x22,0x99,0x88,0x77,0x66,0x07,0x07,0x74,0xf1,0x1d,0x69,0x03,0x42,0xbf,0xab,0x99,0xe1,0x32,0xfa,0x41,0x66,0x48,0x00,0x65,0x00,0x6c,0x00,0x6c,0x00,0x6f,0x00,0x00,0x00,0x1e,0x00,0x00,0x00};
 GLOBAL_REMOVE_IF_UNREFERENCED const UINTN _gPcd_FixedAtBuild_Size_PcdCustomStruct_1 = 44;
 ```
 
-# Array with fixed sizes
+# 固定大小的陣列
 
-It is possible to fix PCD array size. Keep in mind that if you use arrays for types with sizes more that 1 byte like `UINT32[3]`, you need to cast every initialization value to the type`. To avoid this it is possible to use special `CODE(...)` syntax:
+可以指定 PCD 陣列的大小。若元素大於 1 位元組，例如 `UINT32[3]`，每個初始值都必須轉成對應型別。想省去逐一轉型的步驟，可以用特殊語法 `CODE(...)`。
 ```
 [PcdsFixedAtBuild]
   ...
@@ -710,7 +710,7 @@ It is possible to fix PCD array size. Keep in mind that if you use arrays for ty
   gUefiLessonsPkgTokenSpaceGuid.PcdArrayWithFixedSize_3|{CODE({0x11223344, 0x55667788, 0x99aabbcc})}|UINT32[3]|0xE5BC424D
 ```
 
-This will give you this in `AutoGen.c`:
+`AutoGen.c` 中會產生下列內容。
 ```
 GLOBAL_REMOVE_IF_UNREFERENCED const UINT8 _gPcd_FixedAtBuild_PcdArrayWithFixedSize[8] = {0xee,0xff,0x00,0x00,0x00,0x00,0x00,0x00};
 GLOBAL_REMOVE_IF_UNREFERENCED const UINTN _gPcd_FixedAtBuild_Size_PcdArrayWithFixedSize = 8;
@@ -722,7 +722,7 @@ GLOBAL_REMOVE_IF_UNREFERENCED const UINT8 _gPcd_FixedAtBuild_PcdArrayWithFixedSi
 GLOBAL_REMOVE_IF_UNREFERENCED const UINTN _gPcd_FixedAtBuild_Size_PcdArrayWithFixedSize_3 = 12;
 ```
 
-You can also create fixed size arrays for you custom types:
+自訂型別也能建立固定大小的陣列。
 ```
 gUefiLessonsPkgTokenSpaceGuid.PcdArrayWithFixedSize_4|{0x0}|CustomStruct[2]|0x0D00EE44 {
   <Packages>
@@ -732,14 +732,14 @@ gUefiLessonsPkgTokenSpaceGuid.PcdArrayWithFixedSize_4|{0x0}|CustomStruct[2]|0x0D
 }
 ```
 
-Here we don't do any field initialization, but for the proof of syntax you can look at the `AutoGen.c` and verify that the size of the final data array is twice of the usual one for our structure:
+這裡沒有初始化個別欄位。要驗證語法是否生效，可以查看 `AutoGen.c`，確認最終資料陣列的大小是單一結構的兩倍。
 ```
 GLOBAL_REMOVE_IF_UNREFERENCED const UINTN _gPcd_FixedAtBuild_Size_PcdArrayWithFixedSize_4 = 88;
 ```
 
 # `PcdValueInit`
 
-One interesting observation. When you use PCD with custom types, or fixed size arrays, the build system would create `PcdValueInit` folder in your `Build` directory. This directory would contain a special C program `PcdValueInit` that the build system will use to get the data for the `AutoGen.c` file:
+有個值得注意的現象。使用自訂型別或固定大小陣列的 PCD 時，建置系統會建立 `PcdValueInit` 目錄，放在 `Build` 底下。目錄內有個專用的 C 程式 `PcdValueInit`，建置系統會用它取得產生 `AutoGen.c` 所需的資料。
 ```
 $ find ./Build/UefiLessonsPkg/RELEASE_GCC5/PcdValueInit/
 ./Build/UefiLessonsPkg/RELEASE_GCC5/PcdValueInit/
@@ -754,7 +754,7 @@ $ find ./Build/UefiLessonsPkg/RELEASE_GCC5/PcdValueInit/
 ./Build/UefiLessonsPkg/RELEASE_GCC5/PcdValueInit/PcdValueCommon.o
 ./Build/UefiLessonsPkg/RELEASE_GCC5/PcdValueInit/Makefile
 ```
-You can check the help message of the program:
+可以查看程式的使用說明。
 ```
 $ ./Build/UefiLessonsPkg/RELEASE_GCC5/PcdValueInit/PcdValueInit -h
 Usage: -i <input_file> -o <output_file>
@@ -766,9 +766,9 @@ optional arguments:
   -o OUTPUT_FILENAME, --output OUTPUT_FILENAME
                         PCD Database Output file name
 ```
-From this you can guess that this programm creates `Output.txt` file from the `Input.txt` file in the same directory. If you curious about the build system internals you can check these `*.txt` files or check the program sources.
+從說明可以推測，程式會產生 `Output.txt`，輸入來自同一目錄下的 `Input.txt`。對建置系統內部運作有興趣的話，可以查看這些 `*.txt` 檔案或程式原始碼。
 
-# Links
+# 參考連結
 
 - [https://edk2-docs.gitbook.io/edk-ii-pcd-specification/](https://edk2-docs.gitbook.io/edk-ii-pcd-specification/)
 

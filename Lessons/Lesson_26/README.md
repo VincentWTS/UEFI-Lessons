@@ -1,4 +1,4 @@
-As you remember the entry point for our UEFI programs is:
+還記得 UEFI 程式的 Entry Point 嗎？
 
 ```
 EFI_STATUS
@@ -9,7 +9,7 @@ UefiMain (
   )
 ```
 
-The passed structure `EFI_SYSTEM_TABLE` looks like this according to UEFI specification:
+依照 UEFI 規格，傳入的 `EFI_SYSTEM_TABLE` 結構如下。
 
 ```
 typedef struct {
@@ -29,18 +29,18 @@ typedef struct {
 } EFI_SYSTEM_TABLE;
 ```
 
-We've already used most of the fields of this structure. Now it is time to peek inside these fields:
+這個結構的大部分欄位都已經用過了。現在來看看以下幾個欄位的內容。
 ```
 UINTN NumberOfTableEntries;
 EFI_CONFIGURATION_TABLE *ConfigurationTable
 ```
-According to the UEFI spec:
+UEFI 規格的說明如下。
 ```
 NumberOfTableEntries	The number of system configuration tables in the buffer ConfigurationTable.
 ConfigurationTable	A pointer to the system configuration tables. The number of entries in the table is NumberOfTableEntries.
 ```
 
-As for EFI_CONFIGURATION_TABLE type:
+EFI_CONFIGURATION_TABLE 型別的定義如下。
 ```
 EFI_CONFIGURATION_TABLE
 
@@ -54,7 +54,7 @@ typedef struct{
 
 ```
 
-Let's create a simple program `ShowTables` to look at tables referenced by this structure in OVMF:
+寫一個簡單的 `ShowTables` 程式，看看 OVMF 裡這個結構指向哪些資料表。
 ```
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
@@ -74,7 +74,7 @@ UefiMain (
 }
 ```
 
-Build and execute it under OVMF:
+建置後在 OVMF 下執行。
 ```
 FS0:\> ShowTables.efi
 EE4E5898-3914-4259-9D6E-DC7BD79403CF, 78EDF98
@@ -91,7 +91,7 @@ DCFA911D-26EB-469F-A220-38B7DC461220, 6E86018
 
 _______
 
-Let's search edk2 codebase for GUIDs:
+到 edk2 原始碼裡搜尋這些 GUID。
 ```
 EE4E5898-3914-4259-9D6E-DC7BD79403CF, 78EDF98
 ```
@@ -101,8 +101,8 @@ LZMA_CUSTOM_DECOMPRESS_GUID
 
 https://github.com/tianocore/edk2/tree/master/MdeModulePkg/Include/Guid/LzmaDecompress.h
 
-GUID indicates the LZMA custom compress/decompress algorithm.  
-The Global ID used to identify a section of an FFS file of type EFI_SECTION_GUID_DEFINED, whose contents have been compressed using LZMA. 
+這個 GUID 代表 LZMA 自訂壓縮與解壓縮演算法。
+這個全域識別碼用來識別 FFS 檔案中類型為 EFI_SECTION_GUID_DEFINED、內容採用 LZMA 壓縮的區段。
 ```
 05AD34BA-6F02-4214-952E-4DA0398E2BB9, 7ED2AC0
 ```
@@ -119,7 +119,7 @@ https://github.com/tianocore/edk2/tree/master/MdePkg/Include/Guid/DxeServices.h 
 
 https://github.com/tianocore/edk2/tree/master/MdePkg/Include/Guid/HobList.h
 
-HOB List passed from PEI to DXE
+從 PEI 傳給 DXE 的 HOB List
 
 ```
 4C19049F-4137-4DD3-9C10-8B97A83FFDFA, 7ED3AA0
@@ -128,7 +128,7 @@ HOB List passed from PEI to DXE
 
 https://github.com/tianocore/edk2/tree/master/MdeModulePkg/Include/Guid/MemoryTypeInformation.h
 
-The memory type information HOB
+記錄記憶體類型資訊的 HOB
 
 ```
 49152E77-1ADA-4764-B7A2-7AFEFED95E8B, 7ED5F10
@@ -136,7 +136,7 @@ The memory type information HOB
 
 `gEfiDebugImageInfoTableGuid`
 
-https://github.com/tianocore/edk2/tree/master/MdePkg/Include/Guid/Debug ImageInfoTable.h
+https://github.com/tianocore/edk2/tree/master/MdePkg/Include/Guid/DebugImageInfoTable.h
 
 Debug Image Info Table
 
@@ -147,7 +147,7 @@ Debug Image Info Table
 
 https://github.com/tianocore/edk2/tree/master/MdeModulePkg/Include/Guid/MemoryStatusCodeRecord.h
 
-Status code records HOB that originate from the PEI status code
+記錄 PEI 階段 Status Code 的 HOB
 
 ```
 EB9D2D31-2D88-11D3-9A16-0090273FC14D, 7941000
@@ -156,7 +156,7 @@ EB9D2D31-2D88-11D3-9A16-0090273FC14D, 7941000
 
 https://github.com/tianocore/edk2/tree/master/MdePkg/Include/Guid/SmBios.h
 
-SMBIOS tables
+SMBIOS 資料表
 
 ```
 EB9D2D30-2D88-11D3-9A16-0090273FC14D, 7B7E000
@@ -168,7 +168,7 @@ ACPI_10_TABLE_GUID     ACPI_TABLE_GUID
 
 https://github.com/tianocore/edk2/tree/master/MdePkg/Include/Guid/Acpi.h
 
-ACPI tables for old specifications
+舊版規格的 ACPI 資料表
 
 ```
 8868E871-E4F1-11D3-BC22-0080C73C8881, 7B7E014
@@ -179,7 +179,7 @@ EFI_ACPI_20_TABLE_GUID EFI_ACPI_TABLE_GUID
 
 https://github.com/tianocore/edk2/tree/master/MdePkg/Include/Guid/Acpi.h
 
-ACPI tables for modern specifications
+新版規格的 ACPI 資料表
 
 ```
 DCFA911D-26EB-469F-A220-38B7DC461220, 6E77018
@@ -189,6 +189,6 @@ gEfiMemoryAttributesTableGuid
 
 https://github.com/tianocore/edk2/tree/master/MdePkg/Include/Guid/MemoryAttributesTable.h
 
-UEFI Memory Attributes Table [Defined in UEFI spec]
+UEFI Memory Attributes Table（定義於 UEFI 規格）
 
 

@@ -1,10 +1,10 @@
 
-In this lesson we try to show all PCI devices available in a system.
+這一課要列出系統中所有的 PCI 裝置。
 
-For this task we'll need to utilize `EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL` from the UEFI specification. This protocol is installed to every PCI Root bridge in the system.
-It provides various functions to access PCI devices under this root bridge. For example with its help it is possible to read PCI device memory, I/O and configuration spaces for every PCI device:
+需要使用 UEFI 規格定義的 `EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL`。系統中的每個 PCI Root Bridge 都會安裝這個 Protocol。
+它提供多種函式來存取該 Root Bridge 下的 PCI 裝置，例如讀取各裝置的 Memory Space、I/O Space 和 Configuration Space。
 
-You can look at a protocol structure to get a hint on what it can do:
+從 Protocol 的結構就能大致看出它提供哪些功能。
 ```
 typedef struct _EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL {
  EFI_HANDLE ParentHandle;
@@ -26,7 +26,7 @@ typedef struct _EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL {
 } EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL;
 ```
 
-As in the system can be many PCI root bridges and therefore many `EFI_PCI_ROOT_BRIDGE_IO_PROTOCOLs`, we need to use `LocateHandleBuffer` to get all handles that have this protocol and then loop through these handles using `OpenProtocol` on every one of them.
+系統可能有多個 PCI Root Bridge，因此也可能有多個 `EFI_PCI_ROOT_BRIDGE_IO_PROTOCOLs`。先用 `LocateHandleBuffer` 找出所有安裝了這個 Protocol 的 Handle，再逐一呼叫 `OpenProtocol`。
 
 ```
 EFI_BOOT_SERVICES.LocateHandleBuffer()
@@ -90,12 +90,12 @@ for (UINTN Index = 0; Index < HandleCount; Index++) {
 }
 FreePool(HandleBuffer);
 ```
-Don't forget to include `<Protocol/PciRootBridgeIo.h>` for the `EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL` and `<Library/MemoryAllocationLib.h>` for the `FreePool`. And offcourse protocol should be included in the app `*.inf` file:
+記得引入 `<Protocol/PciRootBridgeIo.h>` 來使用 `EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL`，以及 `<Library/MemoryAllocationLib.h>` 來使用 `FreePool`。應用程式的 `*.inf` 檔也要加入這個 Protocol。
 ```
 [Protocols]
   gEfiPciRootBridgeIoProtocolGuid
 ```
-To get a protocol for particaular handle you can use `OpenProtocol` function:
+要取得特定 Handle 上的 Protocol，可以使用 `OpenProtocol` 函式。
 ```
 EFI_BOOT_SERVICES.OpenProtocol()
 
@@ -139,7 +139,7 @@ The first three parameters are the same as EFI_BOOT_SERVICES.HandleProtocol(). T
 database
 ```
 
-There are various `Attributes` (last parameter):
+最後一個參數 `Attributes` 有多種選擇。
 ```
 #define EFI_OPEN_PROTOCOL_BY_HANDLE_PROTOCOL 0x00000001
 #define EFI_OPEN_PROTOCOL_GET_PROTOCOL 0x00000002
@@ -149,14 +149,14 @@ There are various `Attributes` (last parameter):
 #define EFI_OPEN_PROTOCOL_EXCLUSIVE 0x00000020
 ```
 
-We will need `EFI_OPEN_PROTOCOL_GET_PROTOCOL`:
+這次要用的是 `EFI_OPEN_PROTOCOL_GET_PROTOCOL`。
 ```
 GET_PROTOCOL - Used by a driver to get a protocol interface from a handle
 ```
-You can read more about other values in the UEFI specification.
+其他值的說明請參閱 UEFI 規格。
 
 
-Use `OpenProtocol` call in our loop, and call our custom `EFI_STATUS PrintRootBridge(EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL* PciRootBridgeIo)` function for every found protocol:
+在迴圈中呼叫 `OpenProtocol`，每找到一個 Protocol，就呼叫自訂的 `EFI_STATUS PrintRootBridge(EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL* PciRootBridgeIo)` 函式。
 ```
 for (UINTN Index = 0; Index < HandleCount; Index++) {
   Status = gBS->OpenProtocol (
@@ -179,9 +179,9 @@ for (UINTN Index = 0; Index < HandleCount; Index++) {
 }
 ```
 
-Now let's write this `PrintRootBridge` function.
+接下來撰寫 `PrintRootBridge` 函式。
 
-First we need to get all available buses for the PCI Root Bridge. To do this we can use `Configuration()` function from the `EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL`:
+首先要找出 PCI Root Bridge 下所有可用的 Bus。可以呼叫 `Configuration()`，這是 `EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL` 提供的函式。
 ```
 EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL.Configuration()
 
@@ -208,7 +208,7 @@ The Configuration() function retrieves a set of resource descriptors that contai
 configuration of this PCI root bridge.
 ```
 
-Also here is important information about `ACPI resource descriptors` - the data that we would get from excuting this function:
+以下是關於 `ACPI resource descriptors` 的重要說明，這些就是函式回傳的資料。
 ```
 There are only two resource descriptor types from the ACPI Specification that may be used to describe
 the current resources allocated to a PCI root bridge. These are the QWORD Address Space Descriptor,
@@ -217,13 +217,13 @@ ranges for dynamic or fixed resources. The configuration of a PCI root bridge is
 more QWORD Address Space Descriptors followed by an End Tag
 ```
 
-So we need to check ACPI specification about 2 types of ACPI resource descriptors:
+需要查閱 ACPI 規格中兩種 ACPI Resource Descriptor 的定義。
 - QWORD Address Space Descriptor
 - End Tag Descriptor
 
-The QWORD address space descriptor is defined here in ACPI specification https://uefi.org/specs/ACPI/6.4/06_Device_Configuration/Device_Configuration.html?#qword-address-space-descriptor
+ACPI 規格對 QWORD Address Space Descriptor 的定義見 https://uefi.org/specs/ACPI/6.4/06_Device_Configuration/Device_Configuration.html?#qword-address-space-descriptor
 
-In edk2 its structure is placed in a file https://github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/Acpi10.h
+edk2 的結構定義見 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/Acpi10.h
 ```
 ///
 /// The common definition of QWORD, DWORD, and WORD
@@ -243,16 +243,16 @@ typedef PACKED struct {
 } EFI_ACPI_ADDRESS_SPACE_DESCRIPTOR;
 ```
 
-The end tag descriptor is defined in ACPI spec under https://uefi.org/specs/ACPI/6.4/06_Device_Configuration/Device_Configuration.html#end-tag
+ACPI 規格對 End Tag Descriptor 的定義見 https://uefi.org/specs/ACPI/6.4/06_Device_Configuration/Device_Configuration.html#end-tag
 
-Define for it in edk2 is here https://github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/Acpi10.h:
+edk2 的定義見 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/Acpi10.h
 ```
 #define ACPI_END_TAG_DESCRIPTOR                   0x79
 ```
 
-So after we get an array of `EFI_ACPI_ADDRESS_SPACE_DESCRIPTORs` from our `PciRootBridgeIo->Configuration` call, we need to loop through it until we would encounter descriptor `ACPI_END_TAG_DESCRIPTOR`.
+取得 `EFI_ACPI_ADDRESS_SPACE_DESCRIPTORs` 陣列後，逐一走訪 `PciRootBridgeIo->Configuration` 回傳的項目，直到遇到 `ACPI_END_TAG_DESCRIPTOR`。
 
-QWORD address space descriptor can have one of the several resource types:
+QWORD Address Space Descriptor 可以表示下列幾種資源類型。
 ```
 //
 // Resource Type
@@ -262,9 +262,9 @@ QWORD address space descriptor can have one of the several resource types:
 #define ACPI_ADDRESS_SPACE_TYPE_BUS   0x02
 ```
 
-Right now we are interested in `ACPI_ADDRESS_SPACE_TYPE_BUS` type. We need to know, how many PCI buses has this PCI root bridge.
+這次要找的是 `ACPI_ADDRESS_SPACE_TYPE_BUS`，藉此得知這個 PCI Root Bridge 下有多少條 PCI Bus。
 
-So the code for our function would look like this:
+函式的程式碼如下。
 ```
 EFI_STATUS PrintRootBridge(EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL* PciRootBridgeIo)
 {
@@ -287,7 +287,7 @@ EFI_STATUS PrintRootBridge(EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL* PciRootBridgeIo)
 return Status;
 ```
 
-When we know all available buses for the PCI root bridge we can try to read PCI configuration space for its devices with a help of `EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL.Pci.Read()` function:
+知道 PCI Root Bridge 下有哪些 Bus 後，就能用 `EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL.Pci.Read()` 函式讀取所屬裝置的 PCI Configuration Space。
 ```
 EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL.Pci.Read()
 EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL.Pci.Write()
@@ -322,11 +322,11 @@ returns.
 
 ```
 
-The address in this function is defined as follows:
+這個函式的位址格式如下。
 
 ![PCI_Configuration_Address](PCI_Configuration_Address.png?raw=true "PCI_Configuration_Address")
 
-So we write a simple function to create an Address variable from the Bus/Device/Function/Register value:
+寫個簡單的函式，將 Bus、Device、Function 和 Register 組合成 Address 變數。
 ```
 UINT64 PciConfigurationAddress(UINT8 Bus,
                                UINT8 Device,
@@ -344,17 +344,17 @@ UINT64 PciConfigurationAddress(UINT8 Bus,
 ```
 
 
-Let's try to loop through all possible PCI functions and for every one of them read its header from PCI cofiguration space.
+試著走訪所有可能的 PCI Function，逐一讀取 PCI Configuration Space 的標頭。
 
-Maximum values for PCI bus, device and function are determined by PCI specification.
+PCI 規格訂定了 Bus、Device 和 Function 編號的上限。
 
-In edk2 they are defined in github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/Pci22.h:
+edk2 的定義見 github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/Pci22.h
 ```
 #define PCI_MAX_BUS     255
 #define PCI_MAX_DEVICE  31
 #define PCI_MAX_FUNC    7
 ```
-As with ACPI newer PCI specifications include the older ones:
+與 ACPI 相同，新版 PCI 規格的標頭檔會引入舊版的標頭檔。
 ```
 Pci.h > PciExpress50.h > PciExpress40.h > PciExpress31.h > PciExpress30.h > PciExpress21.h > Pci30.h > Pci23.h > Pci22.h
 ```
@@ -369,7 +369,7 @@ Pci.h > PciExpress50.h > PciExpress40.h > PciExpress31.h > PciExpress30.h > PciE
 - https://github.com/tianocore/edk2/blob/master/MdePkg/Include/IndustryStandard/Pci22.h
 
 
-For every possible PCI function we would try to read its common PCI configuration space header:
+針對每個可能的 PCI Function，嘗試讀取 PCI Configuration Space 的共用標頭。
 ```
 ///
 /// Common header region in PCI Configuration Space
@@ -389,9 +389,9 @@ typedef struct {
 } PCI_DEVICE_INDEPENDENT_REGION;
 ```
 
-After getting the data we would check if a `VendorId` field is valid. If it is not equal to `0xffff` it is an actual PCI function. In this case we would print some information about it.
+讀取後先檢查 `VendorId` 欄位。若值不等於 `0xffff`，本例就視為找到實際存在的 PCI Function，並印出相關資訊。
 
-Here is a code for this Bus/Device/Func loop:
+以下是走訪 Bus、Device、Function 的迴圈。
 ```
 for (UINT8 Bus = AddressDescriptor->AddrRangeMin; Bus <= AddressDescriptor->AddrRangeMax; Bus++) {
   for (UINT8 Device = 0; Device <= PCI_MAX_DEVICE; Device++) {
@@ -422,7 +422,7 @@ for (UINT8 Bus = AddressDescriptor->AddrRangeMin; Bus <= AddressDescriptor->Addr
 }
 ```
 
-If we build and execute our app under OVMF we would get:
+建置後在 OVMF 下執行，結果如下。
 ```
 FS0:\> ListPCI.efi
 Number of PCI root bridges in the system: 1
@@ -436,7 +436,7 @@ PCI Root Bridge 0
 ```
 
 
-You can verify that our output is correct if you execute UEFI shell `pci` command:
+執行 UEFI Shell 的 `pci` 指令，即可核對程式輸出。
 
 ```
 FS0:\> pci
@@ -454,5 +454,5 @@ FS0:\> pci
              Vendor 1234 Device 1111 Prog Interface 0
 ```
 
-One more thing to end this lesson, you can utilize `PciLib` to access PCI Configuration Space registers. Check out its interface at https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PciLib.h
+最後補充，也可以用 `PciLib` 存取 PCI Configuration Space 的暫存器。介面定義見 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PciLib.h
 

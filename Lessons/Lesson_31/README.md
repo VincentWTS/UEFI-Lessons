@@ -1,11 +1,11 @@
-In this lesson we would modify our `ListPCI` utility, so it would show us information about PCI Vendor and Device. Even `pci` command in UEFI shell doesn't show this information. It only shows us information about PCI class/subclass code. So our utility can be really usefull. Just in case you can check out sources for the `pci` command here:
+這一課要修改 `ListPCI` 工具，讓它顯示 PCI 廠商和裝置名稱。本例的 UEFI Shell `pci` 指令只會解釋 PCI Class 和 Subclass Code，無法顯示這些名稱，因此這項功能很實用。想查看 `pci` 指令的原始碼，可參閱下列檔案。
 - https://github.com/tianocore/edk2/blob/master/ShellPkg/Library/UefiShellDebug1CommandsLib/Pci.c
 - https://github.com/tianocore/edk2/blob/master/ShellPkg/Library/UefiShellDebug1CommandsLib/Pci.h
 
-This lesson was inspired by `ShowPCIx` application by fpmurphy https://github.com/fpmurphy/UEFI-Utilities-2019/tree/master/MyApps/ShowPCIx
-Although this utility was taking too long time to do the parsing, so I've decided to rewrite it with a performance in mind.
+本課的靈感來自 fpmurphy 撰寫的 `ShowPCIx` 應用程式，見 https://github.com/fpmurphy/UEFI-Utilities-2019/tree/master/MyApps/ShowPCIx
+原工具解析資料花了不少時間，所以我決定以改善效能為目標重新撰寫。
 
-In our app we would create a function `FindPCIDevDescription` that can fill Vendor/Device description strings based on its codes.
+在應用程式中建立 `FindPCIDevDescription` 函式，根據 Vendor ID 和 Device ID 填入對應的廠商與裝置說明字串。
 ```
 EFI_STATUS FindPCIDevDescription(IN UINT16 VendorId,
                                  IN UINT16 DeviceId,
@@ -14,7 +14,7 @@ EFI_STATUS FindPCIDevDescription(IN UINT16 VendorId,
                                  IN UINTN DescBufferSize)
 ```
 
-We integrate this function in a main PCI loop like this:
+將這個函式整合到主要的 PCI 迴圈中。
 ```
 if (PCIConfHdr.VendorId != 0xffff) {
   Print(L"  %02x:%02x.%02x - Vendor:%04x, Device:%04x",
@@ -39,16 +39,16 @@ if (PCIConfHdr.VendorId != 0xffff) {
 }
 ```
 
-In this code `DESCRIPTOR_STR_MAX_SIZE` is just a max size for the Vendor/Device description string. We declare `VendorDesc`/`DeviceDesc` as static arrays for simplicity and pick array size large enough to contain all descriptions.
+`DESCRIPTOR_STR_MAX_SIZE` 代表廠商或裝置說明字串的大小上限。為了簡化程式，將 `VendorDesc` 和 `DeviceDesc` 宣告成靜態陣列，並預留足以容納各種說明的空間。
 ```
 #define DESCRIPTOR_STR_MAX_SIZE 200
 ```
 
-Now it is time to write a function `FindPCIDevDescription`.
+現在來撰寫 `FindPCIDevDescription` 函式。
 
-We can get PCI Vendor/Device information from a public PCI ID Repository https://pci-ids.ucw.cz/. This site hosts a file with publically known PCI Vendor/Device combinations https://pci-ids.ucw.cz/v2.2/pci.ids.
+PCI 廠商和裝置資訊可從公開的 PCI ID Repository 取得（<https://pci-ids.ucw.cz/>）。網站提供的檔案列出已知的 PCI Vendor ID 和 Device ID 組合，下載位置為 https://pci-ids.ucw.cz/v2.2/pci.ids
 
-In the header of a file there are some comments about how the information is presented:
+檔案開頭的註解說明資料格式。
 ```
 # Syntax:
 # vendor  vendor_name
@@ -56,17 +56,17 @@ In the header of a file there are some comments about how the information is pre
 #		subvendor subdevice  subsystem_name	<-- two tabs
 ```
 
-Download this file to you shared QEMU directory:
+將檔案下載到 QEMU 共用目錄。
 ```
 $ cd ~/UEFI_disk
 $ wget https://pci-ids.ucw.cz/v2.2/pci.ids
 ```
 
-Now let's write our function.
+接著實作函式。
 
-First we need to check if PCI database file really exists:
+先檢查 PCI 資料庫檔案是否存在。
 
-For this task we can utilize a function from the `ShellLib` https://github.com/tianocore/edk2/blob/master/ShellPkg/Include/Library/ShellLib.h
+可以使用 `ShellLib` 提供的函式，見 https://github.com/tianocore/edk2/blob/master/ShellPkg/Include/Library/ShellLib.h
 ```
 /**
   Function to determine if a given filename exists.
@@ -82,7 +82,7 @@ ShellFileExists(
   );
 ```
 
-So our check would be as simple as:
+檢查方式很簡單。
 ```
 EFI_STATUS Status = ShellFileExists(L"pci.ids");
 if (EFI_ERROR(Status))
@@ -92,7 +92,7 @@ if (EFI_ERROR(Status))
 }
 ```
 
-Next we need to open a file for read:
+接著以唯讀方式開啟檔案。
 ```
 SHELL_FILE_HANDLE FileHandle;
 Status = ShellOpenFileByName(L"pci.ids",
@@ -106,7 +106,7 @@ if (EFI_ERROR(Status))
 }
 ```
 
-In our parsing process we would need a file size for a `pci.ids` file. Again we can use a function from the `ShellLib` for this task:
+解析時需要知道 `pci.ids` 的檔案大小，這次也能用 `ShellLib` 的函式取得。
 ```
 /**
   Retrieve the size of a file.
@@ -125,7 +125,7 @@ ShellGetFileSize (
   );
 ```
 
-There are a lot of things that can go wrong in our parsing process, but no matter what we should close an opened file handle. The easiest way to go from any point of the function to a specific place is a `goto` statement. We were taught that `goto` is always wrong, but actually in can be very handfull in some situations. It is used a lot in a Linux Kernel code for similar cleanup purposes, so don't argue and accept it:
+解析過程可能遇到各種錯誤，但無論如何都該關閉已開啟的檔案 Handle。要從函式中的不同位置跳到同一處，最簡單的方式就是用 `goto`。雖然我們常被教導要避免 `goto`，但有些場合它很實用。Linux 核心也常用這種方式集中清理資源，這裡就照著做。
 ```
 EFI_STATUS FindPCIDevDescription(IN UINT16 VendorId,
                                  IN UINT16 DeviceId,
@@ -161,9 +161,9 @@ end:
 }
 ```
 
-When we would parse a database file we would be comparing char symbols, so we need to convert our `UINT16` value codes for Vendor and Device to hex strings.
+解析資料庫檔案時要逐字元比對，因此先將 `UINT16` 型別的 Vendor ID 和 Device ID 轉成十六進位字串。
 
-For this task we can utilize `AsciiValueToStringS` function from the https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PrintLib.h
+可以使用 `AsciiValueToStringS` 函式，宣告見 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PrintLib.h
 ```
 /**
   Converts a decimal value to a Null-terminated Ascii string.
@@ -211,7 +211,7 @@ AsciiValueToStringS (
   );
 ```
 
-We just need to create arrays large enough and use the correct flags (`RADIX_HEX | PREFIX_ZERO`):
+只要建立夠大的陣列，再指定正確的旗標（`RADIX_HEX | PREFIX_ZERO`）即可。
 ```
 CHAR8 VendorStr[5];
 CHAR8 DeviceStr[5];
@@ -227,7 +227,7 @@ AsciiValueToStringS(DeviceStr,
                     4);
 ```
 
-We need to make one more simple thing. `AsciiValueToStringS` would save hex value in upper-case, but in our database file it is written in lower-case. So we need to write a simple function for case conversion:
+還有一個小步驟。`AsciiValueToStringS` 會將十六進位數字中的字母存成大寫，資料庫卻用小寫。因此還要寫一個轉換大小寫的簡單函式。
 ```
 VOID ToLowerASCII(CHAR8* Str, UINTN Size)
 {
@@ -238,13 +238,13 @@ VOID ToLowerASCII(CHAR8* Str, UINTN Size)
   }
 }
 ```
-And use it like this:
+使用方式如下。
 ```
 ToLowerASCII(VendorStr, 4);
 ToLowerASCII(DeviceStr, 4);
 ```
 
-Now the hard part, the main parsing loop:
+接下來是最難的部分，也就是主要的解析迴圈。
 ```
 CHAR8 Buffer[BLOCK_READ_SIZE];
 UINTN Size;
@@ -280,10 +280,10 @@ while (TRUE)
   }
 }
 ```
-Couple of hints of what is happening here in the code:
-- We read file by blocks (`#define BLOCK_READ_SIZE (1024*4)`),
-- In each block we search for `\n` symbols, to fill variables `StrStart` and `StrEnd`, the actual search would be happening for the data between every two `\n` symbols,
-- After the end of each block parsing we try to set a file pointer to the place of a last found `\n` (`=StrEnd`). For this task we utilize another function from the `ShellLib`:
+以下幾點有助於理解程式碼。
+- 分區塊讀取檔案（`#define BLOCK_READ_SIZE (1024*4)`）。
+- 在每個區塊內尋找 `\n` 字元，設定 `StrStart` 和 `StrEnd`。實際搜尋的範圍是相鄰兩個 `\n` 字元之間的資料。
+- 每解析完一個區塊，就嘗試將檔案指標移到最後一個 `\n` 的位置（`=StrEnd`）。這裡用到 `ShellLib` 的另一個函式。
 ```
 EFI_STATUS
 EFIAPI
@@ -292,14 +292,14 @@ ShellSetFilePosition (
   IN UINT64             Position
   );
 ```
-- If we've reached the end of a file and this was the last possible read, we end our search:
+- 若已讀到檔案結尾，沒有更多資料可讀，就結束搜尋。
 ```
 if (FilePos+Size >= FileSize) {
   break;
 }
 ```
 
-Now the thing that was hided behind `<...>`:
+以下補上先前用 `<...>` 省略的部分。
 ```
       if (!Vendor_found){
         // 0123456         7
@@ -331,16 +331,16 @@ Now the thing that was hided behind `<...>`:
         }
       }
 ```
-Here is some explanation as well:
-- if the vendor string wasn't found, search for its pattern, if it was, search for the device pattern,
-- both `StrStart` and `StrEnd` point to different `\n` symbols, and we try to understand if information between them is what we need,
-- I put some comments for the minimal format that we are looking for, for example:
+再說明幾個細節。
+- 尚未找到廠商字串時，先比對廠商資料的格式。找到後，再比對裝置資料的格式。
+- `StrStart` 和 `StrEnd` 各指向一個 `\n` 字元，要判斷的就是這兩個位置之間的資料是否符合需求。
+- 我在註解中標出了符合格式所需的最短字串，例如下列情況。
 ```
 // 0123456         7
 //\nVVVV  |<desc>|\n
 ```
-This means that if a `StrStart` is pointing to `\n` at (`i+0`), `StrEnd` should be at least poining to `\n` at 7 (`i+7`) as vendor description is take place in symbols (`i+1`-`i+4`), and after it there have to be exactly two spaces. So even if an actual description is empty, there have to be at least 8 symbols in our string,
-- if we found our string we use `UnicodeSPrintAsciiFormat` to transform it to `CHAR16` string. This is another function from the https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PrintLib.h
+若 `StrStart` 指向 `\n`，位置為 `i+0`，則 `StrEnd` 所指的下一個 `\n` 最早會出現在索引 7（`i+7`）。這是因為廠商編號占了 `i+1` 到 `i+4` 四個位置，後面還必須緊接兩個空格。即使說明文字為空，連同前後兩個換行字元也至少有 8 個字元。
+- 找到目標字串後，使用 `UnicodeSPrintAsciiFormat` 將它轉成 `CHAR16` 字串。這也是 PrintLib 提供的函式，見 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PrintLib.h
 ```
 /**
   Produces a Null-terminated Unicode string in an output buffer based on a Null-terminated
@@ -371,12 +371,12 @@ UnicodeSPrintAsciiFormat (
   );
 ```
 
-I hope I've explained everything. Don't forget to add necessary includes for the libraries that we've used:
+希望以上說明已經夠清楚。別忘了引入這些 Library 所需的標頭檔。
 ```
 #include <Library/ShellLib.h>
 #include <Library/PrintLib.h>
 ```
-As well as put `ShellLib` to our `*.inf` file:
+也要將 `ShellLib` 加入 `*.inf`。
 ```
 [Packages]
   ...
@@ -387,7 +387,7 @@ As well as put `ShellLib` to our `*.inf` file:
   ShellLib
 ```
 
-If you build and execute our app under OVMF now, you would get:
+現在建置後在 OVMF 下執行，結果如下。
 ```
 FS0:\> ListPCI.efi
 Number of PCI root bridges in the system: 1
@@ -400,11 +400,11 @@ PCI Root Bridge 0
   00:02.00 - Vendor:1234, Device:1111:    Undefined, Undefined
 ```
 
-In case you wonder what is that misterious 1234/1111 device it is a QEMU VGA controller https://github.com/qemu/qemu/blob/master/docs/specs/standard-vga.txt
+如果好奇 1234/1111 是什麼裝置，它就是 QEMU VGA Controller，詳見 https://github.com/qemu/qemu/blob/master/docs/specs/standard-vga.txt
 
-# Add PCI expander bridges and PCI root bridges to QEMU machine
+# 在 QEMU 虛擬機器加入 PCI Expander Bridge 和 PCI Root Bridge
 
-We've used this command to run QEMU:
+先前用下列指令啟動 QEMU。
 ```
 qemu-system-x86_64 \
   -drive if=pflash,format=raw,readonly,file=Build/OvmfX64/RELEASE_GCC5/FV/OVMF_CODE.fd \
@@ -413,7 +413,7 @@ qemu-system-x86_64 \
   -nographic \
   -net none
 ```
-But you can actually provide various PCI expander bridges and PCI root bridges in this command:
+其實也可以在指令中指定不同的 PCI Expander Bridge 和 PCI Root Bridge。
 ```
 qemu-system-x86_64 \
   -drive if=pflash,format=raw,readonly,file=Build/OvmfX64/RELEASE_GCC5/FV/OVMF_CODE.fd \
@@ -432,7 +432,7 @@ qemu-system-x86_64 \
   -device virtio-scsi-pci,bus=bridge3,addr=0x3 \
   -device virtio-scsi-pci,bus=bridge3,addr=0x4
 ```
-On this system our command will produce this output:
+在這個系統上執行我們的指令，輸出如下。
 ```
 FS0:\> ListPCI.efi
 Number of PCI root bridges in the system: 3
@@ -461,7 +461,7 @@ PCI Root Bridge 2
   09:04.00 - Vendor:1AF4, Device:1004:    Red Hat, Inc., Virtio SCSI
 ```
 
-On a QEMU `q35` machine you can even add PCI-express root complexes:
+若使用 QEMU 的 `q35` 機型，還能加入 PCI Express Root Complex。
 ```
 qemu-system-x86_64 \
   -machine q35 \
@@ -503,20 +503,20 @@ PCI Root Bridge 2
   09:00.00 - Vendor:1AF4, Device:1048:    Red Hat, Inc., Virtio SCSI
 ```
 
-If you are interested check out this link to know more about all these QEMU parameters https://blogs.oracle.com/linux/post/a-study-of-the-linux-kernel-pci-subsystem-with-qemu
+想深入了解這些 QEMU 參數，可以參閱 https://blogs.oracle.com/linux/post/a-study-of-the-linux-kernel-pci-subsystem-with-qemu
 
 # UTF-8
 
-In this lesson we've parsed `pci.ids` file as an ASCII file, but actually it is encoded in UTF-8.
+本課將 `pci.ids` 當作 ASCII 檔案來解析，但它實際採用 UTF-8 編碼。
 
 ```
 $ file ~/UEFI_disk/pci.ids
 /home/kostr/UEFI_disk/pci.ids: UTF-8 Unicode text, with very long lines
 ```
 
-But as `pci.ids` file consists mostly from ASCII symbols it was fine to treat it as an ASCII.
+由於 `pci.ids` 大部分都是 ASCII 字元，這樣處理大部分內容都沒問題。
 
-We've used this simplification because it is hard to parse UTF-8 data in UEFI since it doesn't have any native support for this encoding.
+採用這種簡化方式，是因為本例使用的 UEFI 介面沒有原生支援 UTF-8，解析起來比較麻煩。
 
-The only way to parse UTF-8 is to deserialize the UTF-8 to Unicode and then serialize that to UCS-2 (CHAR16). If you are really want to do it, you can utilize some conversion code from the terminal driver (https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/Console/TerminalDxe/Vtutf8.c).
+若要處理 UTF-8，可以先解碼成 Unicode 碼位，再轉成 UCS-2（CHAR16）。可參考 Terminal Driver 的轉換程式碼（<https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/Console/TerminalDxe/Vtutf8.c>）。
 

@@ -1,20 +1,20 @@
-All the PCD types that we've investigated so far are local to the module. `PcdsFixedAtBuild` and `PcdsFeatureFlag` are simple defines and `PcdsPatchableInModule` is just a local variable.
-It is not possible to pass information BETWEEN modules with these PCDs. I'm talking about situations where one module updates PCD and another module reads its value. It would be very usefull to have such functionality in a complete UEFI firmware image.
-Fortunately there is another class of PCDs that can help to solve this issue. This class is called `PcdsDynamic`.
-Let's think for a minute. Where would we store these PCD values? They belong to the platform (all modules), but not one particular module. Thus we need some common database in a platfrom with a known interface, that all the modules can access. Also we need to construct initial values for this database by reading all the dynamic PCD settings in the DEC/INF/DSC files.
+到目前為止看過的 PCD 都只在個別 Module 內生效。`PcdsFixedAtBuild` 和 `PcdsFeatureFlag` 是簡單的巨集定義，`PcdsPatchableInModule` 則是 Module 內的變數。
+這些 PCD 無法在 Module 之間傳遞資訊。例如某個 Module 更新 PCD 後，另一個 Module 無法讀到更新後的值。在完整的 UEFI 韌體映像檔中，這種能力很有用。
+好在另一類 PCD 可以解決這個問題，稱為 `PcdsDynamic`。
+想一想，這些 PCD 值該放在哪裡？既然整個 Platform 的 Module 都要共用，就需要一個共用資料庫，並提供所有 Module 都能存取的已知介面。還得讀取 DEC、INF、DSC 裡所有的 Dynamic PCD 設定，建立資料庫的初始值。
 
-The common PCD database modules are presented here [https://github.com/tianocore/edk2/tree/master/MdeModulePkg/Universal/PCD](https://github.com/tianocore/edk2/tree/master/MdeModulePkg/Universal/PCD). 
-As we need to have an access to the PCD database both in PEI and DXE stages there are two of them: one for PEI stage [https://github.com/tianocore/edk2/tree/master/MdeModulePkg/Universal/PCD/Pei](https://github.com/tianocore/edk2/tree/master/MdeModulePkg/Universal/PCD/Pei) and one for the DXE stage [https://github.com/tianocore/edk2/tree/master/MdeModulePkg/Universal/PCD/Dxe](https://github.com/tianocore/edk2/tree/master/MdeModulePkg/Universal/PCD/Dxe).
+共用的 PCD 資料庫 Module 位於 [https://github.com/tianocore/edk2/tree/master/MdeModulePkg/Universal/PCD](https://github.com/tianocore/edk2/tree/master/MdeModulePkg/Universal/PCD)。
+PEI 和 DXE 階段都要存取 PCD 資料庫，因此各有一個 Module，分別是 PEI 版 [https://github.com/tianocore/edk2/tree/master/MdeModulePkg/Universal/PCD/Pei](https://github.com/tianocore/edk2/tree/master/MdeModulePkg/Universal/PCD/Pei) 和 DXE 版 [https://github.com/tianocore/edk2/tree/master/MdeModulePkg/Universal/PCD/Dxe](https://github.com/tianocore/edk2/tree/master/MdeModulePkg/Universal/PCD/Dxe)。
 
-To get the functionality of the dynamic PCDs platfrom intergator needs to include these modules in the final image and load them at the very start of their stages. As usually we would use OVMF platfrom in our experiments, and it has these modules included.
+為了使用 Dynamic PCD，Platform 整合人員必須將這些 Module 放入最終映像檔，並在各階段一開始就載入。我們照例使用 OVMF 做實驗，它已經包含這些 Module。
 
-Now the fun part - let's look at the PCD database files, that are created as a result of parsing of all DEC/INF/DSC in a platfrom.
+接下來看看建置系統解析整個 Platform 的 DEC、INF、DSC 後，產生了什麼樣的 PCD 資料庫檔案。
 
-You can find these files under the paths:
+檔案位於下列路徑。
 - `Build/OvmfX64/RELEASE_GCC5/X64/MdeModulePkg/Universal/PCD/Pei/Pcd/OUTPUT/PEIPcdDataBase.raw`
 - `Build/OvmfX64/RELEASE_GCC5/X64/MdeModulePkg/Universal/PCD/Dxe/Pcd/OUTPUT/DXEPcdDataBase.raw`
 
-They are created because the modules have these defines in their INF files:
+建置系統會產生這些檔案，是因為對應 Module 的 INF 檔有下列定義。
 [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Pei/Pcd.inf](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Pei/Pcd.inf)
 ```
 [Defines]
@@ -28,11 +28,11 @@ They are created because the modules have these defines in their INF files:
   PCD_IS_DRIVER                  = DXE_PCD_DRIVER
 ```
 
-The PEI PCD database file includes PCDs that are used only in PEI modules or both in PEI and DXE modules. The DXE PCD database file includes PCDs that are used only in DXE modules. But the PEI database module can access only its own database, and the DXE database module is able to access both databases. This way we have only the necessary PCDs in the PEI stage and all of them in the DXE stage without any duplication. Keeping only the necessary PCDs in the PEI stage is done for the optimization. As in the PEI stage we need to reduce memory footprint as much as possible.
+PEI 資料庫收錄只在 PEI 使用的 PCD，以及 PEI 和 DXE 共用的 PCD。DXE 資料庫則只收錄 DXE 專用的 PCD。PEI 的資料庫 Module 只能存取自己的資料庫，DXE 的 Module 則能存取兩者。這樣既能避免重複儲存，又能在 DXE 階段取得全部 PCD。PEI 階段只保留必要的 PCD，是為了盡量減少記憶體用量。
 
-# [PEI|DXE]PcdDataBase.raw format
+# [PEI|DXE]PcdDataBase.raw 格式
 
-You can look at the content of these files with a help of a `hexdump` utility:
+可以用 `hexdump` 工具查看檔案內容。
 ```
 $ hexdump Build/OvmfX64/RELEASE_GCC5/X64/MdeModulePkg/Universal/PCD/Pei/Pcd/OUTPUT/PEIPcdDataBase.raw -C
 00000000  3c 19 7d 3c 2c 68 14 4c  a6 8f 55 2d ea 4f 43 7e  |<.}<,h.L..U-.OC~|
@@ -71,7 +71,7 @@ $ hexdump Build/OvmfX64/RELEASE_GCC5/X64/MdeModulePkg/Universal/PCD/Dxe/Pcd/OUTP
 000000e0
 ```
 
-These databases start with a header struct which is defined in the [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Include/Guid/PcdDataBaseSignatureGuid.h](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Include/Guid/PcdDataBaseSignatureGuid.h)
+這些資料庫開頭都有一個標頭結構，定義見 [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Include/Guid/PcdDataBaseSignatureGuid.h](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Include/Guid/PcdDataBaseSignatureGuid.h)。
 ```cpp
 typedef struct {
   GUID            Signature;                    // PcdDataBaseGuid.
@@ -94,25 +94,25 @@ typedef struct {
 } PCD_DATABASE_INIT;
 ```
 
-Let's investigate fields of this structure:
+接下來逐一查看這個結構的欄位。
 
 ## Signature
 ```
 GUID            Signature;
 ```
-The first field is GUID, and it gets assigned to the:
+第一個欄位是 GUID，值如下。
 ```cpp
 #define PCD_DATA_BASE_SIGNATURE_GUID \
 { 0x3c7d193c, 0x682c, 0x4c14, { 0xa6, 0x8f, 0x55, 0x2d, 0xea, 0x4f, 0x43, 0x7e } }
 ```
-If you look at the `hexdump`outputs, you'll see how they start with this value. The PCD database code would check this value to verify that the data is indeed the PCD database file.
+觀察 `hexdump` 的輸出，會發現兩個檔案都以這個值開頭。PCD 資料庫程式會檢查這個值，確認讀到的確實是 PCD 資料庫檔案。
 
-## Build version
+## BuildVersion 版本欄位
 ```
 UINT32          BuildVersion;
 ```
-The format of the PCD database can change through edk2 development. If it changes, we need to increment `BuildVersion` value. The current version is 7. Off course the PEI PCD DB module, DXE PCD DB module and the build tools all need to be synchronized at this part.
-The DB module code verifies that it is true:
+PCD 資料庫格式可能隨著 edk2 演進而改變。格式變更時必須遞增 `BuildVersion`，本例的版本是 7。PEI 與 DXE 的 PCD 資料庫 Module 以及建置工具都必須使用相同版本。
+資料庫 Module 會以程式碼檢查版本是否一致。
 
 [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Pei/Service.h](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Pei/Service.h)
 ```cpp
@@ -145,21 +145,21 @@ The DB module code verifies that it is true:
 #endif
 ```
 
-For example of a version change look at this commit [https://github.com/tianocore/edk2/commit/7c73626513238176bdd16dca14fcf3f9e10bcc81](https://github.com/tianocore/edk2/commit/7c73626513238176bdd16dca14fcf3f9e10bcc81) that have updated version from 6 to 7.
+例如這次提交 [https://github.com/tianocore/edk2/commit/7c73626513238176bdd16dca14fcf3f9e10bcc81](https://github.com/tianocore/edk2/commit/7c73626513238176bdd16dca14fcf3f9e10bcc81) 就把版本從 6 更新到 7。
 
 # Length
 ```
 UINT32          Length;
 UINT32          UninitDataBaseSize;
 ```
-Some PCDs in the end of edk2 build calculation would be equal to 0. There can be a lot of such PCDs and it is not optimal to store them all in a flash image. Therefore in the `*.raw`image we would store only the non-zero PCDs. And `Length` signifies the size of this image:
+edk2 完成建置計算後，部分 PCD 的值會是 0。這類 PCD 可能很多，全部放進 Flash 映像檔會浪費空間。因此 `*.raw` 映像檔會省略可在載入時歸零的資料，`Length` 代表實際儲存的映像檔大小。
 ```
 |.........| 0
 |.........|
 |.........|
 ___________ Length
 ```
-But when we are actually working with PCDs in PEI/DXE DB modules, we need for all of the PCDs to actually be present in memory, as we can assign values to them. And with a help of `UninitDataBaseSize` field we know how much space do we need to reserve for this:
+PEI 和 DXE 的資料庫 Module 在操作 PCD 時，需要讓所有 PCD 都有記憶體空間可供寫入。從 `UninitDataBaseSize` 欄位就能得知還要預留多少空間。
 ```
 |.........| 0
 |.........|
@@ -177,7 +177,7 @@ TABLE_OFFSET    LocalTokenNumberTableOffset;
 ...
 UINT16          LocalTokenCount;
 ```
-This is the most important part of the table. `TABLE_OFFSET` is just a `UINT32` value - offset to the LocalToken table which has `LocalTokenCount` records. Each record (=LocalToken) is a `UINT32` value. It can be represented like this:
+這是最重要的部分。`TABLE_OFFSET` 的型別是 `UINT32`，表示 LocalToken 表的位移量。表內共有 `LocalTokenCount` 筆記錄，每筆（即一個 LocalToken）都是 `UINT32`，可表示如下。
 ```
 union {
   UINT32 LocalToken;
@@ -188,15 +188,15 @@ union {
   }
 }
 ```
--`pcd_type` - type of the PCD. Yes, there can be multiple classes of PCD, we'll get to that later. The PCD can be `DATA`, `HII` or `VPD`
--`pcd_datum_type` - type of the data in the PCD (UINT8, UINT16, UINT32, UINT64, VOID\*)
--`offset` - offset to the initial data of this PCD in the Database image
+- `pcd_type` 為 PCD 類型，可以是 `DATA`、`HII` 或 `VPD`。後面還會介紹這些分類。
+- `pcd_datum_type` 為 PCD 的資料型別（UINT8、UINT16、UINT32、UINT64、VOID\*）。
+- `offset` 為這個 PCD 的初始資料在資料庫映像檔中的位移量。
 
-The Local tokens are implicitly numbered from 1. And when some firmware module wants to work with a PCD it communicates with a database saying "Hey, I want to get/set PCD at the local token №xxx". The PCD database reads this local token and then interprets actual data at the `offset` field depending on the values `pcd_type` and `pcd_datum_type`. This is how `[PcdsDynamic]` work.
+Local Token 依序從 1 開始編號，編號本身不另行儲存。韌體 Module 要操作 PCD 時，會向資料庫要求讀寫第幾號 Local Token 對應的 PCD。資料庫讀取該筆記錄，找出 `offset` 所指的資料，再依 `pcd_type` 和 `pcd_datum_type` 解讀。這就是 `[PcdsDynamic]` 的運作方式。
 
-It is important to note that the numbering is sequential for PEI and DXE databases. That means that local tokens in the PEI database are assumed to have numbers `1 .. (PEI_DB.LocalTokenCount)` and local tokens in the DXE database are assumed to have numbers `(PEI_DB.LocalTokenCount + 1) .. (PEI_DB.LocalTokenCount + 1 + DXE_DB.LocalTokenCount)`.
+注意，PEI 和 DXE 資料庫的編號是連續的。PEI 的 Local Token 編號範圍是 `1 .. (PEI_DB.LocalTokenCount)`，DXE 則從 `PEI_DB.LocalTokenCount + 1` 起，接續編排 `DXE_DB.LocalTokenCount` 筆。
 
-## `ExMapTable` and `GuidTable`. The necessity of `[PcdsDynamic]` and `[PcdsDynamicEx]`
+## `ExMapTable` 與 `GuidTable`，以及為何需要 `[PcdsDynamic]` 和 `[PcdsDynamicEx]`
 ```
 TABLE_OFFSET    ExMapTableOffset;
 TABLE_OFFSET    GuidTableOffset;
@@ -204,10 +204,10 @@ UINT16          ExTokenCount;
 UINT16          GuidTableCount;
 ```
 
-It is easy to reference PCDs by the local token number. But for that we actually need to know the mapping `PCD<-->LocalToken`. And we do, when we build our module and PCD database at the same time as parts of the flash image (OVMF in our case).
-But sometimes flash image is already built and we are writing a separate module that needs to use some of the image PCDs. For this case EDKII offers us `[PcdsDynamicEx]` mechanics. In this case we reference dynamic PCDs by a combination `GUID+ExTokenNumber`. `ExTokenNumber` in this case is just a `UINT32` and both values must be unique for every PCD.
-When PCD database receives request for `GUID+ExTokenNumber` it first verifies if the GUID is present in the database. There are totally `GuidTableCount` guids in the database and they are placed starting form the `GuidTableOffset` in the database file. If the requested GUID is equal to some GUID in the database we remember the index of this GUID.
-After that the code looks at the records in the `ExMapTable` which is present under `ExMapTableOffset`. There are totally `ExTokenCount` records and each record has the format:
+用 Local Token 編號指定 PCD 很方便，前提是知道 `PCD<-->LocalToken` 的對應關係。若 Module 和 PCD 資料庫在建置 Flash 映像檔（本例為 OVMF）時一起產生，就能取得這份對照。
+有時 Flash 映像檔已經建好，我們另外撰寫的 Module 仍需使用其中的 PCD。EDK II 為此提供 `[PcdsDynamicEx]` 機制，透過 `GUID+ExTokenNumber` 的組合指定 Dynamic PCD。`ExTokenNumber` 的型別為 `UINT32`，每個 PCD 的這組識別值都必須唯一。
+PCD 資料庫收到指定 `GUID+ExTokenNumber` 的要求後，會先檢查 GUID 是否存在。資料庫共有 `GuidTableCount` 個 GUID，從檔案中的 `GuidTableOffset` 開始排列。找到相符的 GUID 後，先記下它的索引。
+接著查詢 `ExMapTable`，這張表位於 `ExMapTableOffset`，共有 `ExTokenCount` 筆記錄，每筆格式如下。
 ```cpp
 typedef struct  {
   UINT32    ExTokenNumber;
@@ -215,26 +215,26 @@ typedef struct  {
   UINT16    ExGuidIndex;        // GUID index in the GuidTable
 } DYNAMICEX_MAPPING;
 ```
-If some record has the requested `ExTokenNumber` and `ExGuidIndex` that correspond to the requested `GUID`, we've found our LocalToken number. The rest goes exactly like in the `[PcdsDynamic]` case. And as you can deduct `ExTokenCount` always less or equal than `LocalTokenCount`.
+若某筆記錄的 `ExTokenNumber` 相符，且 `ExGuidIndex` 對應到指定的 `GUID`，就找到了 LocalToken 編號。後續步驟與 `[PcdsDynamic]` 相同。由此也能推知，`ExTokenCount` 一定小於或等於 `LocalTokenCount`。
 
-## `StringTable` and `SizeTable`
+## `StringTable` 與 `SizeTable`
 ```
 TABLE_OFFSET    StringTableOffset;
 TABLE_OFFSET    SizeTableOffset;
 ```
-When the Database code needs to return a PCD value, beside the offset it needs to know the PCD size. For the simple data types the size fixed. For example if the PCD has a `pcd_datum_type` type `UINT64` the size of the PCD data is 8 bytes. But PCD data can be a structure or a string. In this cases `offset` in the Local token interpreted as an index to the StringTable with is present under the `StringTableOffset`. This table consists of `UINT32` values - actual offsets to the data. Size of the data in this case is written in the `SizeTable` which is present under the `SizeTableOffset` and consists of an elements like this:
+資料庫回傳 PCD 值時，除了位移量，還要知道資料大小。基本型別的大小固定，例如 `pcd_datum_type` 為 `UINT64` 時，資料占 8 位元組。若資料是結構或字串，則要透過 Local Token 的 `offset` 查詢位於 `StringTableOffset` 的 StringTable。表內的 `UINT32` 值用來定位實際資料。資料大小記錄在 `SizeTable`，這張表位於 `SizeTableOffset`，元素格式如下。
 ```
 struct {
   UINT16 MaxSize;
   UINT16 CurrentSize;
 }
 ```
-Once again the numbering is implicit. For our target local token we need to inspect `LocalTokenNumberTable` from the start and calculate how many String/Pointer PCDs were before our target local token, and this value would be an index of the `SizeTable` record.
+這裡也沒有明列編號。從頭走訪 `LocalTokenNumberTable`，計算目標 Local Token 之前有多少個字串或指標型別的 PCD，所得數字就是對應記錄在 `SizeTable` 中的索引。
 
-# AutoGen files
+# AutoGen 檔案
 
-Based on the previous section you can see that it is not easy to parse database content. Fortunately EDKII provide some help for us in the AutoGen files.
-For example this content is written in the PEI PCD DB AutoGen files:
+從上一節可以看出，解析資料庫並不容易。好在 EDK II 會在 AutoGen 檔案裡提供一些線索。
+例如 PEI PCD 資料庫的 AutoGen 檔案會包含下列內容。
 
 `Build/OvmfX64/RELEASE_GCC5/X64/MdeModulePkg/Universal/PCD/Pei/Pcd/DEBUG/AutoGen.h`:
 ```
@@ -281,17 +281,17 @@ PEI_PCD_DATABASE_INIT gPEIPcdDbInit = {
 };
 #endif
 ```
-You can find the content of your PCDs with comments inside the `PEI_PCD_DATABASE_INIT`/`PEI_PCD_DATABASE_UNINIT` structures. As you can see all the code is not included in the build (in is under the `#if 0 .. #endif`), so all of these is just a help message for the developer.
+在 `PEI_PCD_DATABASE_INIT` 和 `PEI_PCD_DATABASE_UNINIT` 結構裡可以找到 PCD 的內容與註解。整段程式碼都放在 `#if 0 .. #endif` 之間，不會編入程式，純粹供開發人員參考。
 
-The similar comment you can find in the DXE PCD DB AutoGen files:
+DXE PCD 資料庫的 AutoGen 檔案也有類似的註解。
 - `Build/OvmfX64/RELEASE_GCC5/X64/MdeModulePkg/Universal/PCD/Dxe/Pcd/DEBUG/AutoGen.h`
 - `Build/OvmfX64/RELEASE_GCC5/X64/MdeModulePkg/Universal/PCD/Dxe/Pcd/DEBUG/AutoGen.c`
 
 # PCD_TABLE_parser
 
-Information in `AutoGen` files is fine, but sometimes it is kinda hard to search it. For this case I've created a `PCD_TABLE_parser` utility.
+`AutoGen` 檔案裡的資訊很有用，但有時查找不方便，因此我寫了 `PCD_TABLE_parser` 工具。
 
-Clone it and build:
+先複製儲存庫並建置。
 ```
 $ git clone https://github.com/Kostr/PCD_TABLE_parser.git ~/PCD_TABLE_parser
 $ cd ~/PCD_TABLE_parser
@@ -302,7 +302,7 @@ cc    -c -o utils.o utils.c
 gcc main.o guids.o utils.o -o parse_pcd_db
 ```
 
-Look at the help message:
+查看使用說明。
 ```
 $ ./parse_pcd_db --help
 Usage: parse_pcd_db [--peidb <PEI_PCD_DB.raw>] [--dxedb <DXE_PCD_DB.raw>] [--vpd <VPD.bin>]
@@ -319,19 +319,19 @@ parse_pcd_db \
  --vpd   "Build/OvmfX64/RELEASE_GCC5/FV/8C3D856A-9BE6-468E-850A-24F7A8D38E08.bin"
 ```
 
-Don't mind the `--vpd` option right now. Let's launch the program giving it just `--peidb` and `--dxedb` arguments. Also you would probably want to pipe the output to `less`.
+先略過 `--vpd` 選項。執行程式時只傳入 `--peidb` 和 `--dxedb` 引數，建議把輸出透過管線送給 `less` 分頁查看。
 ```
 $ parse_pcd_db \
  --peidb "Build/OvmfX64/RELEASE_GCC5/X64/MdeModulePkg/Universal/PCD/Pei/Pcd/OUTPUT/PEIPcdDataBase.raw" \
  --dxedb "Build/OvmfX64/RELEASE_GCC5/X64/MdeModulePkg/Universal/PCD/Dxe/Pcd/OUTPUT/DXEPcdDataBase.raw" | less
 ```
 
-Here is an example output. I think it is more illustrative to the PCD table description that we've just covered.
-Some comments for the output:
-- you can see the sequential numbering between PEI and DXE databases
-- the `0 - unitialized` means the PCD is in the `Length .. (Length + UninitDataBaseSize)` area
-- only some PCDs have DynamicEx Token/GUID information - these are PCDs that are declared via `PcdsDynamicEx` method
-- the PCDs of the pointer type has Size info
+以下是輸出範例，對照剛介紹的 PCD 資料表會更容易理解。
+閱讀輸出時，請留意以下幾點。
+- PEI 和 DXE 資料庫的編號是連續的。
+- `0 - unitialized` 表示 PCD 位於 `Length .. (Length + UninitDataBaseSize)` 的範圍內。
+- 只有部分 PCD 有 DynamicEx Token/GUID 資訊，這些 PCD 是用 `PcdsDynamicEx` 宣告的。
+- 指標型別的 PCD 會列出大小資訊。
 ```
 PEI PCD DB
 LocalTokenNumberTable:
@@ -563,47 +563,47 @@ _____
 
 # UEFITool
 
-Let's imagine a situation where we want to look at the PCD DB content in the binary UEFI image.
+假設我們想直接查看 UEFI 二進位映像檔裡的 PCD 資料庫內容。
 
-[https://github.com/LongSoft/UEFITool](https://github.com/LongSoft/UEFITool). You can download and compile it from the source code, or just download precompiled image from the releases page [https://github.com/LongSoft/UEFITool/releases](https://github.com/LongSoft/UEFITool/releases).
+可以使用 [https://github.com/LongSoft/UEFITool](https://github.com/LongSoft/UEFITool)。可以下載原始碼自行編譯，也可以直接到 [https://github.com/LongSoft/UEFITool/releases](https://github.com/LongSoft/UEFITool/releases) 下載已編譯的版本。
 
-When you load the program it looks like this:
+啟動後的畫面如下。
 ![UEFITool](UEFITool.png?raw=true "UEFITool")
 
-Let's open UEFI firmware file `Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd` via `File->Open image file...` menu option.
+從選單選擇 `File->Open image file...`，開啟 UEFI 韌體檔案 `Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd`。
 ![UEFITool_1](UEFITool_1.png?raw=true "UEFITool_1")
 
-Now you can investigate the `OVMF.fd` image content by unfolding/folding image sections. For this you need to click on the '>' symbols.
+按一下「>」符號，就能展開或收合各個區段，查看 `OVMF.fd` 的內容。
 
-But right now we need to find PEI/DXE PCD databases in the image. As you might remember each database starts from the signature GUID:
+現在要找出映像檔中的 PEI 和 DXE PCD 資料庫。還記得嗎？每個資料庫都以相同的 Signature GUID 開頭。
 ```cpp
 #define PCD_DATA_BASE_SIGNATURE_GUID \
 { 0x3c7d193c, 0x682c, 0x4c14, { 0xa6, 0x8f, 0x55, 0x2d, 0xea, 0x4f, 0x43, 0x7e } }
 ```
-Therefore use `Action->Search...` menu option and input this value in the `GUID` tab:
+選擇 `Action->Search...`，在 `GUID` 頁籤輸入這個值。
 ![UEFITool_2](UEFITool_2.png?raw=true "UEFITool_2")
 
-The program should find two `Raw` sections. If you click on the first result, program would show you where this section is placed in the image. You can see that it is placed under the `PcdPeim` module. This is the module name of the [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Pei/Pcd.inf](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Pei/Pcd.inf) file. At the `Information` panel on the right you could see that `Body size: F8h (248)`. This is the actual size of the section which is equal to the size the we saw with `hexdump`.
+應該會找到兩個 `Raw` 區段。按一下第一筆結果，就能看到這個區段在映像檔中的位置。它位於 `PcdPeim` Module 下，名稱可在 [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Pei/Pcd.inf](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Pei/Pcd.inf) 找到。右側的 `Information` 面板顯示 `Body size: F8h (248)`，這是區段內容的實際大小，與 `hexdump` 看到的一致。
 
 ![UEFITool_3](UEFITool_3.png?raw=true "UEFITool_3")
 
-You can save the section data if you right-click on the section name and select `Extract body...`. By default the program would suggest `Section_Raw_PcdPeim_PcdPeim_body.raw` name for the new file.
+在區段名稱上按滑鼠右鍵，選擇 `Extract body...` 即可儲存區段內容。預設檔名為 `Section_Raw_PcdPeim_PcdPeim_body.raw`。
 ![UEFITool_4](UEFITool_4.png?raw=true "UEFITool_4")
 
-Now you can check the second result of our search. This section is inside the `PcdDxe` module [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Dxe/Pcd.inf](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Dxe/Pcd.inf). The `Body size: E0h (224)` is once again corresponds to the `hexdump` output size. For the body of this section the program would suggest the `Section_Raw_PcdDxe_PcdDxe_body.raw` name.
+再看第二筆搜尋結果。這個區段位於 `PcdDxe` Module 內，詳見 [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Dxe/Pcd.inf](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Dxe/Pcd.inf)。這裡的 `Body size: E0h (224)` 也和 `hexdump` 的輸出相符。程式建議的檔名為 `Section_Raw_PcdDxe_PcdDxe_body.raw`。
 ![UEFITool_5](UEFITool_5.png?raw=true "UEFITool_5")
 
-Now we have both databases, and we can parse them with our `parse_pcd_db` utility. Save the extracted files to the home folder and execute the program:
+兩個資料庫都取得了，可以用 `parse_pcd_db` 工具解析。將擷取的檔案儲存到家目錄，再執行下列指令。
 ```
 $ ./parse_pcd_db \
  --peidb ~/Section_Raw_PcdPeim_PcdPeim_body.raw \
  --dxedb ~/Section_Raw_PcdDxe_PcdDxe_body.raw
 ```
 
-The output should be the same as before.
+輸出應與先前相同。
 
-# Links
+# 參考連結
 
-- PCD PEI DB documentation [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Pei/Pcd.inf](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Pei/Pcd.inf) 
-- PCD DXE DB documentation [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Dxe/Pcd.inf](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Dxe/Pcd.inf)
-- AutoGen module responsible for PCD Database generation: [GenPcdDb.py](https://github.com/tianocore/edk2/blob/master/BaseTools/Source/Python/AutoGen/GenPcdDb.py)
+- PEI PCD 資料庫說明 [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Pei/Pcd.inf](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Pei/Pcd.inf)
+- DXE PCD 資料庫說明 [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Dxe/Pcd.inf](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Dxe/Pcd.inf)
+- 負責產生 PCD 資料庫的 AutoGen Module [GenPcdDb.py](https://github.com/tianocore/edk2/blob/master/BaseTools/Source/Python/AutoGen/GenPcdDb.py)

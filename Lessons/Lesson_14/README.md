@@ -1,6 +1,6 @@
-In this lesson we'll try to print all the runtime variables available in our system.
+這一課要試著列出系統中所有可取得的 Runtime Variables。
 
-To do it, we need to use `GetNextVariableName()` API function from EFI Runtime Services:
+會用到 EFI Runtime Services 提供的 `GetNextVariableName()` API。
 ```
 GetNextVariableName()
 
@@ -52,21 +52,21 @@ EFI_BUFFER_TOO_SMALL 	The VariableNameSize is too small for the result.
 ```
 
 
-Earlier we've included `#include <Library/UefiBootServicesTableLib.h>` in our file to get `gST`/`gBS`
-To get shortcut for the EFI Runtime Services Table we need to add similar include:
+先前在程式中加入 `#include <Library/UefiBootServicesTableLib.h>`，就能使用 `gST` 和 `gBS`。
+同樣地，要用簡短的名稱存取 EFI Runtime Services Table，請引入下列標頭檔。
 ```
 #include <Library/UefiRuntimeServicesTableLib.h>
 ```
-You can look at this file (https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiRuntimeServicesTableLib/UefiRuntimeServicesTableLib.c), but it simply adds `extern EFI_RUNTIME_SERVICES  *gRT;` which is filled as `gRT = SystemTable->RuntimeServices;` in a library constructor call https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiRuntimeServicesTableLib/UefiRuntimeServicesTableLib.c
+可以查看實作（<https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiRuntimeServicesTableLib/UefiRuntimeServicesTableLib.c>）。這裡只需宣告 `extern EFI_RUNTIME_SERVICES  *gRT;`，Library 的 Constructor 會執行 `gRT = SystemTable->RuntimeServices;` 完成初始化。詳見 https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiRuntimeServicesTableLib/UefiRuntimeServicesTableLib.c
 
-As spec says to start a search we need to create a string with 1 character that equals Null (=0).
-To create such a string we will use `AllocateZeroPool` function.
+依照規格，開始搜尋時要準備一個只含 Null 字元（值為 0）的字串。
+用 `AllocateZeroPool` 函式建立這個字串。
 ```
 UINTN VariableNameSize = sizeof (CHAR16);
 CHAR16* VariableName = AllocateZeroPool(sizeof(CHAR16));
 ```
 
-`AllocateZeroPool` is not a UEFI spec function but simply is a helper from the edk2 MemoryAllocationLib (https://github.com/tianocore/edk2/blob/master/MdePkg/Library/PeiMemoryAllocationLib/MemoryAllocationLib.c):
+`AllocateZeroPool` 是 edk2 的 MemoryAllocationLib 提供的輔助函式（<https://github.com/tianocore/edk2/blob/master/MdePkg/Library/PeiMemoryAllocationLib/MemoryAllocationLib.c>），UEFI 規格並未定義這個函式。
 ```
 / **
   Allocates and zeros a buffer of type EfiBootServicesData.
@@ -83,10 +83,10 @@ AllocateZeroPool (
   )
 ```
 
-This string is obviously wouldn't be enough to store variable names, so we definitely would get `EFI_BUFFER_TOO_SMALL` at least on the first call.
-In this case we need to reallocate our buffer. We could do it with the help of `ReallocatePool` function.
+這個字串的空間顯然放不下變數名稱，所以只要有變數，至少第一次呼叫就會收到 `EFI_BUFFER_TOO_SMALL`。
+這時需要重新配置緩衝區，可以用 `ReallocatePool` 函式。
 
-`RealocatePool` is another helper function from the edk2 MemoryAllocationLib (https://github.com/tianocore/edk2/blob/master/MdePkg/Library/PeiMemoryAllocationLib/MemoryAllocationLib.c):
+`ReallocatePool` 也是 edk2 的 MemoryAllocationLib 提供的輔助函式（<https://github.com/tianocore/edk2/blob/master/MdePkg/Library/PeiMemoryAllocationLib/MemoryAllocationLib.c>）。
 ```
 /**
   Reallocates a buffer of type EfiBootServicesData.
@@ -107,7 +107,7 @@ ReallocatePool (
   )
 ```
 
-Let's create `ListVariables` app and try to print first variable:
+建立 `ListVariables` 應用程式，先試著印出第一個變數。
 ```
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
@@ -148,13 +148,13 @@ INTN EFIAPI ShellAppMain(IN UINTN Argc, IN CHAR16 **Argv)
 }
 ```
 
-If we try to execute it under OVMF we would get:
+在 OVMF 下執行會得到以下結果。
 ```
 FS0:\> ListVariables.efi
 8BE4DF61-93CA-11D2-AA0D-00E098032B8C: OsIndicationsSupported
 ```
 
-Now we need to create a loop to print all the available variables.
+接著用迴圈印出所有可取得的變數。
 ```
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
@@ -203,14 +203,14 @@ INTN EFIAPI ShellAppMain(IN UINTN Argc, IN CHAR16 **Argv)
 }
 ```
 
-Inside `while(TRUE)` loop we continiously run `gRT->GetNextVariableName` function and look for its returned `EFI_STATUS` code:
-- `EFI_SUCCESS` means variable is successfully acquired, so we simply print it,
-- `EFI_BUFFER_TOO_SMALL` means we need to grow our array with the `RealocatePool` API and call `gRT->GetNextVariableName` again,
-- `EFI_NOT_FOUND` means we've parsed all variables and need to stop,
-- on another status we simply return with error.
+在 `while(TRUE)` 迴圈中反覆呼叫 `gRT->GetNextVariableName`，依照回傳的 `EFI_STATUS` 分別處理。
+- `EFI_SUCCESS` 表示成功取得變數名稱，直接印出。
+- `EFI_BUFFER_TOO_SMALL` 表示要用 `ReallocatePool` 擴充陣列，再次呼叫 `gRT->GetNextVariableName`。
+- `EFI_NOT_FOUND` 表示已列舉完所有變數，結束迴圈。
+- 收到其他狀態時，直接回傳錯誤。
 
 
-If we now run our program under OVMF we would get something like this:
+現在到 OVMF 下執行程式，結果大致如下。
 ```
 FS0:\> ListVariables.efi
 8BE4DF61-93CA-11D2-AA0D-00E098032B8C: OsIndicationsSupported
@@ -271,7 +271,7 @@ EB704011-1402-11D3-8E77-00A0C969723B: MTC
 8BE4DF61-93CA-11D2-AA0D-00E098032B8C: ErrOut
 ```
 
-The most important group is `8BE4DF61-93CA-11D2-AA0D-00E098032B8C`. It stands for `EFI_GLOBAL_VARIABLE` and is defined in UEFI spec. In edk2 you can find it under https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Guid/GlobalVariable.h:
+最重要的一組是 `8BE4DF61-93CA-11D2-AA0D-00E098032B8C`。這是 UEFI 規格定義的 `EFI_GLOBAL_VARIABLE`，在 edk2 中可參閱 https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Guid/GlobalVariable.h
 ```
 #define EFI_GLOBAL_VARIABLE \
   { \
@@ -280,21 +280,21 @@ The most important group is `8BE4DF61-93CA-11D2-AA0D-00E098032B8C`. It stands fo
 
 extern EFI_GUID gEfiGlobalVariableGuid;
 ```
-Options such as `Boot####` are defined by UEFI specification, therefore they have this predefined GUID = `EFI_GLOBAL_VARIABLE`. If you'll ever want to have your own options, you shouldn't use `EFI_GLOBAL_VARIABLE` for them, but instead create your own to eliminate a possibility of variable name conflicts.
+`Boot####` 等選項由 UEFI 規格定義，所以使用預先定義的 GUID `EFI_GLOBAL_VARIABLE`。自訂選項時，請另外建立自己的 GUID，避免沿用 `EFI_GLOBAL_VARIABLE` 造成變數名稱衝突。
 
 
-To look where GUID is defined in a edk2 codebase you could use something like this:
+要在 edk2 原始碼裡找出 GUID 的定義位置，可以這樣查。
 ```
 $ grep -i 4B37FE8 -r ./ --exclude-dir=Build
 ```
 
-To sort variables by GUID you can simply save output of our program and perform `sort` on it in Linux shell:
+若想依 GUID 排序，先儲存程式的輸出，再到 Linux Shell 執行 `sort`。
 ```
 $ cat guids.txt | sort
 ```
 
 
-All the variables grouped by GUID with links to files with GUID definition:
+以下依 GUID 將變數分組，並附上定義各 GUID 的檔案連結。
 
 `8BE4DF61-93CA-11D2-AA0D-00E098032B8C` - `gEfiGlobalVariableGuid`
 
