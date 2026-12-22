@@ -1,17 +1,17 @@
-In this lesson we would investigate how to modify form elements that have keyword references.
+這一課要探討如何變更有對應關鍵字的表單元素。
 
-But rather than change some system variables let's add keyword references to our own application.
+我們先在自己的應用程式加入關鍵字，這樣就不用改動系統變數。
 
-# Adding keywords to form elements
+# 為表單元素加入關鍵字
 
-For an example let's take our `HIIFormDataElements` driver. Adding keywords is very simple. The only file that we would need to modify is UNI file (`Strings.uni` in this case).
+以 `HIIFormDataElements` 這個 Driver 為例。加入關鍵字很簡單，只需修改 UNI 檔（這裡是 `Strings.uni`）。
 
-First we need to add a new namespace id. It is added via the new language definition with an identificator in a format `x-UEFI-*`. Let's use `x-UEFI-OEM` in our case. The language text representation is not important, here we use `"OEM_NameSpace"` as a placeholder:
+首先新增 Namespace ID。做法是新增一個語言定義，識別碼格式為 `x-UEFI-*`。這裡使用 `x-UEFI-OEM`。語言的顯示文字不影響結果，先填入 `"OEM_NameSpace"`。
 ```
 #langdef x-UEFI-OEM "OEM_NameSpace"
 ```
 
-Now we need to add `#language x-UEFI-OEM "<...>"` string translations to the prompts of all form elements that we want to refer by keywords. For example let's add keys to the Checkbox, Numeric and String elements:
+接著，針對每個要用關鍵字存取的表單元素，在提示文字中加入 `#language x-UEFI-OEM "<...>"` 對應的譯文。例如替 Checkbox、Numeric 和 String 元素加入關鍵字。
 ```
 ...
 #string CHECKBOX_PROMPT        #language en-US  "Checkbox prompt"
@@ -22,15 +22,15 @@ Now we need to add `#language x-UEFI-OEM "<...>"` string translations to the pro
                                #language x-UEFI-OEM  "StringKey"
 ...
 ```
-The provided values inside these translation strings would act as keywords for these elements. Just in case, it is completely allowed to use space `" "` inside a key name.
+這些譯文就是各元素的關鍵字。關鍵字名稱中也可以包含空格 `" "`。
 
-Now build the updated driver and load it in the UEFI shell. Here I've decided to create a new driver `HIIFormDataElementsWithKeywords` to keep some separation between the lessons, but generally it is just a copy of `HIIFormDataElements.efi` with the modifications described above:
+建置更新後的 Driver，並在 UEFI Shell 載入。為了區隔各課範例，我另外建立了 `HIIFormDataElementsWithKeywords` 這個 Driver，內容就是複製 `HIIFormDataElements.efi` 再套用上述修改。
 ```
 FS0:\> load HIIFormDataElementsWithKeywords.efi
 Image 'FS0:\HIIFormDataElementsWithKeywords.efi' loaded at 6880000 - Success
 ```
 
-Now use `HIIKeyword` application to dump all the keys of our new namespace:
+現在用 `HIIKeyword` 應用程式列出新 Namespace 的所有鍵。
 ```
 FS0:\> HIIKeyword.efi get "NAMESPACE=x-UEFI-OEM" ""
 Response: NAMESPACE=x-UEFI-OEM&PATH=0104140075f599c2ddf17d4db7aae5064b3ecbd77fff0400&KEYWORD=CheckboxKey&VALUE=00&NAMESPACE=x-UEFI-OEM&PATH=0104140075f599c2ddf17d4db7aae5064b3ecbd77fff0400&KEYWORD=NumericKey&VALUE=0000&NAMESPACE=x-UEFI-OEM&PATH=0104140075f599c2ddf17d4db7aae5064b3ecbd77fff0400&KEYWORD=StringKey&VALUE=000000<...>
@@ -57,7 +57,7 @@ VALUE=0000000000000000000000000000000000000000
 
 ```
 
-You can verify that it is possible to access individual keys:
+確認也能存取個別鍵。
 ```
 FS0:\> HIIKeyword.efi get "NAMESPACE=x-UEFI-OEM" "KEYWORD=NumericKey"
 Response: NAMESPACE=x-UEFI-OEM&PATH=0104140075f599c2ddf17d4db7aae5064b3ecbd77fff0400&KEYWORD=NumericKey&VALUE=0000
@@ -71,9 +71,9 @@ VALUE=0000
 
 ```
 
-# Use `EFI_KEYWORD_HANDLER_PROTOCOL.SetData()` to modify keyword data
+# 使用 `EFI_CONFIG_KEYWORD_HANDLER_PROTOCOL.SetData()` 修改關鍵字對應的資料
 
-Now we are ready to add support for keyword data modification to the `HIIKeyword` application. For this we will need `SetData()` function from the `EFI_KEYWORD_HANDLER_PROTOCOL`:
+現在為 `HIIKeyword` 應用程式加入修改關鍵字資料的功能。這需要用到 `SetData()` 函式，由 `EFI_CONFIG_KEYWORD_HANDLER_PROTOCOL` 提供。
 ```cpp
 EFI_KEYWORD_HANDLER_PROTOCOL.SetData()
 
@@ -102,7 +102,7 @@ Description:
 This function accepts a <MultiKeywordResp> formatted string, finds the associated keyword owners, creates a <MultiConfigResp> string from it and forwards it to the EFI_HII_ROUTING_PROTOCOL.RouteConfig function.
 ```
 
-The call signature of our program would be modified like this:
+程式的呼叫方式更新如下。
 ```cpp
 VOID Usage()
 {
@@ -112,7 +112,7 @@ VOID Usage()
 }
 ```
 
-The support code is even simplier than in the `HIIKeyword get <...>` case:
+實作比 `HIIKeyword get <...>` 還簡單。
 ```cpp
 EFI_STRING Progress;
 UINT32 ProgressErr;
@@ -145,16 +145,16 @@ if (!StrCmp(Argv[1], L"get")) {
 }
 ```
 
-So let's rebuild `HIIKeyword.efi` and test this new functionality. Once again first load our custom form driver:
+重新建置 `HIIKeyword.efi` 並測試新功能。先載入自訂的表單 Driver。
 ```
 FS0:\> load HIIFormDataElementsWithKeywords.efi
 Image 'FS0:\HIIFormDataElementsWithKeywords.efi' loaded at 6880000 - Success
 ```
-Now with the `HIIKeyword.efi` try to change numeric element value to 7:
+接著用 `HIIKeyword.efi` 試著將 Numeric 元素的值改為 7。
 ```
 FS0:\> HIIKeyword.efi set "NAMESPACE=x-UEFI-OEM&KEYWORD=NumericKey&VALUE=0007"
 ```
-Verify that the modification was completed successfully:
+確認修改成功。
 ```
 FS0:\> HIIKeyword.efi get "NAMESPACE=x-UEFI-OEM" "KEYWORD=NumericKey"
 Response: NAMESPACE=x-UEFI-OEM&PATH=0104140075f599c2ddf17d4db7aae5064b3ecbd77fff0400&KEYWORD=NumericKey&VALUE=0007
@@ -167,11 +167,11 @@ VALUE=0007
 07 00                                            | ..
 ```
 
-If you want to, you can even check the form browser:
+也可以到 Form Browser 查看。
 
 ![1](1.png?raw=true "1")
 
-I want to point out that like in the `RouteConfig()` case, modification through the `EFI_KEYWORD_HANDLER_PROTOCOL.SetData()` call bypasses some of the VFR checks. For example even if the current numeric value limits are `0..10`
+請注意，和 `RouteConfig()` 一樣，透過 `EFI_CONFIG_KEYWORD_HANDLER_PROTOCOL.SetData()` 修改資料時，部分 VFR 檢查不會生效。例如目前 Numeric 的範圍即使限定為 `0..10`，
 ```
 numeric
   ...
@@ -180,11 +180,11 @@ numeric
   ...
 endnumeric;
 ```
-it is still possible to change it to something like `0xABCD` like this:
+仍然可以像這樣將值改成 `0xABCD`。
 ```
 FS0:\> HIIKeyword.efi set "NAMESPACE=x-UEFI-OEM&KEYWORD=NumericKey&VALUE=ABCD"
 ```
-Once again you can verify updated value with our program:
+同樣可以用我們的程式確認更新後的值。
 ```
 FS0:\> HIIKeyword.efi get "NAMESPACE=x-UEFI-OEM" "KEYWORD=NumericKey"
 Response: NAMESPACE=x-UEFI-OEM&PATH=0104140075f599c2ddf17d4db7aae5064b3ecbd77fff0400&KEYWORD=NumericKey&VALUE=abcd
@@ -196,7 +196,7 @@ KEYWORD=NumericKey
 VALUE=abcd
 CD AB                                            | ..
 ```
-Or with the form browser:
+也可以用 Form Browser 確認。
 
 ![2](2.png?raw=true "2")
 

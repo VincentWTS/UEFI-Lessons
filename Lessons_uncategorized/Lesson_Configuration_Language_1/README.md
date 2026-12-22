@@ -1,13 +1,13 @@
-The communication between the `FormBrowser` application and the HII subsystem is based on a special interface language defined in the UEFI specification: `UEFI Configuration Language`.
+`FormBrowser` 應用程式與 HII 子系統使用 UEFI 規格定義的特殊介面語言 `UEFI Configuration Language` 來溝通。
 
-In a way it is similar to how a real internet browser uses HTTP GET/POST requests "language" to accesses a web server.
+這有點像網頁瀏覽器使用 HTTP GET/POST 請求這套「語言」存取網站伺服器。
 
-And as you might know in case of the HTTP you could just use something like `curl` to issue requests directly from CLI instead of using a window browser application.
-There is no predefined command in the UEFI shell that would allow you to issue `UEFI Configuration Language` requests directly without launching a form browser, so let's create such application.
+以 HTTP 為例，你也可以直接在命令列使用 `curl` 等工具送出請求，省去開啟圖形介面瀏覽器的步驟。
+UEFI Shell 沒有內建指令能在不啟動 Form Browser 的情況下直接送出 `UEFI Configuration Language` 請求。我們就來寫一個。
 
-In other words our application would use this `UEFI Configuration Language` to talk with the HII subsystem directly. Our goal is to read and write HII form elements directly from the UEFI Shell CLI.
+換句話說，這個應用程式會用 `UEFI Configuration Language` 直接與 HII 子系統溝通，讓我們能從 UEFI Shell 命令列直接讀寫 HII 表單元素。
 
-The protocol that is used for communication with the HII subsystem is `EFI_HII_CONFIG_ROUTING_PROTOCOL`:
+與 HII 子系統溝通時使用的 Protocol 是 `EFI_HII_CONFIG_ROUTING_PROTOCOL`。
 ```
 EFI_HII_CONFIG_ROUTING_PROTOCOL
 
@@ -39,7 +39,7 @@ This protocol defines the configuration routing interfaces between external appl
 
 # `HIIConfig.efi dump`
 
-First let's try to use the protocol `ExportConfig` function to dump the current HII configuration in the `UEFI Configuration Language` format:
+先試著呼叫這個 Protocol 的 `ExportConfig` 函式，以 `UEFI Configuration Language` 格式列出目前的 HII 設定。
 ```
 EFI_HII_CONFIG_ROUTING_PROTOCOL.ExportConfig()
 
@@ -63,7 +63,7 @@ Description:
 This function allows the caller to request the current configuration for all of the current HII database. The results include both the current and alternate configurations
 ```
 
-Create a Shell application `HIIConfig`. In the INF file add the `gEfiHiiConfigRoutingProtocolGuid` to the application protocols `UefiLessonsPkg/HIIConfig/HIIConfig.inf`:
+建立 Shell 應用程式 `HIIConfig`，在 INF 檔中把 `gEfiHiiConfigRoutingProtocolGuid` 加入應用程式的 Protocol 清單（`UefiLessonsPkg/HIIConfig/HIIConfig.inf`）。
 ```
 [Defines]
   INF_VERSION                    = 1.25
@@ -88,7 +88,7 @@ Create a Shell application `HIIConfig`. In the INF file add the `gEfiHiiConfigRo
   gEfiHiiConfigRoutingProtocolGuid
 ```
 
-In the `UefiLessonsPkg/HIIConfig/HIIConfig.c` locate this protocol and use its `ExportConfig` function if the application is called with a `dump` argument:
+在 `UefiLessonsPkg/HIIConfig/HIIConfig.c` 中找到這個 Protocol。若執行應用程式時指定了 `dump` 引數，就呼叫 `ExportConfig` 函式。
 ```cpp
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
@@ -133,37 +133,37 @@ ShellAppMain (
   return EFI_SUCCESS;
 }
 ```
-As the `Result` string data is allocated on heap, we need to use `FreePool` to free this memory afterwards.
+`Result` 字串的記憶體是從 Heap 配置的，用完要呼叫 `FreePool` 釋放。
 
-Let's build and test this application:
+建置並測試這個應用程式。
 ```
 FS0:\> HIIConfig.efi dump
 Full configuration for the HII Database (Size = 42018):
 GUID=1cc53572800cab4c87ac3b084a6304b1&NAME=004d00610069006e0046006f0072006d00530074006100740065&PATH=01041400dfc5dcd907405e4390988970935504b27fff0400&OFFSET=0000&WIDTH=0020&VALUE=00000000000000000000000000000000000000000000007400650073006e0055&OFFSET=0020&WIDTH=0004&VALUE=00000000&GUID=1cc53572800cab4c87ac3b084a6304b1&
 ```
-Here is your first peak into the `UEFI Configuration language`.
+這就是我們第一次看到的 `UEFI Configuration Language`。
 
-But something is wrong, can you see what?
+不過，這裡有個問題。你看出來了嗎？
 
-The string length of the response above is 42018, but the actual printed string is a way shorter than that. If you'll try to measure it, you'll see that it has exactly 320 symbols. Why is that?
+上面的回應字串長度是 42018，實際印出的字串卻短得多。仔細一數，剛好只有 320 個字元。為什麼？
 
-This is happening because the maximum printable number of characters in the `Print()` statement is limited by the `gEfiMdePkgTokenSpaceGuid.PcdUefiLibMaxPrintBufferSize` PCD. Check its definition in the [https://github.com/tianocore/edk2/blob/master/MdePkg/MdePkg.dec](https://github.com/tianocore/edk2/blob/master/MdePkg/MdePkg.dec):
+因為 `Print()` 能印出的字元數上限由 `gEfiMdePkgTokenSpaceGuid.PcdUefiLibMaxPrintBufferSize` 這個 PCD 決定。定義見 [https://github.com/tianocore/edk2/blob/master/MdePkg/MdePkg.dec](https://github.com/tianocore/edk2/blob/master/MdePkg/MdePkg.dec)。
 ```
   ## The maximum printable number of characters. UefLib functions: AsciiPrint(), AsciiErrorPrint(),
   #  PrintXY(), AsciiPrintXY(), Print(), ErrorPrint() base on this PCD value to print characters.
   # @Prompt Maximum Printable Number of Characters.
   gEfiMdePkgTokenSpaceGuid.PcdUefiLibMaxPrintBufferSize|320|UINT32|0x101
 ```
-If you want to see how it is used, check the `InternalPrint` function implementation in the [https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiLib/UefiLibPrint.c](https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiLib/UefiLibPrint.c).
+想知道它怎麼用，可以參考 [UefiLibPrint.c](https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiLib/UefiLibPrint.c) 中的 `InternalPrint` 函式實作。
 
-Anyway, to bypass this limit we can use the `gST->ConOut->OutputString` function directly like this:
+要避開這項限制，可以直接呼叫 `gST->ConOut->OutputString`。
 ```
   Print(L"Full configuration for the HII Database (Size = %d):\n", StrLen(Result));
 - Print(L"%s\n", Result);
 + gST->ConOut->OutputString(gST->ConOut, Results);
 ```
 
-Now you can see the full output. To make it more readable here I've truncated a bunch of zeros in the middle of the output. But even with this the output is very long:
+現在就能看到完整輸出。為了方便閱讀，以下省略中間一長串的 0。即使如此，輸出還是很長。
 ```
 Full configuration for the HII Database (Size = 42018):
 GUID=1cc53572800cab4c87ac3b084a6304b1&NAME=004d00610069006e0046006f0072006d00530074006100740065&PATH=01041400dfc5dcd907405e4390988970935504b27fff0400&OFFSET=0
@@ -213,7 +213,7 @@ IDTH=0001&VALUE=00&OFFSET=1023&WIDTH=0001&VALUE=00&OFFSET=1024&WIDTH=0001&VALUE=
 &WIDTH=0001&VALUE=00&OFFSET=1028&WIDTH=0001&VALUE=00&OFFSET=1029&WIDTH=0001&VALUE=00&OFFSET=102a&WIDTH=0001&VALUE=00&OFFSET=102b&WIDTH=0001&VALUE=00
 ```
 
-Let's investigate the output above. As you can see the resulting string consists of pairs `<key>=<data>` delimited by the `&` character. And there only 7 keys in the whole output. Here are their meaning:
+仔細看，結果字串由一組組 `<key>=<data>` 組成，以 `&` 分隔。整份輸出只有 7 種鍵，各自的意義如下。
 ```
 GUID   - guid of the variable storage
 NAME   - name of the variable storage
@@ -224,8 +224,8 @@ WIDTH  - size of the variable inside the storage
 VALUE  - value of the variable inside the storage
 ```
 
-They are used like this:
-- The combination `GUID=<...>&NAME=<...>&PATH=<...>` is like a header for some storage configuration,
-- Sometimes the header above can include `ALTCFG` at the end: `GUID=<...>&NAME=<...>&PATH=<...>&ALTCFG=<...>`. If it is included it means that the data after the header corresponds to some `default` configuration. There are 2 predefined defaults: Standard default (=0000) and Manufacture Default (=0001). The output for these defaults is always present, even if they are not declared explicitly in the VFR code. But there can be more ALTCFG's in the ouput if you'll declare alternative defaultstores in VFR,
-- After the storage configuration header there are configuration elements. Every element is encoded via the `OFFSET=<...>&WIDTH=<...>&VALUE=<...>` combination, which means that the data in the storage at OFFSET with the byte length WIDTH is equal to VALUE.
+這些鍵的用法如下。
+- `GUID=<...>&NAME=<...>&PATH=<...>` 這組欄位相當於某個儲存區的設定標頭。
+- 標頭末尾有時還會加上 `ALTCFG`，形成 `GUID=<...>&NAME=<...>&PATH=<...>&ALTCFG=<...>`。這表示後面的資料屬於某組 `default` 設定。系統預先定義了 Standard Default（0000）和 Manufacturing Default（0001）。即使 VFR 沒有明確宣告，輸出仍會列出這兩組預設值。在 VFR 宣告其他 Default Store，就可能看到更多 ALTCFG。
+- 設定標頭之後是各個設定元素。每個元素用 `OFFSET=<...>&WIDTH=<...>&VALUE=<...>` 表示，意思是從儲存區的 OFFSET 位置起，長度為 WIDTH 個位元組的資料，其值為 VALUE。
 

@@ -1,21 +1,21 @@
-In this lesson we would learn how to disassemble UEFI modules.
+這一課要學習如何反組譯 UEFI Module。
 
-There are several popular frameworks for reverse engineering. In our lesson we would use [Ghidra](https://ghidra-sre.org/) since it is a pretty mature framework and a fully open-source and free option.
+常見的逆向工程框架有好幾種。本課選用 [Ghidra](https://ghidra-sre.org/)，因為它相當成熟、完全開放原始碼，而且免費。
 
 ![GHIDRA_logo](GHIDRA_logo.png)
 
-You can find Ghidra source code on [GitHub](https://github.com/NationalSecurityAgency/ghidra).
+Ghidra 的原始碼可以在 [GitHub](https://github.com/NationalSecurityAgency/ghidra) 找到。
 
-You can download the latest Ghidra release from its GitHub releases page - [https://github.com/NationalSecurityAgency/ghidra/releases](https://github.com/NationalSecurityAgency/ghidra/releases).
+最新版本可到 GitHub 的 [https://github.com/NationalSecurityAgency/ghidra/releases](https://github.com/NationalSecurityAgency/ghidra/releases) 下載。
 
-At the time of this writing (03-2024) the latest release of Ghidra is [11.0.1](https://github.com/NationalSecurityAgency/ghidra/releases/tag/Ghidra_11.0.1_build) so this is a version that I would use in the examples below.
+原文撰寫時（2024 年 3 月），Ghidra 的最新版本是 [11.0.1](https://github.com/NationalSecurityAgency/ghidra/releases/tag/Ghidra_11.0.1_build)，以下範例也使用這個版本。
 
-Since Ghidra is written in Java language you need to install OpenJDK to run it. Currently the necessary version is JDK 17 64-bit. In Ubuntu you can install it via a package manager:
+Ghidra 以 Java 撰寫，需要安裝 OpenJDK 才能執行。本例所需的版本是 64 位元 JDK 17。在 Ubuntu 可以透過套件管理工具安裝。
 ```
 $ sudo apt install openjdk-17-jdk
 ```
 
-Now we are ready to actually download and run Ghidra:
+現在可以下載並執行 Ghidra 了。
 ```
 $ wget https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_11.0.1_build/ghidra_11.0.1_PUBLIC_20240130.zip
 $ unzip ghidra_11.0.1_PUBLIC_20240130.zip
@@ -23,57 +23,57 @@ $ cd ghidra_11.0.1_PUBLIC
 $ $ ./ghidraRun
 ```
 
-On the first launch you would be prompted with the Ghidra User Agreement:
+第一次啟動時會顯示 Ghidra User Agreement。
 
 ![Agreement](Agreement.png)
 
-If you are agree with that you would proceed to the general project window:
+同意條款後就會進入專案主視窗。
 
 ![noproject](noproject.png)
 
-Here we need to create a project via `File->New Project` menu option. You would be prompted with a window with selection of a project type:
+從選單選取 `File->New Project` 建立專案。接著會出現選擇專案類型的視窗。
 
 ![new_project1](new_project1.png)
 
-Choose default `Non-Shared Project` option and click `Next`.
+選擇預設的 `Non-Shared Project`，按一下 `Next`。
 
-In the next window set the `Project Directory` and a `Project Name`:
+在下一個視窗設定 `Project Directory` 和 `Project Name`。
 
 ![new_project2](new_project2.png)
 
-After that in the main Ghidra window you would see the created project:
+接著就能在 Ghidra 主視窗看到剛建立的專案。
 
 ![test_project](test_project.png)
 
-Now let's import some `*.efi` file for investigation. You can do it via the `File->Import File` menu option. Let's start with the most simple UEFI module and choose our `SimplestApp.efi` application.
+接下來匯入 `*.efi` 檔進行分析。從選單選取 `File->Import File`。先從最簡單的 UEFI Module 開始，選擇我們的 `SimplestApp.efi` 應用程式。
 
-In the next window Ghidra would describe it as PE format executable. Just leave everything as it is and click `OK`:
+下一個視窗中，Ghidra 會將它辨識為 PE 格式的執行檔。保留原有設定，按一下 `OK`。
 
 ![fileparse](fileparse.png)
 
-The Ghidra would print some info about our file:
+Ghidra 會列出檔案的相關資訊。
 
 ![fileinfo](fileinfo.png)
 
-After that our application would appear under the project:
+接著應用程式就會出現在專案底下。
 
 ![projectwithapp](projectwithapp.png)
 
-Double click on the `SimplestApp.efi` to open it in the `CodeBrowser` window.
+按兩下 `SimplestApp.efi`，在 `CodeBrowser` 視窗中開啟。
 
-The Ghidra would prompt if you want to analyze the file. Click `Yes`.
+Ghidra 會詢問是否分析檔案。按一下 `Yes`。
 
 ![analyze1](analyze1.png)
 
-Next Ghidra would prompt you with a `Analysis Options` window, where you can select `Analyzers` that you want to launch on our file. If you want to you can click on every analyzer and read it description. Right now we don't need to change anything, so when you are ready just press the `Analyze` button:
+接著會出現 `Analysis Options` 視窗，可以選擇要對這個檔案執行哪些 `Analyzers`。點選個別分析器就能閱讀說明。這裡不用修改設定，準備好後按一下 `Analyze` 即可。
 
 ![analyze2](analyze2.png)
 
-Here is the Ghidra output after running all the default analyzers:
+以下是執行所有預設分析器後的 Ghidra 畫面。
 
 ![analyze3](analyze3.png)
 
-At the right window you can see that Ghidra has successfully decompiled the code our UEFI module:
+從右側視窗可以看到，Ghidra 已成功反編譯我們的 UEFI Module。
 ```cpp
 /* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
 
@@ -96,22 +96,22 @@ undefined8 entry(longlong param_1,longlong param_2)
 }
 ```
 
-We can work with this output, but actually we can make the output even more human-friendly.
+這份輸出已可用來分析，不過還能讓它更容易閱讀。
 
-One of the advantages of Ghidra that it can be extended with a help of plugins. Therefore before investigating the disassembler code, let's learn about `efiSeek` plugin.
+Ghidra 的優點之一是能透過外掛程式擴充功能。在研究反組譯結果之前，先認識 `efiSeek` 外掛程式。
 
 # `efiSeek`
 
- [`efiSeek`](https://github.com/DSecurity/efiSeek) is a Ghidra plugin that helps to analyze UEFI firmware. Particularly it can:
-- Find known EFI GUID’s,
-- Identify protocols which are finding with `LOCATE_PROTOCOL` function,
-- Identify functions used as the `NOTIFY` function
-- Identify protocols installed in the module through `INSTALL_PROTOCOL_INTERFACE`,
-- Identify functions used as an interrupt function (like some hardware, software or child interrupt),
-- Script for loading efi modules to relevant directories upon import in Headless mode,
-- Sort smm modules relying on meta information by next folders[...].
+[`efiSeek`](https://github.com/DSecurity/efiSeek) 是協助分析 UEFI 韌體的 Ghidra 外掛程式，主要功能如下。
+- 尋找已知的 EFI GUID。
+- 辨識以 `LOCATE_PROTOCOL` 函式尋找的 Protocol。
+- 辨識用作 `NOTIFY` 的函式。
+- 辨識 Module 透過 `INSTALL_PROTOCOL_INTERFACE` 安裝的 Protocol。
+- 辨識中斷處理函式，例如硬體中斷、軟體中斷或子中斷的處理函式。
+- 提供腳本，在 Headless 模式匯入時，將 EFI Module 載入對應的目錄。
+- 依中繼資料將 SMM Module 分類到不同資料夾（其餘略）。
 
-Let's clone the repo and bulld it:
+複製儲存庫並建置。
 ```
 $ git clone https://github.com/DSecurity/efiSeek.git
 $ cd efiSeek/
@@ -119,38 +119,38 @@ $ chmod +x gradlew
 $ GHIDRA_INSTALL_DIR=~/ghidra/ghidra_11.0.1_PUBLIC ./gradlew			# set your path to the GHIDRA_INSTALL_DIR
 ```
 
-After that copy the created `*.zip` archive to the ghidra `Extensions/Ghidra/` folder:
+接著把產生的 `*.zip` 壓縮檔複製到 Ghidra 的 `Extensions/Ghidra/` 資料夾。
 ```
 $ cp dist/ghidra_11.0.1_PUBLIC_20240330_efiSeek.zip  ../ghidra_11.0.1_PUBLIC/Extensions/Ghidra/
 ```
 
-Close Ghidra window and run it again.
+關閉 Ghidra 視窗後重新啟動。
 
-Select menu option `File->Install Extensions`. In the opened window you should see the `efiSeek` plugin:
+從選單選取 `File->Install Extensions`。開啟的視窗中應該會看到 `efiSeek` 外掛程式。
 
 ![efiSeek1](efiSeek1.png)
 
-Tick this option and click `OK`:
+勾選這個選項，按一下 `OK`。
 
 ![efiSeekr2](efiSeek2.png)
 
-After that Ghidra would prompt that you need to restart it again:
+Ghidra 會提示你必須重新啟動。
 
 ![efiSeek3](efiSeek3.png)
 
-Click `OK` and restart Ghidra one more time.
+按一下 `OK`，再重新啟動 Ghidra。
 
-Open our `SimplestApp.efi` with double click.
+按兩下開啟 `SimplestApp.efi`。
 
-Now in the analyzer option you should see the `efiSeek` plugin:
+現在分析器選項中應該會出現 `efiSeek` 外掛程式。
 
 ![efiSeek4](efiSeek4.png)
 
-Here is the `CodeBrowser` window after the analyze operation:
+以下是分析完成後的 `CodeBrowser` 視窗。
 
 ![efiSeek5](efiSeek5.png)
 
-You can see that now the decompiler output now is more human-friendly:
+可以看到反編譯的輸出更容易閱讀了。
 ```cpp
 EFI_STATUS ModuleEntryPoint(EFI_HANDLE ImageHandle,EFI_SYSTEM_TABLE *SystemTable)
 
@@ -171,9 +171,9 @@ EFI_STATUS ModuleEntryPoint(EFI_HANDLE ImageHandle,EFI_SYSTEM_TABLE *SystemTable
 }
 ```
 
-# Decompiler output
+# 反編譯器的輸出
 
-Let's try to investigate the decompiler output. First let's look at the source code of our application:
+試著解讀反編譯器的輸出。先看應用程式的原始碼。
 
 ```cpp
 EFI_STATUS
@@ -206,9 +206,9 @@ UefiMain (
   UefiApplicationEntryPoint
 ```
 
-If you don't understand why there is more code in the decompiler is than in the initial source code, the key thing here is the `UefiApplicationEntryPoint` LibraryClass.
+為什麼反編譯結果比原始碼多出這麼多程式碼？關鍵在於 `UefiApplicationEntryPoint` 這個 Library Class。
 
-This module defines the `_ModuleEntryPoint` in the following way:
+這個 Module 對 `_ModuleEntryPoint` 的定義如下。
 ```cpp
 EFI_STATUS
 EFIAPI
@@ -250,7 +250,7 @@ _ModuleEntryPoint (
 }
 ```
 
-The definitions to most of these functions you can find in the generated `AutoGen.c` file (`Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/SimplestApp/SimplestApp/DEBUG/AutoGen.c`):
+大部分函式的定義都可以在自動產生的 `AutoGen.c` 檔案中找到（`Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/SimplestApp/SimplestApp/DEBUG/AutoGen.c`）。
 ```cpp
 RETURN_STATUS
 EFIAPI
@@ -310,11 +310,11 @@ ProcessModuleEntryPointList (
 }
 ```
 
-So the empty functions and the check for the static variable `_gUefiDriverRevision` were optimized by the compiler. We also know the code from the `ProcessModuleEntryPointList` (i.e. `UefiMain`) shouldn't give us anything since the entry point of our application is basically empty. So the code that we actually see in the decompiler output is from the `ProcessLibraryConstructorList` (i.e. `UefiBootServicesTableLibConstructor`).
+編譯器已將空函式和對靜態變數 `_gUefiDriverRevision` 的檢查最佳化掉。由於應用程式的 Entry Point 幾乎是空的，`ProcessModuleEntryPointList`（也就是 `UefiMain`）也不會留下什麼程式碼。因此，反編譯結果中實際看到的程式碼來自 `ProcessLibraryConstructorList`（也就是 `UefiBootServicesTableLibConstructor`）。
 
-If you look at the [UefiApplicationEntryPoint.inf](https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiApplicationEntryPoint/UefiApplicationEntryPoint.inf) you would see that it has the [`UefiBootServicesTableLib`](https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiBootServicesTableLib/UefiBootServicesTableLib.inf) LibraryClass in itself. This is why it is included in the `AutoGen.c` in the first place.
+查看 [UefiApplicationEntryPoint.inf](https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiApplicationEntryPoint/UefiApplicationEntryPoint.inf)，就會發現它本身就使用了 [`UefiBootServicesTableLib`](https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiBootServicesTableLib/UefiBootServicesTableLib.inf) 這個 Library Class。這就是它出現在 `AutoGen.c` 中的原因。
 
-Now let's look at the [UefiBootServicesTableLib source code](https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiBootServicesTableLib/UefiBootServicesTableLib.c):
+接著看 [UefiBootServicesTableLib 原始碼](https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiBootServicesTableLib/UefiBootServicesTableLib.c)。
 ```cpp
 EFI_HANDLE         gImageHandle = NULL;
 EFI_SYSTEM_TABLE   *gST         = NULL;
@@ -364,7 +364,7 @@ UefiBootServicesTableLibConstructor (
 }
 ```
 
-This is the decompiler output that we saw in Ghidra! Here it is one more time for comparision:
+這正是我們在 Ghidra 看到的反編譯結果！再列一次方便比較。
 ```cpp
 EFI_STATUS ModuleEntryPoint(EFI_HANDLE ImageHandle,EFI_SYSTEM_TABLE *SystemTable)
 
@@ -385,21 +385,21 @@ EFI_STATUS ModuleEntryPoint(EFI_HANDLE ImageHandle,EFI_SYSTEM_TABLE *SystemTable
 }
 ```
 
-You can see that the decompiler did a good job, one code practicaly matches the one.
+反編譯器表現得很好，兩份程式碼幾乎可以逐行對應。
 
-Off course it is not the exact match. For example the C preprocessor has substituted `EFI_SUCCESS` and `NULL` defines with 0, so this information was lost in the compilation step, and the decompiler can't do anything about it.
+當然，兩者不可能完全一致。例如 C 前置處理器已經將 `EFI_SUCCESS` 和 `NULL` 這兩個巨集替換為 0。這些資訊在編譯過程中已經遺失，反編譯器也無法還原。
 
-Also instead of the `ASSERT` define statement there are actual functions `FUN_80000e0b()`. You can double-click it in the decompiler window to check the implementation, but beware that it is not a small function.
+此外，原本使用 `ASSERT` 巨集的位置會看到實際的函式 `FUN_80000e0b()`。在反編譯視窗中按兩下即可查看實作，不過這個函式相當長。
 
-From this example you can also see how the the compiler optimizes the empty functions or performs tail-call optimizations.
+從這個例子還可以看出編譯器如何移除空函式，以及如何進行尾端呼叫最佳化。
 
-But all and all the general code flow is pretty understandable and matches the original source code.
+整體而言，程式流程很容易理解，也和原始碼一致。
 
 # `SimpleDriver`
 
-Let's try to decompile UEFI driver now. Use `File->Import File` menu option to load our `SimpleDriver` UEFI driver.
+接著試著反編譯 UEFI Driver。從選單選取 `File->Import File`，載入 `SimpleDriver` 這個 UEFI Driver。
 
-Here is its source code:
+以下是它的原始碼。
 ```cpp
 EFI_STATUS
 EFIAPI
@@ -425,7 +425,7 @@ SimpleDriverEntryPoint (
 }
 ```
 
-ANd INF file:
+以下是 INF 檔。
 ```
 [Defines]
   INF_VERSION                    = 1.25
@@ -447,7 +447,7 @@ ANd INF file:
   UefiLib
 ```
 
-And here is what you could see in the decompiler:
+反編譯結果如下。
 ```cpp
 EFI_STATUS ModuleEntryPoint(EFI_HANDLE ImageHandle,EFI_SYSTEM_TABLE *SystemTable)
 
@@ -489,7 +489,7 @@ EFI_STATUS ModuleEntryPoint(EFI_HANDLE ImageHandle,EFI_SYSTEM_TABLE *SystemTable
 }
 ```
 
-Once again we need to start from the entry point. For the driver it is the [`UefiDriverEntryPoint`](https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiDriverEntryPoint/UefiDriverEntryPoint.inf). Here is how it defines the `_ModuleEntryPoint`:
+同樣從 Entry Point 看起。Driver 使用的是 [`UefiDriverEntryPoint`](https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiDriverEntryPoint/UefiDriverEntryPoint.inf)，其中對 `_ModuleEntryPoint` 的定義如下。
 
 ```cpp
 EFI_STATUS
@@ -548,7 +548,7 @@ _ModuleEntryPoint (
 }
 ```
 
-As before let's look at the `AutoGen.c` file (`Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/SimpleDriver/SimpleDriver/DEBUG/AutoGen.c`):
+和之前一樣，看看 `AutoGen.c` 檔案（`Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/SimpleDriver/SimpleDriver/DEBUG/AutoGen.c`）。
 ```cpp
 RETURN_STATUS
 EFIAPI
@@ -643,9 +643,9 @@ ProcessModuleUnloadList (
 }
 ```
 
-Once again the `if (_gUefiDriverRevision != 0)` check is optimized since its value is known at the compilation step.
+因為編譯時就已經知道變數的值，`if (_gUefiDriverRevision != 0)` 這項檢查又被最佳化掉了。
 
-As we already know the `ProcessLibraryConstructorList(...)` function inserts all the library constructor codes. In our case it is the code for the `UefiBootServicesTableLib` library code that is used in the [`UefiDriverEntryPoint.inf` itself](https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiDriverEntryPoint/UefiDriverEntryPoint.inf),  the `UefiRuntimeServicesTableLib` library code that is used by the [`UefiLib`](https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiLib/UefiLib.inf) that we've included to our driver to be able to use the `Print` function, and the `UefiLib` library constructor itself. But since the last one is basically an empty function ([https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiLib/UefiLib.c](https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiLib/UefiLib.c)):
+我們已經知道，`ProcessLibraryConstructorList(...)` 會加入各個 Library 的 Constructor 程式碼。這裡包含 `UefiBootServicesTableLib`（由 [`UefiDriverEntryPoint.inf` 本身](https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiDriverEntryPoint/UefiDriverEntryPoint.inf) 使用）、`UefiRuntimeServicesTableLib`（由 [`UefiLib`](https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiLib/UefiLib.inf) 使用，我們為了呼叫 `Print` 才把它加入 Driver），還有 `UefiLib` 本身的 Constructor。最後一個 Constructor 基本上是空函式（[https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiLib/UefiLib.c](https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiLib/UefiLib.c)），
 ```
 EFI_STATUS
 EFIAPI
@@ -657,9 +657,9 @@ UefiLibConstructor (
   return EFI_SUCCESS;
 }
 ```
-it is optimized by the compiler.
+所以編譯器將它最佳化掉了。
 
-Therefore the library construction code gives us the following decompiler output:
+因此，Library 初始化程式碼的反編譯結果如下。
 ```cpp
   gImageHandle_136 = ImageHandle;
   if (ImageHandle == (EFI_HANDLE)0x0) {
@@ -679,7 +679,7 @@ Therefore the library construction code gives us the following decompiler output
   }
 ```
 
-After the `ProcessLibraryConstructorList(...)` there is a `HandleProtocol` call:
+執行 `ProcessLibraryConstructorList(...)` 之後，接著會呼叫 `HandleProtocol`。
 ```cpp
 if (_gDriverUnloadImageCount != 0) {
   Status = gBS->HandleProtocol (
@@ -692,7 +692,7 @@ if (_gDriverUnloadImageCount != 0) {
 }
 ```
 
-Once again the check for global variable (`_gDriverUnloadImageCount` in this case) is optimized by the compiler:
+編譯器又把全域變數的檢查最佳化掉了（這裡的變數是 `_gDriverUnloadImageCount`）。
 ```cpp
   char *pcVar1;
   EFI_GUID *SystemTable_00;
@@ -711,7 +711,7 @@ Once again the check for global variable (`_gDriverUnloadImageCount` in this cas
   *(undefined **)((longlong)local_20 + 0x58) = &LAB_8000140a
 ```
 
-The second parameter of the `HandleProtocol` function probably should be the `SystemTable_00` instead of the `EFI_LOADED_IMAGE_PROTOCOL_GUID`, this is probably a `efiSeek` plugin mistake. Everything under the `((longlong)pcVar1 < 0)` is the `ASSERT_EFI_ERROR (Status)` check, so don't pay very much attention to it. The `local_20` variable is our `EFI_LOADED_IMAGE_PROTOCOL  *LoadedImage` variable, and `local_20 + 0x58` is just an address for the `LoadedImage->Unload` function. If you want to verify it, just check the definition for the `EFI_LOADED_IMAGE_PROTOCOL` and calculate the offset to its `Unload` field.
+注意 `HandleProtocol` 的第二個引數。上面先讓 `SystemTable_00` 指向 `EFI_LOADED_IMAGE_PROTOCOL_GUID`，呼叫時則直接傳入該 GUID 的位址，兩種表示法等效。變數名稱可能是 `efiSeek` 推斷有誤。`((longlong)pcVar1 < 0)` 條件下的程式碼都對應 `ASSERT_EFI_ERROR (Status)` 檢查，先不用深究。`local_20` 就是我們的 `EFI_LOADED_IMAGE_PROTOCOL  *LoadedImage` 變數，而 `local_20 + 0x58` 是存放 `LoadedImage->Unload` 函式指標的位置。若要驗證，可以查看 `EFI_LOADED_IMAGE_PROTOCOL` 的定義，計算 `Unload` 欄位的位移。
 ```cpp
 typedef struct {
    UINT32                        Revision;
@@ -736,7 +736,7 @@ typedef struct {
 } EFI_LOADED_IMAGE_PROTOCOL;
 ```
 
-Therefore the `LAB_8000140a` should be our `SimpleDriverUnload` function. You can double-click to the `LAB_8000140a` to jump to its definition and actually see the content of our `SimpleDriverUnload` function:
+因此，`LAB_8000140a` 應該就是 `SimpleDriverUnload` 函式。按兩下 `LAB_8000140a` 跳到定義，就能看到 `SimpleDriverUnload` 的內容。
 ```cpp
 undefined8
 UndefinedFunction_8000140a
@@ -747,9 +747,9 @@ UndefinedFunction_8000140a
   return 0;
 }
 ```
-It is pretty obvious that the `FUN_80001259` is the `Print` function.
+很明顯，`FUN_80001259` 就是 `Print` 函式。
 
-Finally the last string of the decompiler output is from the source code:
+最後，反編譯結果的最後一行來自以下原始碼。
 ```
   //
   // Call the driver entry point
@@ -761,17 +761,17 @@ Finally the last string of the decompiler output is from the source code:
   return Status;
 ```
 
-Here you can see the the compiler simply has inserted the `Print` statement from the entry point of our driver:
+可以看到編譯器直接把 Driver 的 Entry Point 裡的 `Print` 敘述放了進來。
 ```cpp
   FUN_80001259((byte *)u_Hello_from_driver!_80001cb6,(EFI_SYSTEM_TABLE *)SystemTable_00,pcVar1,in_R9);
   return 0;
 ```
 
-That is all. We've covered all the decompiler output. Once again you could see how heavily tail-call/inline optimizations are used by the compiler and how it optimizes all the empty functions.
+到這裡就解讀完整份反編譯結果了。這個例子再次展示編譯器如何大量使用尾端呼叫和行內展開最佳化，以及如何移除空函式。
 
 # SimpleShellApp
 
-Let's try to decompile some application with a Shell entry point. As a simple example we can use our `SimpleShellApp.efi` application. It has the following `*.c` file:
+試著反編譯一個使用 Shell Entry Point 的應用程式。以簡單的 `SimpleShellApp.efi` 為例，以下是它的 `*.c` 檔。
 ```cpp
 INTN EFIAPI ShellAppMain(IN UINTN Argc, IN CHAR16 **Argv)
 {
@@ -785,7 +785,7 @@ INTN EFIAPI ShellAppMain(IN UINTN Argc, IN CHAR16 **Argv)
 }
 ```
 
-And a following INF file:
+對應的 INF 檔如下。
 ```
 [Defines]
   INF_VERSION                    = 1.25
@@ -806,7 +806,7 @@ And a following INF file:
   ShellCEntryLib
 ```
 
-The decompiler output for such module looks like this:
+這個 Module 的反編譯結果如下。
 ```cpp
 EFI_STATUS ModuleEntryPoint(EFI_HANDLE ImageHandle,EFI_SYSTEM_TABLE *SystemTable)
 
@@ -864,9 +864,9 @@ EFI_STATUS ModuleEntryPoint(EFI_HANDLE ImageHandle,EFI_SYSTEM_TABLE *SystemTable
 }
 ```
 
-Once again let's start from the entry point. In this case it is `ShellCEntryLib`. But if you'll look at its INF file you will see that it is just a wrapper around the `UefiApplicationEntryPoint`  [(`https://github.com/tianocore/edk2/blob/master/ShellPkg/Library/UefiShellCEntryLib/UefiShellCEntryLib.inf`)](https://github.com/tianocore/edk2/blob/master/ShellPkg/Library/UefiShellCEntryLib/UefiShellCEntryLib.inf).
+同樣從 Entry Point 開始。這次使用 `ShellCEntryLib`。查看 INF 檔就會發現，它只是將 `UefiApplicationEntryPoint` 再封裝一層，詳見 [`https://github.com/tianocore/edk2/blob/master/ShellPkg/Library/UefiShellCEntryLib/UefiShellCEntryLib.inf`](https://github.com/tianocore/edk2/blob/master/ShellPkg/Library/UefiShellCEntryLib/UefiShellCEntryLib.inf)。
 
-We've already investigated the `UefiApplicationEntryPoint` entry point and know that it calls all the library constructors at the beginning. So this decompiler output is produced from that part:
+先前研究過 `UefiApplicationEntryPoint` 這個 Entry Point，知道它一開始會呼叫所有 Library 的 Constructor。以下反編譯結果就來自這部分。
 ```cpp
 gImageHandle_152 = ImageHandle;
 if (ImageHandle == (EFI_HANDLE)0x0) {
@@ -885,9 +885,9 @@ if (gRS_153 == (EFI_RUNTIME_SERVICES *)0x0) {
   FUN_8000108b();
 }
 ```
-Nothing new here for us, so let's move next. In case you don't remember after the library constructors the `UefiApplicationEntryPoint` calls the `ProcessModuleEntryPointList` function.
+這裡沒有新內容，繼續往下看。複習一下，執行完 Library 的 Constructor 後，`UefiApplicationEntryPoint` 會呼叫 `ProcessModuleEntryPointList` 函式。
 
-And if you'll look at the `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/SimpleShellApp/SimpleShellApp/DEBUG/AutoGen.c` you will see how this call connects to the `ShellCEntryLib` entry point:
+查看 `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/SimpleShellApp/SimpleShellApp/DEBUG/AutoGen.c`，就會知道這個呼叫如何連到 `ShellCEntryLib` 這個 Entry Point。
 ```cpp
 EFI_STATUS
 EFIAPI
@@ -901,7 +901,7 @@ ProcessModuleEntryPointList (
 }
 ```
 
-The implementation of the `ShellCEntryLib` is provided in the [`ShellPkg/Library/UefiShellCEntryLib/UefiShellCEntryLib.c`](https://github.com/tianocore/edk2/blob/master/ShellPkg/Library/UefiShellCEntryLib/UefiShellCEntryLib.c):
+`ShellCEntryLib` 的實作位於 [`ShellPkg/Library/UefiShellCEntryLib/UefiShellCEntryLib.c`](https://github.com/tianocore/edk2/blob/master/ShellPkg/Library/UefiShellCEntryLib/UefiShellCEntryLib.c)。
 ```cpp
 EFI_STATUS
 EFIAPI
@@ -964,7 +964,7 @@ ShellCEntryLib (
 }
 ```
 
-This looks similar to the decompiler output:
+這和以下反編譯結果很相似。
 ```cpp
 EFI_STATUS EVar1;
 EFI_SYSTEM_TABLE *ImageHandle0;
@@ -1004,9 +1004,9 @@ EVar1 = FUN_8000140a(ImageHandle0,SystemTable93,Interface,ImageHandle);
 return EVar1;
 ```
 
-If you'll compare this output with the original source code you can identify some decompiler flaws.
+將輸出與原始碼對照，就能找出反編譯器判讀有誤的地方。
 
-For example it is pretty obvious that `local_28` should be the type of `EFI_SHELL_PARAMETERS_PROTOCOL*` and `local_20` should be the type of `EFI_SHELL_INTERFACE*`. But unfortunately Ghidra's `efiSeek` plugin is not aware of such types. Moreover for some reason it tends to insert `EFI_SYSTEM_TABLE*` where it can instead of something like `VOID*`. So don't get confused with the `EFI_SYSTEM_TABLE's` everywhere. The same is for the `ImageHandle` and `SystemTable`. The decompiler can give such prefixes to the variables totally unrelated to the `ImageHandle` or `SystemTable`. For example the `ImageHandle0` and `SystemTable93` in the output is just `UINTN Argc`/`CHAR16 **Argv` arguments for our console application. So sometimes it can even be beneficial to turn off the `efiSeek` plugin and work with just the native types:
+例如，`local_28` 的型別應該是 `EFI_SHELL_PARAMETERS_PROTOCOL*`，`local_20` 的型別應該是 `EFI_SHELL_INTERFACE*`。可惜 Ghidra 的 `efiSeek` 外掛程式不認得這些型別。它還經常把指標推斷為 `EFI_SYSTEM_TABLE*`，即使使用 `VOID*` 之類的型別更合適。因此別被到處出現的 `EFI_SYSTEM_TABLE` 誤導。`ImageHandle` 和 `SystemTable` 也一樣。反編譯器可能替與 `ImageHandle` 或 `SystemTable` 毫無關係的變數加上這些前綴。例如輸出中的 `ImageHandle0` 和 `SystemTable93`，其實是主控台應用程式的 `UINTN Argc` 和 `CHAR16 **Argv` 引數。所以有時關閉 `efiSeek` 外掛程式，只使用原生型別，反而更容易判讀。
 ```cpp
 undefined8 entry(longlong param_1,longlong param_2)
 
@@ -1048,12 +1048,12 @@ undefined8 entry(longlong param_1,longlong param_2)
 }
 ```
 
-Another strange thing that you can notice is an array access like `local_20[3]`. To understand it don't think of `local_20` as a pointer to a protocol, but just a pointer to memory (aka `VOID*`). And replace array access with an offset, i.e.:
+另一個看起來很奇怪的地方是 `local_20[3]` 這種陣列存取方式。解讀時先把 `local_20` 視為一般記憶體指標（即 `VOID*`），暫時不管它指向哪個 Protocol。接著將陣列存取換算成位移，如下所示。
 ```
 local_20[3]  =  (void*)local_20 + sizeof(void*)*3
 ```
 
-To understand the origin of the actual offsets you need to look at the definitions of the [`EFI_SHELL_PARAMETERS_PROTOCOL`](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/ShellParameters.h) and [`EFI_SHELL_INTERFACE`(https://github.com/tianocore/edk2/blob/master/ShellPkg/Include/Protocol/EfiShellInterface.h):
+要了解這些位移的來源，需要查看 [`EFI_SHELL_PARAMETERS_PROTOCOL`](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/ShellParameters.h) 和 [`EFI_SHELL_INTERFACE`](https://github.com/tianocore/edk2/blob/master/ShellPkg/Include/Protocol/EfiShellInterface.h) 的定義。
 
 ```cpp
 typedef struct _EFI_SHELL_PARAMETERS_PROTOCOL {
@@ -1079,9 +1079,9 @@ typedef struct {
   BOOLEAN                      EchoOn;
 } EFI_SHELL_INTERFACE;
 ```
-If you'll look closely to these definition you'll see that these offsets is just a way to get to the `**Argv`/`Argc` fields.
+仔細看定義就會發現，這些位移只是用來存取 `**Argv` 和 `Argc` 欄位。
 
-Finally let's click to the `FUN_8000140a` at the end of the decompiler output to jump to the code that actually looks like our program:
+最後，按一下反編譯結果末尾的 `FUN_8000140a`，跳到真正像我們原本程式的那段程式碼。
 ```cpp
 undefined8
 FUN_8000140a(EFI_HANDLE ImageHandle0,EFI_SYSTEM_TABLE *SystemTable93,undefined8 param_3,
@@ -1103,50 +1103,50 @@ FUN_8000140a(EFI_HANDLE ImageHandle0,EFI_SYSTEM_TABLE *SystemTable93,undefined8 
 }
 ```
 
-Don't get shocked by the `for` condition statement:
+先別被 `for` 迴圈的條件嚇到。
 ```cpp
 for (SystemTable_00 = (EFI_SYSTEM_TABLE *)0x0; (EFI_SYSTEM_TABLE *)ImageHandle0 != SystemTable_00; SystemTable_00 = (EFI_SYSTEM_TABLE *)((longlong)&(SystemTable_00->Hdr).Signature + 1))
 ```
-This is once again have happend because the decompiler incorrectly guessed the `EFI_SYSTEM_TABLE` type.
+這又是因為反編譯器錯誤推斷了 `EFI_SYSTEM_TABLE` 型別。
 
-If you'll look at the same statement without the `efiSeek` analyzer it would make much more sense:
+關閉 `efiSeek` 分析器後再看同一個敘述，就合理多了。
 ```cpp
 for (puVar2 = (ulonglong *)0x0; param_1 != puVar2; puVar2 = (ulonglong *)((longlong)puVar2 + 1))
 ```
 
-I hope this simple example gave you some idea about the decompiler flaws and possible complications that you can encounter on your reverse engeneering journey.
+希望這個簡單的例子能讓你了解反編譯器的侷限，以及逆向工程中可能遇到的問題。
 
 # OptionROM
 
-By default Ghidra is unable to debug OptionROMs. But this functionality can be added via the [ghidra-firmware-utils](https://github.com/al3xtjames/ghidra-firmware-utils) plugin.
+Ghidra 預設無法直接解析 Option ROM。可以透過 [ghidra-firmware-utils](https://github.com/al3xtjames/ghidra-firmware-utils) 外掛程式加入這項功能。
 
-So let's try to download it and see it in action.
+下載後看看實際效果。
 
-The installation process is pretty similar to the `efiSeek` plugin installation. First we have to download and build plugin:
+安裝流程和 `efiSeek` 外掛程式很相似。先下載並建置外掛程式。
 ```
 $ git clone https://github.com/al3xtjames/ghidra-firmware-utils.git
 $ cd ghidra-firmware-utils/
 $ GHIDRA_INSTALL_DIR=~/ghidra/ghidra_11.0.1_PUBLIC ./gradlew                                                  # set your path to the GHIDRA_INSTALL_DIR
 $ cp dist/ghidra_11.0.1_PUBLIC_20240305_ghidra-firmware-utils.zip ../ghidra_11.0.1_PUBLIC/Extensions/Ghidra/
 ```
-Now re-launch Ghidra and go to the `File->Install Extensions` menu.
+重新啟動 Ghidra，開啟 `File->Install Extensions` 選單。
 
-`ghidra-firmware-utils` should be listed in the possible plugins:
+可用的外掛程式清單中應該會出現 `ghidra-firmware-utils`。
 
 ![ghidra-firmware-utils1](ghidra-firmware-utils1.png)
 
-Select it and click `OK` to install the plugin. After that restart Ghidra one more time.
+選取它並按一下 `OK` 安裝。完成後再重新啟動 Ghidra。
 
-As a test example let's take `pc-bios/efi-pcnet.rom` OptionROM from the `qemu` build. If you import this file to Ghidra now you would be prompted with the following window:
+以 `pc-bios/efi-pcnet.rom` 這個 Option ROM 為例，它來自 `qemu` 的建置結果。現在將這個檔案匯入 Ghidra，會出現以下視窗。
 
 ![ghidra-firmware-utils2](ghidra-firmware-utils2.png)
 
-Click `File System` to see the images inside the OptionROM:
+按一下 `File System`，查看 Option ROM 內的映像檔。
 
 ![ghidra-firmware-utils3](ghidra-firmware-utils3.png)
 
-As you can see both EFI and Legacy images were successfully parsed from the optionROM. And now you can debug which one you like. For that right click on the necessary image and select `Import` to add it to the project.
+可以看到，EFI 和 Legacy 映像檔都已成功從 Option ROM 解析出來。接下來可以選擇想分析的映像檔，在上面按右鍵，選取 `Import` 加入專案。
 
-# Alternative tools
+# 其他工具
 
-The most popular alternative framework for the reverse engeneering would probably be the [IDA Pro](https://hex-rays.com/ida-pro/). It also has some plugins that help to investigate UEFI modules. For example [efiXplorer](https://github.com/binarly-io/efiXplorer). The main disadvantage of the IDA Pro is that it is not free. That is why we've preferred Ghidra in our lessons. But if you are into reverse engeneering, you should probably check it out as well.
+另一個廣受歡迎的逆向工程框架是 [IDA Pro](https://hex-rays.com/ida-pro/)。它也有協助分析 UEFI Module 的外掛程式，例如 [efiXplorer](https://github.com/binarly-io/efiXplorer)。IDA Pro 的主要缺點是需要付費，所以本系列課程選用 Ghidra。若你對逆向工程有興趣，也值得了解一下。

@@ -1,36 +1,36 @@
-In this lesson we would investigate how to modify hidden BIOS settings. "Hidden" in this context means settings from the menu that are not selectable for modification or settings that are even not shown in the menu. In other words settings that are closed by `grayoutif` or `suppressif` in the VFR code.
+這一課來研究如何修改隱藏的 BIOS 設定。這裡的「隱藏」包括選單中看得到卻無法選取修改的設定，以及完全不顯示的設定。這兩種情況分別對應 VFR 中的 `grayoutif` 和 `suppressif`。
 
-For this lesson I've created a `HiddenSettings` driver that populates VFR elements hidden with both these methods. To show that we can modify settings regardless of their underlying storage type, the driver populates both `varstore` elements and `efivarstore` elements.
+本課建立了 `HiddenSettings` 這個 Driver，加入以這兩種方式隱藏的 VFR 元素。為了展示不同底層儲存方式的設定都能修改，Driver 同時提供 `varstore` 和 `efivarstore` 元素。
 
-You can find the source code for the driver at the end of this lesson. But right now let's imagine that we now nothing about it.
+Driver 的原始碼附在本課最後。現在先假設我們完全不知道它的實作。
 
-When the driver is loaded:
+載入 Driver 後，
 ```
 FS0:\> load HiddenSettings.efi
 Image 'FS0:\HiddenSettings.efi' loaded at 61F9000 - Success
 ```
 
-It populates the following formset:
+它會加入以下 FormSet。
 
 ![FormsetInTheMenu](FormsetInTheMenu.png?raw=true "FormsetInTheMenu")
 
-If you enter this form, you would see this:
+進入這張表單會看到以下畫面。
 
 ![Form1](Form1.png?raw=true "Form1")
 
-As you can see no settings are available for modification. So what can we do in such case?
+畫面上沒有任何可以修改的設定。這時該怎麼辦？
 
-# General plan
+# 操作流程
 
-- Dump package lists with form packages,
-- "Disifr" (analogy with "disassemble", since readable VFR code is compiled to IFR machine code) package lists with form packages and find necessary hidden settings,
-- Use `HIIConfig.efi` application to modify settings
+- 匯出包含 Form Package 的 Package List。
+- 將這些 Package List 中的 IFR 還原成可讀文字，找出目標設定。原文稱這一步為「Disifr」，比照反組譯的概念，因為可讀的 VFR 會編譯成 IFR 指令。
+- 使用 `HIIConfig.efi` 應用程式修改設定。
 
-# Dump package lists with form packages
+# 匯出包含 Form Package 的 Package List
 
-We already have a `ShowHII` application that allows us to see all package lists in the HII database. Let's modify it a little bit to give us an opportunity to save them. To not interfere with the previous lesson I've created a new `ShowHIIext` (extended) application with the necessary modifications. I won't go into the details, since we already know all the building blocks for such changes.
+先前寫過的 `ShowHII` 應用程式可以列出 HII Database 中的所有 Package List。稍加修改就能把它們存成檔案。為了保留先前課程的版本，我另外建立了 `ShowHIIext`（擴充版）應用程式。所需技巧先前都學過了，這裡就不再詳述。
 
-Here is a final help for the `ShowHIIext` application:
+以下是 `ShowHIIext` 應用程式最後的說明訊息。
 ```
 FS0:\> ShowHIIext.efi -?
 Shows packages installed into the HII database.
@@ -42,9 +42,9 @@ SHOWHIIEXT [-b] [save [<index>]]
   save <index>  - Save package list with index <index> as a file
 ```
 
-We can first execute it without arguments, find the package lists in the output which have packages of `FORMS` type and then use the application again with `save <index>` options to save only the necessary package lists.
+可以先不帶引數執行，找出含有 `FORMS` 類型 Package 的 Package List，再帶入 `save <index>` 選項執行一次，只儲存需要的項目。
 
-But to make things simplier and faster let's save all the available package lists and deal with them later. Don't forget to load our `HiddenSettings.efi` driver first!
+為了方便起見，這裡先把所有可用的 Package List 存起來，稍後再處理。記得先載入範例的 `HiddenSettings.efi` 這個 Driver！
 ```
 FS0:\> load HiddenSettings.efi
 Image 'FS0:\HiddenSettings.efi' loaded at 640A000 - Success
@@ -72,20 +72,20 @@ Save file as 0019_7C04A583-9E3E-4F1C-AD65-E05268D0B4D1
 Save file as 0020_269D7962-BADC-44DA-815A-4AF4F293F3E0
 ```
 
-# "Disifr" package lists with form packages and find necessary hidden settings
+# 解讀含有 Form Package 的 Package List，找出隱藏設定
 
-Now when we have all the package lists, let's try to extract UEFI IFR data from the binaries and transform it into human-readable text.
+取得所有 Package List 後，試著從二進位檔擷取 UEFI IFR 資料，轉成容易閱讀的文字。
 
-Luckily for us such tool already exists.
+好在已經有現成的工具了。
 
-Initially it was developed by @donovan6000 and called [Universal-IFR-Extractor](https://github.com/donovan6000/Universal-IFR-Extractor). The development was discontinued and picked up in the [fork](https://github.com/LongSoft/Universal-IFR-Extractor) by @NikolajSchlej. As a final iteration @NikolajSchlej has decided to rewrite the utility to Rust language, and at the time of this writing it can be considered as a most up-to-date version of the utility - [IFRExtractor-RS](https://github.com/LongSoft/IFRExtractor-RS). So this is a program that we would be using to find our hidden settings.
+這項工具最初由 @donovan6000 開發，名為 [Universal-IFR-Extractor](https://github.com/donovan6000/Universal-IFR-Extractor)。原專案停止開發後，@NikolajSchlej 在 [fork](https://github.com/LongSoft/Universal-IFR-Extractor) 接手維護，後來又決定以 Rust 重寫。原文撰寫時，最新的版本是 [IFRExtractor-RS](https://github.com/LongSoft/IFRExtractor-RS)。這就是我們要用來尋找隱藏設定的工具。
 
-Since the application is written in Rust don't forget to install cargo (the Rust package manager):
+因為程式以 Rust 撰寫，記得安裝 Rust 的套件管理工具 Cargo。
 ```
 $ sudo apt install cargo
 ```
 
-Now let's clone and build `IFRExtractor-RS` application:
+複製儲存庫並建置 `IFRExtractor-RS`。
 ```
 $ git clone https://github.com/LongSoft/IFRExtractor-RS
 $ cd IFRExtractor-RS
@@ -102,16 +102,16 @@ $ cargo build
     Finished dev [unoptimized + debuginfo] target(s) in 1m 02s
 ```
 
-The final binary would be created in the `target/debug` folder, and here is a help of the generated `ifrextractor` utility:
+產生的執行檔位於 `target/debug` 資料夾。以下是 `ifrextractor` 工具的說明訊息。
 ```
 $ ./target/debug/ifrextractor
 IFRExtractor RS v1.1.0 - extracts HII database from binary files into human-readable text
 Usage: ifrextractor file.bin
 ```
 
-If you want to, you can test `ifrextractor` on any of our previously generated drivers that populate forms to better understand its output. But I think we can just use it now in our investigation and understand its output along the way.
+你可以先用 `ifrextractor` 測試之前建立、含有表單的 Driver，熟悉輸出格式。這裡直接用它分析本課範例，邊做邊看輸出。
 
-Let's launch `ifrextractor` on every generated package list file:
+對每個產生的 Package List 檔案執行 `ifrextractor`。
 ```
 $ find ~/disk/ -name "00*_*" -type f -exec ./target/debug/ifrextractor {} \;
 Extracting all UEFI HII form packages using en-US UEFI HII string packages
@@ -137,7 +137,7 @@ No IFR data found
 Extracting all UEFI HII form packages using en-US UEFI HII string packages
 ```
 
-As you can see for every file with the IFR data inside the `ifrextractor` has created a `*.txt` file with the decoded form data.
+每個含有 IFR 資料的檔案，`ifrextractor` 都會為它建立一個 `*.txt` 檔，裡面是解碼後的表單資料。
 ```
 $ ls ~disk/*.txt
 disk/0004_EBF8ED7C-0DD1-4787-84F1-F48D537DCACF.0.0.en-US.ifr.txt
@@ -149,13 +149,13 @@ disk/0011_4B47D616-A8D6-4552-9D44-CCAD2E0F4CF9.0.0.en-US.ifr.txt
 disk/0020_269D7962-BADC-44DA-815A-4AF4F293F3E0.0.0.en-US.ifr.txt
 ```
 
-Let's grep the name of our target formset that we saw in the menu in these files:
+用 grep 在這些檔案中搜尋剛才在選單看到的目標 FormSet 名稱。
 ```
 $ grep "Form with hidden settings" ~/disk/*.txt
 ../20_269D7962-BADC-44DA-815A-4AF4F293F3E0.0.0.en-US.ifr.txt:   Form FormId: 0x1, Title: "Form with hidden settings"
 ```
 
-Now let's investigate this file:
+接著查看找到的檔案。
 ```
 $ cat disk/0020_269D7962-BADC-44DA-815A-4AF4F293F3E0.0.0.en-US.ifr.txt
 Program version: 1.5.1, Extraction mode: UEFI
@@ -203,36 +203,36 @@ FormSet Guid: 98259761-6B0B-4531-A74B-67AF5D8A8153, Title: "Formset with hidden 
 End
 ```
 
-Here we can see 2 groups of settings:
-- suppressed TRUE checkbox [varstore] that unlocks the 2 settings below:
-  - numeric option [varstore]
-  - oneof option [varstore]
+這裡有兩組設定。
+- 由 suppressif TRUE 隱藏的 Checkbox [varstore]，勾選後會顯示以下兩個設定。
+  - Numeric 選項 [varstore]
+  - OneOf 選項 [varstore]
 
-- grayoutif TRUE checkbox [efivarstore] that unlocks the 2 settings below:
-  - numeric option [efivarstore]
-  - oneof option [efivarstore]
+- 由 grayoutif TRUE 停用的 Checkbox [efivarstore]，勾選後會啟用以下兩個設定。
+  - Numeric 選項 [efivarstore]
+  - OneOf 選項 [efivarstore]
 
-Now when we know everything about out target form, let's try to modify its hidden settings.
+了解目標表單後，試著修改這個範例的隱藏設定。
 
-# Use `HIIConfig.efi` application to modify settings
+# 使用 `HIIConfig.efi` 應用程式修改設定
 
-As you can see from the `20_269D7962-BADC-44DA-815A-4AF4F293F3E0.0.0.en-US.ifr.txt` output, the hidden settings are stored in these `varstore`/`efivarstore` elements:
+從 `20_269D7962-BADC-44DA-815A-4AF4F293F3E0.0.0.en-US.ifr.txt` 的輸出可知，隱藏設定儲存在以下 `varstore` 和 `efivarstore` 元素中。
 - `VarStore Guid: 3F5996A7-8B56-472C-9538-475F77157C84, VarStoreId: 0x1, Size: 0x4, Name: "FormData"`
 - `VarStoreEfi Guid: 01539E15-2A73-4AAF-9D3E-437BFABB4666, VarStoreId: 0x2, Attributes: 0x3, Size: 0x4, Name: "FormEfiData"`
 
-Now if you look at `VarStoreId`/`VarOffset` fields in form elements description, you can recreate the storages internal structure:
+查看表單元素說明中的 `VarStoreId` 和 `VarOffset` 欄位，就能還原儲存區的內部結構。
 
-| Element  | Menu string                     | VarStoreId | VarOffset (in bytes) | Size (in bytes)                              |
+| 元素 | 選單文字 | VarStoreId | VarOffset（位元組） | 大小（位元組） |
 | -------- | ------------------------------- | ---------- | -------------------- | -------------------------------------------- |
-| Checkbox | "Show varstore settings"        | 1          | 0                    | 1 byte  (implicitly since it is a checkbox)  |
-| Numeric  | "Numeric prompt"                | 1          | 1                    | 2 bytes (since element has `Size: 16`)       |
-| OneOf    | "OneOf list prompt"             | 1          | 3                    | 1 bytes (since element has `Size: 8`)        |
-| Checkbox | "Enable efivarstorage settings" | 2          | 0                    | 1 byte  (implicitly since it is a checkbox)  |
-| Numeric  | "Numeric EFI prompt"            | 2          | 1                    | 2 bytes (since element has `Size: 16`)       |
-| OneOf    | "OneOf list EFI prompt"         | 2          | 3                    | 1 bytes (since element has `Size: 8`)        |
+| Checkbox | "Show varstore settings" | 1 | 0 | 1（由 Checkbox 型別決定） |
+| Numeric | "Numeric prompt" | 1 | 1 | 2（元素標示為 `Size: 16`） |
+| OneOf | "OneOf list prompt" | 1 | 3 | 1（元素標示為 `Size: 8`） |
+| Checkbox | "Enable efivarstorage settings" | 2 | 0 | 1（由 Checkbox 型別決定） |
+| Numeric | "Numeric EFI prompt" | 2 | 1 | 2（元素標示為 `Size: 16`） |
+| OneOf | "OneOf list EFI prompt" | 2 | 3 | 1（元素標示為 `Size: 8`） |
 
 
-You can use `HIIConfig.efi dump` to print all the HII database settings. If you'll search for the `varstore` GUID, you'll find the following settings:
+可以用 `HIIConfig.efi dump` 列出 HII Database 的設定。搜尋 `varstore` 的 GUID，會找到以下設定。
 ```
 GUID=a796593f568b2c479538475f77157c84 (3F5996A7-8B56-472C-9538-475F77157C84)
 NAME=0046006f0072006d0044006100740061 (FormData)
@@ -263,16 +263,16 @@ OFFSET=0003  WIDTH=0001  VALUE=33
 33                                               | 3
 ```
 
-Here you can see that the current `FormData` varstorage values are currently equal to their defaults:
-- FormData.Checkbox["Show varstore settings"] = 0
-- FormData.Numeric["Numeric prompt"] = 0005
-- FromData.OneOf["OneOf list prompt"] = 33
+目前 `FormData` 儲存區的各欄位都等於預設值。
+- `FormData.CheckboxValue`（「Show varstore settings」）= 0
+- `FormData.NumericValue`（「Numeric prompt」）= 0005
+- `FormData.OneOfValue`（「OneOf list prompt」）= 33
 
-Also we can grab the `PATH` value from the output (`VenHw(3F3D5B97-48E8-4F4A-851E-82E650930AEB)`) and use it in `HIIConfig.efi route`/`HIIConfig.efi extract` command calls.
+也可以從輸出取得 `PATH` 的值（`VenHw(3F3D5B97-48E8-4F4A-851E-82E650930AEB)`），供 `HIIConfig.efi route` 和 `HIIConfig.efi extract` 指令使用。
 
-Unfortunately the `efivarstore` settings are not present in the output, since the implementation of the `EFI_HII_CONFIG_ROUTING_PROTOCOL.ExportConfig()` is buggy in the current edk2 code ([https://bugzilla.tianocore.org/show_bug.cgi?id=4639](https://bugzilla.tianocore.org/show_bug.cgi?id=4639)). But we'll deal with it later. Now let's focus on the `varstorage` elements.
+可惜輸出中沒有 `efivarstore` 的設定。依原作者的說明，這是當時 EDK II 中 `EFI_HII_CONFIG_ROUTING_PROTOCOL.ExportConfig()` 的實作問題（[https://bugzilla.tianocore.org/show_bug.cgi?id=4639](https://bugzilla.tianocore.org/show_bug.cgi?id=4639)）。稍後再處理，先看 `varstore` 元素。
 
-Let's show the current settings for the "Show varstore settings" checkbox:
+先顯示「Show varstore settings」這個 Checkbox 目前的設定。
 ```
 FS0:\> HIIConfig.efi extract 3F5996A7-8B56-472C-9538-475F77157C84 FormData VenHw(3F3D5B97-48E8-4F4A-851E-82E650930AEB)
 
@@ -312,22 +312,22 @@ OFFSET=0001  WIDTH=0002  VALUE=0005
 OFFSET=0003  WIDTH=0001  VALUE=33
 33                                               | 3
 ```
-The output for the setting is practically the same as in the `HIIConfig.efi dump` output, but with that command we've verified that we can successfully get individual setting.
+輸出與 `HIIConfig.efi dump` 中的對應內容大致相同，這次則確認能單獨取得一個設定。
 
-Now let's enable the checkbox:
+接著勾選這個 Checkbox。
 ```
 FS0:\> HIIConfig.efi route 3F5996A7-8B56-472C-9538-475F77157C84 FormData VenHw(3F3D5B97-48E8-4F4A-851E-82E650930AEB) 0000 0001 01
 
 Request: GUID=a796593f568b2c479538475f77157c84&NAME=0046006f0072006d0044006100740061&PATH=01041400975b3d3fe8484a4f851e82e650930aeb7fff0400&OFFSET=0000&WIDTH=0001&VALUE=01
 ```
 
-You can verify that the suppressed settings are now shown in the driver form!
+回到 Driver 的表單，就能確認原先隱藏的設定已經顯示出來。
 
 ![Form2](Form2.png?raw=true "Form2")
 
-Now let's think what we can do about `efivarstore` settings.
+接著來看如何處理 `efivarstore` 的設定。
 
-Because of the aforementioned bug we can't export `evivarstore` settings with the `HIIConfig.efi dump`, but we still can try to extract/route them. The problem is that to use `HIIConfig extract/route` we need to know `DevicePath` of the storage. Since our `varstore` and `efivarstore` are created by the same driver, let's try to use the same `VenHw(3F3D5B97-48E8-4F4A-851E-82E650930AEB)` to extract "Enable efivarstorage settings" checkbox:
+因為上述問題，我們無法匯出 `efivarstore` 的設定（使用 `HIIConfig.efi dump` 時），不過仍可以試試 extract 和 route。使用 `HIIConfig extract/route` 需要知道儲存區的 `DevicePath`。既然 `varstore` 和 `efivarstore` 由同一個 Driver 建立，就試著使用同一個 `VenHw(3F3D5B97-48E8-4F4A-851E-82E650930AEB)`，取得「Enable efivarstorage settings」這個 Checkbox 的值。
 ```
 FS0:\> HIIConfig.efi extract 01539E15-2A73-4AAF-9D3E-437BFABB4666 FormEfiData VenHw(3F3D5B97-48E8-4F4A-851E-82E650930AEB)
 
@@ -367,28 +367,28 @@ OFFSET=0001  WIDTH=0002  VALUE=0006
 OFFSET=0003  WIDTH=0001  VALUE=55
 55                                               | U
 ```
-Luckilly in this particular case we were able to find `efivarstore` settings. If it is not the case we'll discuss alternative way in the `Another way to change 'efivarstore' settings` paragraph below.
+這個例子順利取得了 `efivarstore` 的設定。如果找不到，稍後「變更 efivarstore 設定的另一種方式」一節還會介紹其他做法。
 
-Let's try to change "Enable efivarstorage settings" checkbox value:
+試著修改「Enable efivarstorage settings」這個 Checkbox 的值。
 ```
 FS0:\> HIIConfig.efi route 01539E15-2A73-4AAF-9D3E-437BFABB4666 FormEfiData VenHw(3F3D5B97-48E8-4F4A-851E-82E650930AEB) 0000 0001 01
 
 Request: GUID=159e5301732aaf4a9d3e437bfabb4666&NAME=0046006f0072006d0045006600690044006100740061&PATH=01041400975b3d3fe8484a4f851e82e650930aeb7fff0400&OFFSET=0000&WIDTH=0001&VALUE=01
 ```
 
-Now exit to the menu and see our changes:
+回到選單查看變更。
 
 ![Form3](Form3.png?raw=true "Form3")
 
-As you can see we now able to see both `grayoutif` and `suppressif` hidden settings. Now you can successfully modify the necessary settings via the menu!
+現在可以看到原先受 `grayoutif` 和 `suppressif` 限制的設定，也能直接從選單修改了！
 
-# What if the settings can't be shown in the menu?
+# 如果設定無法顯示在選單中呢？
 
-In our example by setting the checkboxes we've opened the hidden settings for modification from the menu directly. But that is not always the case, sometimes there is no such checkboxes, and the hidden settings are always suppressed/grayout via `suppressif TRUE`/`grayoutif TRUE` statements.
+在範例中，勾選 Checkbox 後，就能從選單直接修改原先隱藏的設定。但有些表單沒有這類 Checkbox，設定始終受到 `suppressif TRUE` 或 `grayoutif TRUE` 限制。
 
-In such cases you can use `HIIConfig.efi route` to modify the necessary settings directly and verify the changes via the `HIIConfig.efi extract`.
+這時可以用 `HIIConfig.efi route` 直接修改範例中的設定，再用 `HIIConfig.efi extract` 確認變更。
 
-For example let's modify `FromData.OneOf["OneOf list prompt"]` from option2 to option3 and `FromData.Numeric["Numeric EFI prompt"]` from 6 to 3.
+例如，將 `FormData.OneOfValue`（「OneOf list prompt」）從 option2 改成 option3，再將 `FormEfiData.NumericValue`（「Numeric EFI prompt」）從 6 改成 3。
 ```
 FS0:\> HIIConfig.efi route 3F5996A7-8B56-472C-9538-475F77157C84 FormData VenHw(3F3D5B97-48E8-4F4A-851E-82E650930AEB) 0003 0001 55
 Request: GUID=a796593f568b2c479538475f77157c84&NAME=0046006f0072006d0044006100740061&PATH=01041400975b3d3fe8484a4f851e82e650930aeb7fff0400&OFFSET=0003&WIDTH=0001&VALUE=55
@@ -396,87 +396,87 @@ FS0:\> HIIConfig.efi route 01539E15-2A73-4AAF-9D3E-437BFABB4666 FormEfiData VenH
 Request: GUID=159e5301732aaf4a9d3e437bfabb4666&NAME=0046006f0072006d0045006600690044006100740061&PATH=01041400975b3d3fe8484a4f851e82e650930aeb7fff0400&OFFSET=0001&WIDTH=0002&VALUE=0003
 ```
 
-If you'll enter the form now, you'll see that the values were successfully updated:
+現在進入表單，就會看到值已成功更新。
 
 ![Form4](Form4.png?raw=true "Form4")
 
-# Another way to change `efivarstore` settings
+# 變更 `efivarstore` 設定的另一種方式
 
-Because of the bug in the edk2 code of the `EFI_HII_CONFIG_ROUTING_PROTOCOL.ExportConfig()` implementation we can't dump `efivarstore` storages and therefore get their device path. In the example above we've got lucky and were able to just use devicepath from the neighboor `varstore` storage. But what we can do if it is not the case and `efivarstore` has unknown device path?
+由於本例使用的 EDK II 版本中 `EFI_HII_CONFIG_ROUTING_PROTOCOL.ExportConfig()` 的實作有問題，我們無法列出 `efivarstore` 儲存區並取得其 Device Path。前面的例子剛好能沿用另一個 `varstore` 儲存區的 Device Path。如果不知道 `efivarstore` 的 Device Path，該怎麼辦？
 
-In this case we can utilize shell command `dmpstore` to dump and modify `efivarstore` underlying EFI variable directly. From the earlier lessons we already know how to change EFI variables like that, but for completeness of this lesson let's repeat the process step by step.
+可以用 Shell 的 `dmpstore` 指令直接匯出並修改 `efivarstore` 底層的 EFI 變數。先前課程已經學過這種修改方式，這裡再完整走一次流程。
 
-To show the current values inside the storage we can use:
+用以下指令顯示儲存區目前的值。
 ```
 FS0:\> dmpstore -guid 01539E15-2A73-4AAF-9D3E-437BFABB4666
 Variable NV+BS '01539E15-2A73-4AAF-9D3E-437BFABB4666:FormEfiData' DataSize = 0x04
   00000000: 01 03 00 55                                      *...U*
 ```
 
-Now let's save the dump
+接著儲存匯出的資料。
 ```
 FS0:\> dmpstore -guid 01539E15-2A73-4AAF-9D3E-437BFABB4666 -s FormEfiData
 Save variable to file: FormEfiData.
 Variable NV+BS '01539E15-2A73-4AAF-9D3E-437BFABB4666:FormEfiData' DataSize = 0x04
 ```
 
-And update it via the shell `hexedit` command:
+使用 Shell 的 `hexedit` 指令編輯檔案。
 ```
 FS0:\> hexedit FormEfiData
 ```
 
-The storage settings are near the end of the file:
+儲存區的設定在接近檔案末尾的位置。
 ![dmpstore1](dmpstore1.png?raw=true "dmpstore1")
 
-Modify `0300` to `0700` to change the value of the numeric option:
+將 `0300` 改為 `0700`，變更 Numeric 選項的值。
 
 ![dmpstore2](dmpstore2.png?raw=true "dmpstore2")
 
-Now use `Ctrl-S` to save the updated buffer and `Ctrl-Q` to exit the editor.
+按 `Ctrl-S` 儲存更新後的緩衝區，再按 `Ctrl-Q` 離開編輯器。
 
-As you might remember from earlier lessons to correctly load the updated variable we need to recalculate the checksum inside the file. For that we can use our `UpdateDmpstoreDump.efi` application that we have written earlier.
+還記得先前課程提過，要正確載入更新後的變數，必須重新計算檔案中的檢查碼。這裡可以用先前寫的 `UpdateDmpstoreDump.efi` 應用程式。
 ```
 FS0:\> UpdateDmpstoreDump.efi FormEfiData
 ```
 
-If you check the file now, you can see that the 4-byte checksum at the end was updated:
+現在檢查檔案，就能看到末尾的 4 位元組檢查碼已經更新。
 
 ![dmpstorer3](dmpstore3.png?raw=true "dmpstore3")
 
-Now load the updated file to modify the EFI variable content:
+載入更新後的檔案，修改 EFI 變數的內容。
 ```
 FS0:\> dmpstore -guid 01539E15-2A73-4AAF-9D3E-437BFABB4666 -l FormEfiData
 Load and set variables from file: FormEfiData.
 Variable NV+BS '01539E15-2A73-4AAF-9D3E-437BFABB4666:FormEfiData' DataSize = 0x04
 ```
 
-Exit to the form and verify that the changes are indeed present in the menu:
+回到表單，確認選單確實反映了這次變更。
 
 ![Form5](Form5.png?raw=true "Form5")
 
-# Updating hidden settings in the real world scenario
+# 實機上的隱藏設定
 
-In this lesson we've investigated how we can find and modify hidden settings in the HII database. But I want to point out that when you find something like that in the real system there is no guarantee that the found settings are actually used in the UEFI code.
+這一課研究了如何在 HII Database 找出並修改隱藏設定。不過在實際系統中，即使找到了設定，也無法保證 UEFI 程式碼真的會使用它。
 
-For example you've found an option "PCIe speed" and change it to "Gen1". When you reboot, the setting is persistent, so everything seems correct and you expect that PCIe now runs at Gen1 speed. But the problem is that you don't see any changes in the PCIe functionality. Unfortunately such scenario is possible. You are changing some options in the settings storage, but no one says that these settings are used in any way in the driver code.
+例如，找到「PCIe speed」選項並改為「Gen1」。重新開機後設定仍然保留，看來一切正常，你可能預期 PCIe 已經以 Gen1 速率運作，實際觀察卻發現 PCIe 的行為完全沒變。這是可能發生的。你改動了儲存區的選項，Driver 的程式碼卻未必會讀取或使用它。
 
-But still worth a try!
+因此值得實際驗證設定是否生效。
 
-# Alternative tools for BIOS settings modification
+# 修改 BIOS 設定的其他工具
 
-In this lesson we've used `ShowHIIext.efi/HIIConfig.efi`/`UpdateDmpstoreDump.efi` applications to modify BIOS settings. These applications we've developed earlier from scratch.
+本課使用 `ShowHIIext.efi/HIIConfig.efi` 和 `UpdateDmpstoreDump.efi` 應用程式修改 BIOS 設定。這些都是我們先前從頭撰寫的工具。
 
-But we are not the first ones who tries to tweak hidden BIOS settings.
+過去也有人研究過如何調整隱藏的 BIOS 設定。
 
-Most know solution is using patched version of the GRUB bootloader. This patched version provides additional command `setup_var` and its variations that can be used to modify BIOS settings.
+較知名的做法是使用修改過的 GRUB Bootloader。這個版本新增了 `setup_var` 指令和幾種變體，可用來修改 BIOS 設定。
 
-You can check the original solution by @datasone [grub-mod-setup_var](https://github.com/datasone/grub-mod-setup_var).
+可以參考 @datasone 的原始方案 [grub-mod-setup_var](https://github.com/datasone/grub-mod-setup_var)。
 
-But right now it is adviced to use [setup_var.efi](https://github.com/datasone/setup_var.efi) instead. This is an advanced version of the program rewritten in Rust.
+原作者後來建議使用 [setup_var.efi](https://github.com/datasone/setup_var.efi)，這是以 Rust 重寫的進階版本。
 
-# `HiddenSettings` driver code
+# `HiddenSettings` 的 Driver 程式碼
 
-As I promised here is a form code for the `HiddenSettings` driver.
+如本課開頭所說，以下是 `HiddenSettings` 這個 Driver 的表單程式碼。
 
 `UefiLessonsPkg/HiddenSettings/Form.vfr`:
 ```
@@ -596,5 +596,5 @@ typedef struct {
 #endif
 ```
 
-You can compare the original VFR with the decoded file from the `ifrextractor`. There is nothing unusual in the C source code file. But if you want to you can check the source code [here](/UefiLessonsPkg/HiddenSettings).
+可以將原始 VFR 和 `ifrextractor` 解碼後的檔案互相比較。C 原始碼沒有特別之處，有興趣可以查看[範例原始碼](../../UefiLessonsPkg/HiddenSettings)。
 

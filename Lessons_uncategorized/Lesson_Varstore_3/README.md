@@ -1,17 +1,17 @@
 # `BlockToConfig()`/`ConfigToBlock()`
 
-With the `Buffer Storage` you have a freedom about what you do on store/update operations, but still your form storage is just some data packed in a structure.
+使用 `Buffer Storage` 時，儲存和更新資料的操作可以自行決定，表單儲存區的資料仍然封裝在一個結構裡。
 
-So add it as a global variable to our `UefiLessonsPkg/HIIFormDataElementsVarstore/HIIFormDataElementsVarstore.c` file:
+將這個結構的實例以全域變數的形式加入 `UefiLessonsPkg/HIIFormDataElementsVarstore/HIIFormDataElementsVarstore.c`。
 ```cpp
 VARIABLE_STRUCTURE FormStorage;
 ```
 
-Now let's understand our task in the `Extractonfig()` function: we need to parse incoming request, get some parts of our structure and return them in a configuration response.
+先釐清 `ExtractConfig()` 的任務。我們要解析傳入的請求，取出結構中的部分資料，再放入設定回應中傳回。
 
-In other words we need to correspond `OFFSET=<...>&WIDTH=<...>` combinations from the request to the data in the structure. But you've already know that there can be many such pairs in the request, and parsing all of them manually can be a real burden. I'm not even speaking about creating appropriate response string.
+也就是要把請求中的 `OFFSET=<...>&WIDTH=<...>` 組合對應到結構中的資料。一個請求可能有很多組，光是手動解析就很費力，更別說還要建立正確的回應字串。
 
-Therefore UEFI specification offers us a helper function to ease our life:
+為此，UEFI 規格提供了以下輔助函式。
 ```
 EFI_HII_CONFIG_ROUTING_PROTOCOL.BlockToConfig()
 
@@ -48,7 +48,7 @@ name to determine the index into the Block to start the extraction and the width
 “%x” format (with optional leading spaces). The call fails if, for any (offset, width) pair in ConfigRequest, offset+value >= BlockSize
 ```
 
-With it you can finish our `ExtractConfig` function like this:
+利用它就可以完成 `ExtractConfig` 函式。
 ```cpp
 STATIC
 EFI_STATUS
@@ -76,12 +76,12 @@ ExtractConfig (
   return Status;
 }
 ```
-To use `BlockToConfig` we need to get `EFI_HII_CONFIG_ROUTING_PROTOCOL` pointer. You can receive it via the `LocateProtocol` call in the driver's entry point function. After that just save the pointer as a global variable, so you could use it in other places like `ExtractConfig` function. Although here I've decided to take another approach. Here I just use `UefiHiiServicesLib` that locates several HII related protocols for us and provides them in pointers like `gHiiConfigRouting` for our usage. I've mentioned it in the earlier lessons. To use it add `UefiHiiServicesLib` to the `[LibraryClasses]` in the `INF` file and `#include <Library/UefiHiiServicesLib.h>` to the start of the `*.c` file.
+使用 `BlockToConfig` 需要取得 `EFI_HII_CONFIG_ROUTING_PROTOCOL` 指標。可以在 Driver 的 Entry Point 呼叫 `LocateProtocol`，將取得的指標存成全域變數，供 `ExtractConfig` 等函式使用。這裡我採用先前提過的另一種做法，使用 `UefiHiiServicesLib` 自動找到幾個 HII 相關的 Protocol，透過 `gHiiConfigRouting` 等指標供我們使用。只要把 `UefiHiiServicesLib` 加入 `[LibraryClasses]` 區段（`INF` 檔），再把 `#include <Library/UefiHiiServicesLib.h>` 加到 `*.c` 檔開頭即可。
 
-In the code above I've marked a place where can be additional custom operations to get you storage data structure. In our simple driver we don't have anything like that, but speaking in terms of our previous examples, this is the place where you would read you PCIe device memory, get state of GPIO LEDs, etc. We can even mimic `efivarstore` behaviour if here we would load our structure from some variable in the global UEFI variable storage.
+上面已標出可以加入自訂操作、取得儲存區資料結構的位置。這個簡單的 Driver 不需要額外處理。以之前的例子來說，這裡就是讀取 PCIe 裝置記憶體或取得 GPIO LED 狀態的地方。如果從全域 UEFI 變數儲存區的某個變數載入結構，甚至可以模擬 `efivarstore` 的行為。
 
 
-Now let's get to our `RouteConfig()` function. In this function we need to parse incoming request and modify some parts of our storage structure based on the request. Once again a process of parsing `OFFSET=<...>&WIDTH=<...>&VALUE=<...>` combinations from the configuration request and cooresponding them to the real data is not easy. Luckily UEFI specification offers us a helper function for that case too:
+接著看 `RouteConfig()` 函式。它要解析傳入的請求，依請求修改儲存結構中的部分資料。同樣地，解析設定請求中的 `OFFSET=<...>&WIDTH=<...>&VALUE=<...>` 組合並對應到實際資料並不容易。UEFI 規格也為此提供了輔助函式。
 ```
 EFI_HII_CONFIG_ROUTING_PROTOCOL.ConfigToBlock()
 
@@ -115,7 +115,7 @@ This function maps a configuration containing a series of <BlockConfig> formatte
 present, the function skips GUID, NAME, and PATH in <ConfigResp>. It stops when it finds a non-<BlockConfig> name / value pair (after skipping the routing header) or when it reaches the end of the string.
 ```
 
-So let's use it in our `RouteConfig()` function:
+在 `RouteConfig()` 中使用這個函式。
 ```cpp
 STATIC
 EFI_STATUS
@@ -142,28 +142,28 @@ RouteConfig (
   return Status;
 }
 ```
-Once again I've marked a place where can be additional functionality for your storage. Speaking in terms of our previous examples, this is the place where you would update you PCIe device memory, set state of GPIO LEDs, etc. If you want to mimic `efivarstore` behaviour here you would update the variable in the global UEFI variable storage.
+同樣地，我標出了可以加入額外操作的位置。以先前的例子來說，這裡可以更新 PCIe 裝置記憶體或設定 GPIO LED 的狀態。若要模擬 `efivarstore` 的行為，就在這裡更新全域 UEFI 變數儲存區的變數。
 
-Now we are ready to build and test our driver.
+現在可以建置並測試 Driver 了。
 
-Load it in the UEFI shell:
+在 UEFI Shell 載入 Driver。
 ```
 FS0:\> load HIIFormDataElementsVarstore.efi
 ```
 
-Check the form browser. Now our form is filled with zeros rather than default values. We didn't give any data to our `VARIABLE_STRUCTURE FormStorage` variable, so it is expected output:
+到 Form Browser 查看。現在表單填入的都是 0，沒有套用 VFR 預設值。我們還沒對 `VARIABLE_STRUCTURE FormStorage` 變數賦值，所以這符合預期。
 
 ![1](1.png?raw=true "1")
 
-And now if you'll try to set the checkbox element and submit a form, you'll see that submit also works fine:
+試著勾選 Checkbox 並送出表單，就會看到送出功能也正常了。
 
 ![2](2.png?raw=true "2")
 
-As in our case the `VARIABLE_STRUCTURE FormStorage` is a simple local driver variable the changes are pesistent only in the context of a current boot. If you'll reboot QEMU, you'll start from 0 values in the storage again.
+這裡的 `VARIABLE_STRUCTURE FormStorage` 只是 Driver 內部的變數，變更只會保留到這次開機結束。重新啟動 QEMU，儲存區的值就會全部歸零。
 
-# Setting defaults for the form elements
+# 設定表單元素的預設值
 
-As now our `ExtractConfig`/`RouteConfig` functions are working we can use `HiiSetToDefaults` helper to set defaults to our form elements non-interactively, like we did it in the `efivarstore` case earlier. For example let's initialize our form from the manufacture defaults:
+現在 `ExtractConfig` 和 `RouteConfig` 都已正常運作，可以使用 `HiiSetToDefaults` 輔助函式自動套用表單元素的預設值，和先前使用 `efivarstore` 時一樣。例如用 Manufacturing Default 初始化表單。
 ```cpp
 EFI_GUID StorageGuid = STORAGE_GUID;
 EFI_STRING StorageName = L"FormData";
@@ -189,16 +189,16 @@ HIIFormDataElementsVarstoreEntryPoint (
 }
 ```
 
-With that our form will start with the manufacture default values:
+這樣表單一開始就會顯示 Manufacturing Default 的值。
 
 ![3](3.png?raw=true "3")
 
 
-# Checking the form with `HIIConfig.efi`
+# 用 `HIIConfig.efi` 檢查表單
 
-As another test let's try to use our `HIIConfig.efi` program to work with our `varstorage` driver.
+再做一項測試，使用 `HIIConfig.efi` 程式存取採用 `varstore` 的 Driver。
 
-Output for the request for all of the driver configuration data looks like this:
+請求 Driver 的所有設定資料時，輸出如下。
 ```
 FS0:\> HIIConfig.efi extract 37807592-733A-4F1B-9557-F22AF743E8C2 FormData VenHw(FB821964-ACB4-437B-9FE6-66AA7AD7C5D8)
 
@@ -266,7 +266,7 @@ OFFSET=0021  WIDTH=0003  VALUE=0a0b0c
 0C 0B 0A                                         | ...
 ```
 
-Here is example that accesses individual element (`numeric` in this case):
+以下示範存取個別元素（這裡是 `numeric`）。
 ```
 FS0:\> HIIConfig.efi extract 37807592-733A-4F1B-9557-F22AF743E8C2 FormData VenHw(FB821964-ACB4-437B-9FE6-66AA7AD7C5D8) 3 14
 
@@ -298,13 +298,13 @@ OFFSET=0003  WIDTH=0014  VALUE=006f0072007000200067006e0069007200740053
 72 00 6F 00                                      | r.o.
 ```
 
-We can change this element value:
+我們可以變更這個元素的值。
 ```
 FS0:\> HIIConfig.efi route 37807592-733A-4F1B-9557-F22AF743E8C2 FormData VenHw(FB821964-ACB4-437B-9FE6-66AA7AD7C5D8) 1 2 1234
 Request: GUID=927580373a731b4f9557f22af743e8c2&NAME=0046006f0072006d0044006100740061&PATH=01041400641982fbb4ac7b439fe666aa7ad7c5d87fff0400&OFFSET=1&WIDTH=2&VALUE=1234
 ```
 
-And verify that it indeed was changed:
+再確認值確實已變更。
 ```
 FS0:\> HIIConfig.efi extract 37807592-733A-4F1B-9557-F22AF743E8C2 FormData VenHw(FB821964-ACB4-437B-9FE6-66AA7AD7C5D8)
                                         1 2
@@ -333,7 +333,7 @@ OFFSET=0001  WIDTH=0002  VALUE=0008
 08 00                                            | ..
 ```
 
-`ExportConfig` call also works correctly. Yes, the `varstore` configurations is seen in the `ExportConfig` output opposed to the `efivarstore` configurations:
+呼叫 `ExportConfig` 也能正常運作。可以在輸出中看到 `varstore` 的設定，這是 `ExportConfig` 處理這種儲存區時與 `efivarstore` 不同的地方。
 ```
 FS0:\> HIIConfig.efi dump
 Full configuration for the HII Database (Size = 43266):
@@ -400,5 +400,5 @@ OFFSET=0021  WIDTH=0003  VALUE=0a0b0c
 0C 0B 0A                                         | ...
 ```
 
-So as you can see everything works correctly. But there is still some room to improve.
+目前一切正常，不過還有改善的空間。
 

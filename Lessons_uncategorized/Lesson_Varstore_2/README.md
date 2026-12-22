@@ -1,10 +1,10 @@
-Let's explore when `ExtractConfig`/`RouteConfig`/`Callback` functions of our driver are called and with what arguments.
+這一課要觀察 Driver 的 `ExtractConfig`、`RouteConfig` 和 `Callback` 函式何時會被呼叫，以及會收到哪些引數。
 
-# Add support for the `DEBUG(( ... ))` statements
+# 加入對 `DEBUG(( ... ))` 敘述的支援
 
-We can't use `Print` to output debug informaton from these functions as it would interfere with the Form Browser output. Therefore we would use `DEBUG (( ... ))` statements that would print directly to log.
+在這些函式中使用 `Print` 印出除錯資訊會干擾 Form Browser 的畫面，所以我們改用 `DEBUG (( ... ))`，直接將訊息寫入紀錄檔。
 
-To use it perform the following modifications in the `UefiLessonsPkg/UefiLessonsPkg.dsc`:
+先在 `UefiLessonsPkg/UefiLessonsPkg.dsc` 做以下修改。
 ```
   [LibraryClasses]
     ...
@@ -18,19 +18,19 @@ To use it perform the following modifications in the `UefiLessonsPkg/UefiLessons
 +   gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel|0x8000004F
 ```
 
-As you remember the configurations strings can be very long, so you'll probably need to increase debug print buffer size in the [https://github.com/tianocore/edk2/blob/master/OvmfPkg/Library/PlatformDebugLibIoPort/DebugLib.c](https://github.com/tianocore/edk2/blob/master/OvmfPkg/Library/PlatformDebugLibIoPort/DebugLib.c):
+還記得設定字串可能很長嗎？你可能需要在 [https://github.com/tianocore/edk2/blob/master/OvmfPkg/Library/PlatformDebugLibIoPort/DebugLib.c](https://github.com/tianocore/edk2/blob/master/OvmfPkg/Library/PlatformDebugLibIoPort/DebugLib.c) 加大除錯輸出的緩衝區。
 ```
 - #define MAX_DEBUG_MESSAGE_LENGTH  0x200
 + #define MAX_DEBUG_MESSAGE_LENGTH  0x2000
 ```
 
-# Investigation of `ExtractConfig`/`RouteConfig`/`Callback` behaviour
+# 觀察 `ExtractConfig`、`RouteConfig` 和 `Callback` 的行為
 
-Now let's create placeholders for our functions that would only print their incoming configuration requests.
+先為這些函式寫一版暫時的實作，只印出收到的設定請求。
 
-The `ExtractConfig` and `RouteConfig` functions will need some additional code. It is because their API expects that if some input was unhandled, it should be reflected in the `EFI_STRING *Progress` variable. Also in these functions we need to check incoming pointers for `NULL`, so we wouldn't assign `NULL` to something in any case.
+`ExtractConfig` 和 `RouteConfig` 需要多做一點處理。依照 API 的要求，若有未處理的輸入，就必須透過 `EFI_STRING *Progress` 反映出來。此外還要檢查傳入的指標是否為 `NULL`，避免透過 `NULL` 指標寫入資料。
 
-With all of that information in mind let's create our fake protocol functions:
+依照這些要求，先寫出以下測試用的 Protocol 函式。
 ```cpp
 STATIC
 EFI_STATUS
@@ -91,9 +91,9 @@ Callback (
 }
 ```
 
-Now let's build and test our application.
+建置並測試應用程式。
 
-To get our debug log you need to run QEMU with `debugcon` arguments:
+要取得除錯紀錄，執行 QEMU 時需帶入 `debugcon` 相關引數。
 ```
 qemu-system-x86_64 \
   -drive if=pflash,format=raw,readonly,file=Build/OvmfX64/DEBUG_GCC5/FV/OVMF.fd \
@@ -103,23 +103,23 @@ qemu-system-x86_64 \
   -global isa-debugcon.iobase=0x402 \
   -debugcon file:debug.log
 ```
-This would print debug output to the `debug.log` file.
+除錯輸出會寫入 `debug.log` 檔案。
 
-Or you could just use the first stage of the `run_gdb_ovmf.sh` script. It uses `tmux` and runs the QEMU command in one pane and `tail -f debug.log` in another one:
+也可以直接使用 `run_gdb_ovmf.sh` 腳本的第一階段。它透過 `tmux` 在一個窗格執行 QEMU，另一個窗格執行 `tail -f debug.log`。
 ```
 ./scripts/run_gdb_ovmf.sh -1
 ```
 
-Wait for the UEFI shell to boot and load our driver:
+等 UEFI Shell 啟動後載入 Driver。
 ```
 FS0:\> load HIIFormDataElementsVarstore.efi
 ```
 
-Exit to the form browser. When you enter the driver form, you'll get the following string in the output:
+離開 Shell，進入 Form Browser。開啟 Driver 的表單時，會看到以下輸出。
 ```
 ExtractConfig: Request=GUID=927580373a731b4f9557f22af743e8c2&NAME=0046006f0072006d0044006100740061&PATH=01041400641982fbb4ac7b439fe666aa7ad7c5d87fff0400&OFFSET=0&WIDTH=0024
 ```
-Which is basically:
+整理後如下。
 ```
 GUID=927580373a731b4f9557f22af743e8c2
 NAME=0046006f0072006d0044006100740061
@@ -127,15 +127,15 @@ PATH=01041400641982fbb4ac7b439fe666aa7ad7c5d87fff0400
 OFFSET=0
 WIDTH=0024
 ```
-So in the `ExtractConfig` configuration string argument the Form browser requests the whole storage in one `OFFSET=/WIDTH=` pair. With the output argument `EFI_STRING* Progress` and function return code (`EFI_UNSUPPORTED`) the driver says that incoming request wasn't parsed, therefore the form browser just fills the form with the default values from the VFR:
+在 `ExtractConfig` 收到的設定字串中，Form Browser 用一組 `OFFSET=/WIDTH=` 請求整個儲存區。Driver 透過輸出參數 `EFI_STRING* Progress` 和傳回碼（`EFI_UNSUPPORTED`）表示沒有解析這個請求，因此 Form Browser 使用 VFR 中的預設值填入表單。
 
 ![1](1.png?raw=true "1")
 
-Now let's try to unset checkbox and submit the form. This would print the following string to the log:
+現在取消勾選 Checkbox 並送出表單。紀錄檔中會出現以下字串。
 ```
 RouteConfig: Configuration=GUID=927580373a731b4f9557f22af743e8c2&NAME=0046006f0072006d0044006100740061&PATH=01041400641982fbb4ac7b439fe666aa7ad7c5d87fff0400&OFFSET=0000&WIDTH=0001&VALUE=00&OFFSET=0001&WIDTH=0002&VALUE=0007&OFFSET=0003&WIDTH=0014&VALUE=00660065006400200067006e0069007200740053&OFFSET=0019&WIDTH=0004&VALUE=160507e5&OFFSET=001d&WIDTH=0003&VALUE=213717&OFFSET=0020&WIDTH=0001&VALUE=55&OFFSET=0021&WIDTH=0003&VALUE=0a0b0c
 ```
-Which is basically:
+整理後如下。
 ```
 GUID=927580373a731b4f9557f22af743e8c2
 NAME=0046006f0072006d0044006100740061
@@ -148,22 +148,22 @@ OFFSET=001d WIDTH=0003 VALUE=213717
 OFFSET=0020 WIDTH=0001 VALUE=55
 OFFSET=0021 WIDTH=0003 VALUE=0a0b0c
 ```
-So in this case the Form Browser provides values for all of the form elements in the `RouteConfig` argument. Once again with `EFI_STRING* Progress` and a function return code (`EFI_UNSUPPORTED`) we say that incoming request wasn't parsed. In this case the Form Browser prints that form submit operation failed:
+這次 Form Browser 在 `RouteConfig` 的引數中提供所有表單元素的值。我們再次透過 `EFI_STRING* Progress` 和傳回碼（`EFI_UNSUPPORTED`）表示沒有解析請求。這時 Form Browser 會顯示表單送出失敗。
 
 ![2](2.png?raw=true "2")
 
-Although you now know the actual requests that the Form Browser makes, you shouldn't completely rely on this behaviour as it can change in the next EDKII version. Moreover, different Form Browser or another application like our `HIIConfig.efi` could use any combination of `OFFSET=/WIDTH=` pairs in it's requests. Therefore the driver must handle all the possible `OFFSET=/WIDTH=` combinations.
+雖然現在知道 Form Browser 實際送出的請求長什麼樣子，仍不能完全依賴這種行為，因為下一版 EDK II 就可能改變。其他 Form Browser 或 `HIIConfig.efi` 之類的應用程式也可能在請求中使用任意的 `OFFSET=/WIDTH=` 組合。因此 Driver 必須能處理所有可能的 `OFFSET=/WIDTH=` 組合。
 
-To finish our investigation let's check the request from the `EFI_HII_CONFIG_ROUTING_PROTOCOL.ExportConfig()` function. To execute it we can use our `HIIConfig.efi` application with the `dump` argument:
+最後看看 `EFI_HII_CONFIG_ROUTING_PROTOCOL.ExportConfig()` 函式發出的請求。可以執行 `HIIConfig.efi` 應用程式並指定 `dump` 引數來觸發它。
 ```
 FS0:\> HIIConfig.efi dump
 ```
-This wouldn't produce any output in the shell regarding our form, but in the debug log it would print the following messages:
+Shell 不會顯示與我們的表單有關的輸出，但除錯紀錄中會出現以下訊息。
 ```
 ExtractConfig: Request=<null string>
 ExtractConfig: Request=GUID=927580373a731b4f9557f22af743e8c2&NAME=0046006f0072006d0044006100740061&PATH=01041400641982fbb4ac7b439fe666aa7ad7c5d87fff0400&OFFSET=0000&WIDTH=0001&OFFSET=0001&WIDTH=0002&OFFSET=0003&WIDTH=0014&OFFSET=0019&WIDTH=0004&OFFSET=001d&WIDTH=0003&OFFSET=0020&WIDTH=0001&OFFSET=0021&WIDTH=0003
 ```
-As you see here first the `ExportConfig()` function tries to execute `ExtractConfig()` with `NULL` in place of a request configuration string. If this request fails (and in our case all requests fail), it checks IFR code in the HII database and tries to use `ExtractConfig()` with the request containing `OFFSET=/WIDTH=` pairs to all of the form elements:
+可以看到，`ExportConfig()` 先試著呼叫 `ExtractConfig()`，以 `NULL` 取代設定請求字串。若請求失敗（目前所有請求都會失敗），就檢查 HII Database 中的 IFR 程式碼，再次呼叫 `ExtractConfig()`，這次的請求包含所有表單元素的 `OFFSET=/WIDTH=` 配對。
 ```
 GUID=927580373a731b4f9557f22af743e8c2
 NAME=0046006f0072006d0044006100740061
@@ -176,7 +176,7 @@ OFFSET=001d WIDTH=0003
 OFFSET=0020 WIDTH=0001
 OFFSET=0021 WIDTH=0003
 ```
-If you want, you can check the implementation of the `EFI_HII_CONFIG_ROUTING_PROTOCOL.ExportConfig()` function in the [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/HiiDatabaseDxe/ConfigRouting.c](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/HiiDatabaseDxe/ConfigRouting.c)
+想進一步了解，可以查看 `EFI_HII_CONFIG_ROUTING_PROTOCOL.ExportConfig()` 函式的實作，位置在 [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/HiiDatabaseDxe/ConfigRouting.c](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/HiiDatabaseDxe/ConfigRouting.c)。
 
-Final thing that I want to point out is that our `Callback()` function wasn't called in any of the test cases that we've performed.
+最後要注意的是，以上所有測試都沒有呼叫 `Callback()` 函式。
 

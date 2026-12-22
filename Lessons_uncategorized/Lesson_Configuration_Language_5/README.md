@@ -1,6 +1,6 @@
-We've implemented various methods to issue `EFI_HII_CONFIG_ROUTING_PROTOCOL.ExtractConfig()` call (aka HTTP GET request) to query the HII subsystem. Let's try to explore how we can issue change commands (aka HTTP POST requests) to the HII subsystem.
+先前我們已用幾種方式呼叫 `EFI_HII_CONFIG_ROUTING_PROTOCOL.ExtractConfig()`，向 HII 子系統查詢資料，類似 HTTP GET 請求。現在來看如何送出變更設定的指令，類似 HTTP POST 請求。
 
-For this we would need the `RouteConfig()` function from the `EFI_HII_CONFIG_ROUTING_PROTOCOL`:
+這需要用到 `RouteConfig()` 函式，它由 `EFI_HII_CONFIG_ROUTING_PROTOCOL` 提供。
 ```
 EFI_HII_CONFIG_ROUTING_PROTOCOL.RouteConfig()
 
@@ -28,9 +28,9 @@ Description:
 This function routes the results of processing forms to the appropriate targets.
 ```
 
-In our `HIIConfig` application we would add two methods to issue change (=route) requests:
-- by providing `<ConfigStr>`
-- by providing `<Guid> <Name> <Path> <Offset> <Width> <Value>` combination
+我們會在 `HIIConfig` 應用程式中加入兩種送出變更請求（route）的方式。
+- 提供 `<ConfigStr>`。
+- 提供 `<Guid> <Name> <Path> <Offset> <Width> <Value>` 這組引數。
 
 ```cpp
 VOID Usage()
@@ -41,11 +41,11 @@ VOID Usage()
   Print(L"HIIConfig.efi route <Guid> <Name> <Path> <Offset> <Width> <Value>\n");
 }
 ```
-This is similar to the inteface that we've added for our `export` command.
+這和先前為 `extract` 指令加入的介面類似。
 
 # `HIIConfig.efi route <ConfigStr>`
 
-Here is a code that implements `HIIConfig.efi route <ConfigStr>` functionality:
+以下程式碼實作了 `HIIConfig.efi route <ConfigStr>` 的功能。
 ```cpp
 EFI_STRING Request;
 EFI_STRING Progress;
@@ -84,39 +84,39 @@ if (!StrCmp(Argv[1], L"dump")) {
 }
 ```
 
-The code is similar to the `HIIConfig.efi extract <ConfigStr>` call handling code. Except in this case we don't have any response string to print.
+程式碼與處理 `HIIConfig.efi extract <ConfigStr>` 時相似，這次沒有要印出的回應字串。
 
-Also like before we check if the `Progress` string is empty after the call. But in case of `route` it is very important, as if the `Progress` is not empty and is not equal to the initial `Request` string it would mean that the request was processed partitially. In this case even if there would be an error for the overall `gHiiConfigRouting->RouteConfig` call, part of the data still was written to the HII subsystem! So in this case we inform a user on this subject.
+同樣地，呼叫後要檢查 `Progress` 字串是否為空。對 `route` 來說，這一步格外重要。如果 `Progress` 不為空，且沒有指向原始 `Request` 字串的開頭，表示請求只處理了一部分。即使整個 `gHiiConfigRouting->RouteConfig` 呼叫傳回錯誤，部分資料仍可能已寫入 HII 子系統！遇到這種情況要提醒使用者。
 
-Let's test our application on the `HIIFormCheckbox.efi` form. Load it's driver into the shell:
+用 `HIIFormCheckbox.efi` 表單測試應用程式。先在 Shell 載入它的 Driver。
 ```
 FS0:\> load HIIFormCheckbox.efi
 ```
 
-Before we've used the form browser to check the actual form data, but as you know in case of a `efistorage` we can simply use the `dmpstore` command to get the necessary data not leaving the CLI:
+之前我們使用 Form Browser 檢查表單的實際資料。對於 `efivarstore`，直接在命令列執行 `dmpstore` 就能取得所需資料。
 ```
 FS0:\> dmpstore -guid ef2acc91-7b50-4ab9-ab67-2b04f8bc135e
 Variable NV+BS 'EF2ACC91-7B50-4AB9-AB67-2B04F8BC135E:CheckboxValue' DataSize = 0x01
   00000000: 01                                               *.*
 ```
 
-Now let's try to change it to 0 with the `...&OFFSET=0000&WIDTH=0001&VALUE=00` command. The header of the data you can get from the `HIIConfig.efi extract ef2acc91-7b50-4ab9-ab67-2b04f8bc135e CheckboxValue VenHw(ef2acc91-7b50-4ab9-ab67-2b04f8bc135e)` output calls that we've made before. The route command call would look like this:
+試著用 `...&OFFSET=0000&WIDTH=0001&VALUE=00` 把值改成 0。設定標頭可從先前執行 `HIIConfig.efi extract ef2acc91-7b50-4ab9-ab67-2b04f8bc135e CheckboxValue VenHw(ef2acc91-7b50-4ab9-ab67-2b04f8bc135e)` 的輸出取得。完整的 route 指令如下。
 ```
 FS0:\> HIIConfig.efi route GUID=91cc2aef507bb94aab672b04f8bc135e&NAME=0043006800650063006b0062006f007800560061006c00750065&PATH=0104140091cc2aef507bb94aab672b04f8bc135e7fff0400&OFFSET=0000&WIDTH=0001&VALUE=00
 
 Request: GUID=91cc2aef507bb94aab672b04f8bc135e&NAME=0043006800650063006b0062006f007800560061006c00750065&PATH=0104140091cc2aef507bb94aab672b04f8bc135e7fff0400&OFFSET=0000&WIDTH=0001&VALUE=00
 ```
 
-After that you can verify that the data indeed was changed:
+接著確認資料確實已變更。
 ```
 FS0:\> dmpstore -guid ef2acc91-7b50-4ab9-ab67-2b04f8bc135e
 Variable NV+BS 'EF2ACC91-7B50-4AB9-AB67-2B04F8BC135E:CheckboxValue' DataSize = 0x01
   00000000: 00                                               *.*
 ```
 
-If you want to, you can check that the Form browser also displays the updated value.
+你也可以到 Form Browser 確認顯示的值已更新。
 
-Now you can set the checkbox element back with the `...&OFFSET=0000&WIDTH=0001&VALUE=01` call:
+現在用 `...&OFFSET=0000&WIDTH=0001&VALUE=01` 把 Checkbox 設回原值。
 ```
 FS0:\> HIIConfig.efi route GUID=91cc2aef507bb94aab672b04f8bc135e&NAME=0043006800650063006b0062006f007800560061006c00750065&PATH=0104140091cc2aef507bb94aab672b04f8bc135e7fff0400&OFFSET=0000&WIDTH=0001&VALUE=01
 
@@ -129,12 +129,12 @@ Variable NV+BS 'EF2ACC91-7B50-4AB9-AB67-2B04F8BC135E:CheckboxValue' DataSize = 0
 
 # `HIIConfig.efi route <Guid> <Name> <Path> <Offset> <Width> <Value>`
 
-Finally let's add a possibility to call the `route` command by supplying the arguments in a human readable format:
+最後，讓 `route` 指令也能接受易讀格式的引數。
 ```
 HIIConfig.efi route <Guid> <Name> <Path> <Offset> <Width> <Value>
 ```
 
-Here are the necessary modifications to the code:
+程式碼需要做以下修改。
 ```cpp
 EFI_STRING Request;
 EFI_STRING Progress;
@@ -189,9 +189,9 @@ if (!StrCmp(Argv[1], L"dump")) {
   return EFI_INVALID_PARAMETER;
 }
 ```
-Like with the similar `extract` case we construct configuration header with the `CreateCfgHeader` function and then append the rest of the elements via the `UnicodeSPrint` call. As in this case we allocate Request string dynamically we need to free it in the end. As the `Progress` is just a pointer to some part of the `Request`, we can do it only after the `Progress` is checked for errors.
+和 `extract` 的做法一樣，先用 `CreateCfgHeader` 建立設定標頭，再呼叫 `UnicodeSPrint` 附加其他元素。這次 Request 字串是動態配置的，最後要釋放。由於 `Progress` 指向 `Request` 中的某個位置，必須等到檢查完 `Progress` 的錯誤資訊才能釋放。
 
-And here is a test for the new functionality:
+以下是新功能的測試。
 ```
 FS0:\> load HIIFormCheckbox.efi
 Image 'FS0:\HIIFormCheckbox.efi' loaded at 6877000 - Success
@@ -215,10 +215,10 @@ Variable NV+BS 'EF2ACC91-7B50-4AB9-AB67-2B04F8BC135E:CheckboxValue' DataSize = 0
 
 ```
 
-If you want to, you can issue route requests to our `HIIFormDataElements.efi` form storage, just remember these things:
-- like with the `extract` case it is not mandatory for the OFFSET/WIDTH to be on element boundaries,
-- don't forget to pay attention to the byte order in the `VALUE=` string and to the order of bytes in the actual form elemet. The order is reversed. So you will need to pass string element data backbards (i.e `VALUE=<o><l><l><e><H>`).
-- changing element via `RouteConfig()` call can bypass some VFR limitations. For example even if numeric element has `minimum` and `maximum` attributes set like this:
+你也可以對 `HIIFormDataElements.efi` 表單的儲存區送出 route 請求。請留意以下幾點。
+- 和 `extract` 一樣，OFFSET/WIDTH 不必對齊元素邊界。
+- 注意 `VALUE=` 字串中的位元組順序與實際表單元素相反。因此傳入字串元素的資料時要反向排列（即 `VALUE=<o><l><l><e><H>`）。
+- 呼叫 `RouteConfig()` 變更元素時，部分 VFR 限制可能不會生效。例如 Numeric 元素即使設定了以下 `minimum` 和 `maximum` 屬性，
 ```
 numeric
   ...
@@ -227,6 +227,6 @@ numeric
   ...
 endnumric
 ```
-it would still possible to set a value outside of these limits.
+仍可能寫入超出限制的值。
 
 

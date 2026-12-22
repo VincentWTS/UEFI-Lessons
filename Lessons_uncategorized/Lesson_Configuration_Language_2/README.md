@@ -1,10 +1,10 @@
-It is almost impossible to find something in the raw output of the `EFI_HII_CONFIG_ROUTING_PROTOCOL.ExportConfig()` function, so let's try prettify it. For this we will write a custom function `PrintConfigString`:
+要從 `EFI_HII_CONFIG_ROUTING_PROTOCOL.ExportConfig()` 函式的原始輸出中找到想看的資料非常困難。我們來寫個 `PrintConfigString` 函式，整理輸出格式。
 ```cpp
 - gST->ConOut->OutputString(gST->ConOut, Result);
 + PrintConfigString(Result);
 ```
 
-In our `PrintConfigString` function we would split the configuration string by the keyword separator `&` and use another `PrintConfigSubString` function to print each `<key>=<data>` pair:
+`PrintConfigString` 會依關鍵字分隔符號 `&` 切割設定字串，再呼叫另一個 `PrintConfigSubString` 函式，逐組印出 `<key>=<data>`。
 ```cpp
 VOID PrintConfigString(
   IN EFI_STRING ConfigString
@@ -22,7 +22,7 @@ VOID PrintConfigString(
 }
 ```
 
-Here is how our `PrintConfigSubString` function would look like:
+`PrintConfigSubString` 函式的寫法如下。
 ```cpp
 VOID PrintConfigSubString(
   IN EFI_STRING ConfigString
@@ -45,12 +45,12 @@ VOID PrintConfigSubString(
 }
 ```
 
-Here you can see, that for each key we would need a special code to print it.
-If the string starts with a `GUID=`/`NAME=`/`PATH=` we will parse the data and display actual GUID/Name/DevicePath in a readable standard format. If the string starts with `VALUE=` we would display its data as a hex buffer similar to hexdump. If the string starts with `OFFSET=` or `WIDTH=` we would display data as-is and without any carriage return, so the `OFFSET`/`WIDTH`/`VALUE` data would be placed at the same string.
+每一種鍵都需要各自的輸出處理方式。
+字串若以 `GUID=`、`NAME=` 或 `PATH=` 開頭，就解析其內容，以易讀的標準格式顯示 GUID、Name 或 DevicePath。若以 `VALUE=` 開頭，就用類似 hexdump 的格式顯示十六進位資料。若以 `OFFSET=` 或 `WIDTH=` 開頭，就照原樣顯示，先不換行，讓 `OFFSET`、`WIDTH` 和 `VALUE` 排在同一行。
 
 ## `GUID=`
 
-Let's start with the `GUID=` string handling. First of all we print a new line `Print(L"\n")` as `GUID=` signifies a start of a new configuration header. Next we pass the string key data to our special `GuidFromCfgString` function that creates `EFI_GUID` value on the heap from the string content:
+先處理 `GUID=`。首先用 `Print(L"\n")` 換行，因為 `GUID=` 代表新設定標頭的開頭。接著把鍵後面的字串交給自訂的 `GuidFromCfgString` 函式，依照字串內容在 Heap 上建立 `EFI_GUID`。
 ```cpp
 Print(L"\n");
 EFI_GUID* Guid;
@@ -62,7 +62,7 @@ else
 FreePool(Guid);
 ```
 
-The `GuidFromCfgString` function in turn uses `ByteCfgStringToBuffer` helper to get `EFI_GUID` data as an array:
+`GuidFromCfgString` 會再呼叫輔助函式 `ByteCfgStringToBuffer`，以陣列形式取得 `EFI_GUID` 資料。
 ```cpp
 EFI_STATUS GuidFromCfgString(CHAR16* CfgString, UINTN Size, EFI_GUID** Guid)
 {
@@ -74,7 +74,7 @@ EFI_STATUS GuidFromCfgString(CHAR16* CfgString, UINTN Size, EFI_GUID** Guid)
 }
 ```
 
-And here is the `ByteCfgStringToBuffer` function. It receives config string and its length as arguments and returns bytes buffer with its size:
+以下是 `ByteCfgStringToBuffer` 函式。它接受設定字串及其長度，傳回位元組緩衝區及其大小。
 ```cpp
 VOID ByteCfgStringToBuffer(CHAR16* CfgString, UINTN CfgStringLen, UINT8** Buffer, UINTN* BufferSize)
 {
@@ -94,33 +94,33 @@ VOID ByteCfgStringToBuffer(CHAR16* CfgString, UINTN CfgStringLen, UINT8** Buffer
 }
 ```
 
-What does this function do? Let's some part from the output as an example:
+這個函式做了什麼？以輸出中的一段為例。
 ```
 GUID=1cc53572800cab4c87ac3b084a6304b1
 ```
-In this case `ByteCfgStringToBuffer` function will only receive the string data portion:
+在這個例子中，`ByteCfgStringToBuffer` 只會收到字串的資料部分。
 ```
 1cc53572800cab4c87ac3b084a6304b1
 ```
-and construct byte array like this:
+接著建立如下的位元組陣列。
 ```cpp
 {0x1c, 0xc5, 0x35, 0x72, 0x80, 0x0c, 0xab, 0x4c, 0x87, 0xac, 0x3b, 0x08, 0x4a, 0x63, 0x04, 0xb1}
 ```
-Which is the same as:
+也就是以下內容。
 ```cpp
 {{0x7235c51c}, {0x0c80}, {0x4cab}, {0x87, 0xac, 0x3b, 0x08, 0x4a, 0x63, 0x04, 0xb1}}
 ```
-And this is the GUID `gOvmfPlatformConfigGuid` from the [https://github.com/tianocore/edk2/blob/master/OvmfPkg/OvmfPkg.dec](https://github.com/tianocore/edk2/blob/master/OvmfPkg/OvmfPkg.dec):
+這正是 [OvmfPkg.dec](https://github.com/tianocore/edk2/blob/master/OvmfPkg/OvmfPkg.dec) 中的 GUID `gOvmfPlatformConfigGuid`。
 ```
 [Guids]
   ...
   gOvmfPlatformConfigGuid               = {0x7235c51c, 0x0c80, 0x4cab, {0x87, 0xac, 0x3b, 0x08, 0x4a, 0x63, 0x04, 0xb1}}
 ```
-So you just need to cast the returned buffer to `EFI_GUID` and you can print it as usual with `%g`. As the `EFI_GUID` was allocated on heap we use the `FreePool` function after the print statement.
+因此只要將傳回的緩衝區轉型為 `EFI_GUID`，就能照常用 `%g` 印出。由於 `EFI_GUID` 是在 Heap 上配置的，印完要呼叫 `FreePool` 釋放。
 
 ## `NAME=`
 
-To print `NAME=` data we use the `NameFromCfgString` helper function:
+要印出 `NAME=` 的資料，我們使用輔助函式 `NameFromCfgString`。
 ```cpp
 CHAR16* Name;
 NameFromCfgString(&ConfigString[StrLen(L"NAME=")], StrLen(ConfigString) - StrLen(L"NAME="), &Name);
@@ -128,7 +128,7 @@ Print(L"%s (%s)\n", ConfigString, Name);
 FreePool(Name);
 ```
 
-This function looks like this:
+函式內容如下。
 ```cpp
 EFI_STATUS NameFromCfgString(CHAR16* CfgString, UINTN Size, CHAR16** Name)
 {
@@ -142,30 +142,30 @@ EFI_STATUS NameFromCfgString(CHAR16* CfgString, UINTN Size, CHAR16** Name)
 }
 ```
 
-Once again let's see the things on the example from the output:
+再用輸出中的一段來看。
 ```
 NAME=004d00610069006e0046006f0072006d00530074006100740065
 ```
-`NameFromCfgString` will receive in this case just the string data part:
+這次 `NameFromCfgString` 也只會收到字串的資料部分。
 ```
 004d00610069006e0046006f0072006d00530074006100740065
 ```
-And convert it to the `CHAR16` array:
+它會將資料轉為 `CHAR16` 陣列。
 ```cpp
 { 0x004d, 0x0061, 0x0069, 0x006e, 0x0046, 0x006f, 0x0072, 0x006d, 0x0053, 0x0074, 0x0061, 0x0074, 0x0065 }
 ```
-Which essentially is:
+也就是以下內容。
 ```cpp
 { L'M', L'a', L'i', L'n', L'F', L'o', L'r', L'm', L'S', L't', L'a', L't', L'e' }
 ```
-That corresponds to the string:
+對應的字串如下。
 ```cpp
 MainFormState
 ```
 
 ## `PATH=`
 
-The `PATH=` data contains device path encoded in bytes. String to device path conversion is done with the help of the `DevicePathFromCfgString` helper function:
+`PATH=` 的資料是以位元組編碼的 Device Path。輔助函式 `DevicePathFromCfgString` 會將字串還原成 Device Path。
 ```cpp
 EFI_DEVICE_PATH_PROTOCOL* DevicePath;
 Status = DevicePathFromCfgString(&ConfigString[StrLen(L"PATH=")], StrLen(ConfigString) - StrLen(L"PATH="), &DevicePath);
@@ -176,7 +176,7 @@ else
 FreePool(DevicePath);
 ```
 
-Here is how it looks like. It uses the same `ByteCfgStringToBuffer` function that we've used in `GUID=` case to convert string data to a buffer. In the end we verify if the final buffer is really a correct device path:
+實作如下。這裡沿用 `ByteCfgStringToBuffer` 函式，把字串資料轉成緩衝區，做法與處理 `GUID=` 時相同。最後再驗證緩衝區內容是否為有效的 Device Path。
 ```cpp
 EFI_STATUS DevicePathFromCfgString(CHAR16* CfgString, UINTN Size, EFI_DEVICE_PATH_PROTOCOL** DevicePath)
 {
@@ -194,11 +194,11 @@ EFI_STATUS DevicePathFromCfgString(CHAR16* CfgString, UINTN Size, EFI_DEVICE_PAT
 }
 ```
 
-As here we use device path library utilities don't forget to add `DevicePathLib` to the `[LibraryClasses]` in the `UefiLessonsPkg/HIIConfig/HIIConfig.inf` file and add its header `#include <Library/DevicePathLib.h>` to the `UefiLessonsPkg/HIIConfig/HIIConfig.c` file.
+這裡用到了 Device Path Library 的工具函式，記得把 `DevicePathLib` 加到 `[LibraryClasses]` 區段（`UefiLessonsPkg/HIIConfig/HIIConfig.inf`），並在原始碼中加入標頭檔引用敘述 `#include <Library/DevicePathLib.h>`（`UefiLessonsPkg/HIIConfig/HIIConfig.c`）。
 
 ## `VALUE=`
 
-Handling code for `VALUE=` key looks like this:
+`VALUE=` 的處理程式碼如下。
 ```cpp
 PrintLongString(ConfigString);
 Print(L"\n");
@@ -208,7 +208,7 @@ ByteCfgStringToBufferReversed(&ConfigString[StrLen(L"VALUE=")], StrLen(&ConfigSt
 PrintBuffer(Buffer, BufferSize);
 FreePool(Buffer);
 ```
-In this case we first print data as a string. But because it can be longer than `gEfiMdePkgTokenSpaceGuid.PcdUefiLibMaxPrintBufferSize`, we can't just use ordinary `Print` statement. We use our custom `PrintLongString` function that prints `<...>` at the end of a string that will be truncated on an ordinary print. This way we have a clear way to see if the output is complete or not:
+先以字串形式印出資料。長度可能超過 `gEfiMdePkgTokenSpaceGuid.PcdUefiLibMaxPrintBufferSize`，所以不能只用一般的 `Print`。自訂的 `PrintLongString` 函式會在原本會被截斷的字串末尾加上 `<...>`，讓我們一眼就能看出輸出是否完整。
 ```cpp
 VOID PrintLongString(CHAR16* Str)
 {
@@ -229,15 +229,15 @@ VOID PrintLongString(CHAR16* Str)
   }
 }
 ```
-Next we want to get the actual data in the array. The data after the `VALUE=` key is encoded in bytes, but the order is reversed. That means that data like this:
+接著要將實際資料放進陣列。`VALUE=` 後面的資料以位元組編碼，順序則是反過來的。例如以下資料。
 ```
 VALUE=112233445566
 ```
-actually corresponds to a byte array:
+實際對應的位元組陣列如下。
 ```cpp
 {0x66, 0x55, 0x44, 0x33, 0x22, 0x11}
 ```
-That is why we use different function to get the byte array than in `GUID=` or `PATH=` cases. `ByteCfgStringToBufferReversed` is a little bit different than `ByteCfgStringToBuffer`:
+因此，取得位元組陣列的函式與處理 `GUID=` 或 `PATH=` 時不同。請比較 `ByteCfgStringToBufferReversed` 與 `ByteCfgStringToBuffer` 的差異。
 ```cpp
 VOID ByteCfgStringToBufferReversed(CHAR16* CfgString, UINTN CfgStringLen, UINT8** Buffer, UINTN* BufferSize)
 {
@@ -257,7 +257,7 @@ VOID ByteCfgStringToBufferReversed(CHAR16* CfgString, UINTN CfgStringLen, UINT8*
 }
 ```
 
-Finally we display the value buffer similar to the Linux `hexdump -C` utility output:
+最後，以類似 Linux `hexdump -C` 工具的格式顯示緩衝區內容。
 ```cpp
 VOID PrintBuffer(UINT8* Buffer, UINTN Size)
 {
@@ -296,9 +296,9 @@ VOID PrintBuffer(UINT8* Buffer, UINTN Size)
 }
 ```
 
-# Putting it all together
+# 整合與測試
 
-Now when we have all the parsing code we can finally test it. Here is the output of the `HIIConfig.efi dump` command. I've just truncated the bunch of zeros in the middle for a better readability:
+解析程式碼都寫好了，現在可以測試了。以下是 `HIIConfig.efi dump` 的輸出，為了方便閱讀，省略了中間一長串的 0。
 ```
 FS0:\> HIIConfig.efi dump
 Full configuration for the HII Database (Size = 42018):

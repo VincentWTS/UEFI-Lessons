@@ -1,10 +1,10 @@
-Let's continue our investigation of the `EFI_HII_CONFIG_ACCESS_PROTOCOL.Callback` function.
+繼續研究 `EFI_HII_CONFIG_ACCESS_PROTOCOL.Callback` 函式。
 
-In the last lesson we've researched all the input parameters of the function and understood when the function is called.
+先前我們已經研究過這個函式的所有輸入參數，也知道它何時會被呼叫。
 
-Now let's check the output parameter of the function - `OUT EFI_BROWSER_ACTION_REQUEST *ActionRequest`. According to the UEFI specification `Upon return, the callback function may specify the desired browser action`.
+現在來看輸出參數 `OUT EFI_BROWSER_ACTION_REQUEST *ActionRequest`。依 UEFI 規格，回呼函式可以在返回時指定希望瀏覽器執行的操作（`Upon return, the callback function may specify the desired browser action`）。
 
-All the available values for the `ActionRequest` are listed in the file [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/FormBrowser2.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/FormBrowser2.h):
+`ActionRequest` 的所有可用值列在 [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/FormBrowser2.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/FormBrowser2.h)。
 ```
 typedef UINTN EFI_BROWSER_ACTION_REQUEST;
 
@@ -20,7 +20,7 @@ typedef UINTN EFI_BROWSER_ACTION_REQUEST;
 #define EFI_BROWSER_ACTION_REQUEST_QUESTION_APPLY     9
 ```
 
-According to the UEFI specification:
+UEFI 規格的說明如下。
 ```
 If the callback function returns with the ActionRequest set to:
  _NONE, then the Forms Browser will take no special behavior,
@@ -35,7 +35,7 @@ If the callback function returns with the ActionRequest set to:
  _QUESTION_APPLY, then the Forms Browser will write the current modified question value on the selected form to storage.
 ```
 
-In a short form this means:
+簡單整理如下。
 ```
 _NONE              - nothing
 _RESET             - exit and reset platform
@@ -49,13 +49,13 @@ _RECONNECT         - reconnect the controller and exit
 _QUESTION_APPLY    - save current question modification
 ```
 
-Let's try to see them in action. For that we would create `HIIFormCallbackDebug2` based on our recent `HIIFormCallbackDebug` driver.
+來看看這些操作的實際效果。我們要建立 `HIIFormCallbackDebug2`，以先前的 `HIIFormCallbackDebug` 這個 Driver 為基礎。
 
-Since the actual `ActionRequest` values are numbers between 0 and 9 we can test them via our `numeric` input. You already know that when the user changes the element value in the Form Browser, the following callbacks are called:
+`ActionRequest` 的值是 0 到 9 的數字，可以用 `numeric` 輸入欄位來測試。還記得使用者在 Form Browser 變更元素的值時，會觸發以下回呼。
 - `EFI_BROWSER_ACTION_CHANGING`
 - `EFI_BROWSER_ACTION_CHANGED`
 
-So let's set the `*ActionRequest` based on the user input in the `EFI_BROWSER_ACTION_CHANGED` callback for the `numeric`:
+我們依照使用者的輸入設定 `*ActionRequest`。處理的位置是 `EFI_BROWSER_ACTION_CHANGED` 回呼，目標元素為 `numeric`。
 ```cpp
 STATIC
 EFI_STATUS
@@ -84,17 +84,17 @@ Callback (
   return EFI_UNSUPPORTED;
 }
 ```
-This way when you set `numeric` to 4 for example, in the `EFI_BROWSER_ACTION_CHANGED` callback you would return `ActionRequest = 4 = EFI_BROWSER_ACTION_REQUEST_FORM_SUBMIT_EXIT`. Neat!
+例如，將 `numeric` 設為 4 時，就會在 `EFI_BROWSER_ACTION_CHANGED` 回呼中傳回 `ActionRequest = 4 = EFI_BROWSER_ACTION_REQUEST_FORM_SUBMIT_EXIT`。很方便吧！
 
-As you can see from the UEFI specification for the `ActionRequest` some actions close form, and some close entire formset. So to fully debug it we need to create a multiform formset.
+從 UEFI 規格對 `ActionRequest` 的說明可知，有些操作會關閉表單，有些則會關閉整個 FormSet。為了完整測試，需要建立包含多張表單的 FormSet。
 
-Let's create 3 forms linked in the following way:
+建立 3 張表單，連結方式如下。
 ```
 Form1 -> Form2 -> Form3
 ```
-And move one of our interactive elements (for example `string`) to the Form2 and the rest of the input element leave in the most nested Form3.
+把其中一個互動式元素（例如 `string`）移到 Form2，其餘輸入元素留在最深層的 Form3。
 
-Here is a snippet how it would look in the VFR:
+以下是對應的 VFR 片段。
 ```
 formset
 
@@ -134,7 +134,7 @@ formset
 endformset;
 ```
 
-Off course don't forget to define the newly added strings:
+記得定義新增的字串。
 ```
 #string FORMID1_TITLE          #language en-US  "Form 1"
 #string FORMID2_TITLE          #language en-US  "Form 2"
@@ -145,15 +145,15 @@ Off course don't forget to define the newly added strings:
 #string GOTO_FORM3_HELP        #language en-US  "Enter Form 3"
 ```
 
-Now you can experiment with the driver, by setting different values to the `numeric`.
+現在可以為 `numeric` 設定不同的值，測試 Driver 的行為。
 
-First of all couple of new facts that we can obtain from the multiform formset:
-- `Extract` is called once for all the elements when you enter the first form of the formset (Form1),
-- Callbacks `FORM_OPEN`/`FORM_RETRIEVE`/`FORM_CLOSE` are called when you enter the from with the target element. I.e for `string` it will be Form2, for the rest of elements - Form3,
-- You can leave the form with a changed value, but not a formset. When you try to leave formset the browser will ask you if you want to submit the changes,
-- Even if the elements are on different forms the submit action (F10) would produce the callbacks for all the elements
+先整理從多張表單組成的 FormSet 觀察到的幾個現象。
+- 進入 FormSet 的第一張表單（Form1）時，所有元素合計只呼叫一次 `Extract`。
+- `FORM_OPEN`、`FORM_RETRIEVE` 和 `FORM_CLOSE` 回呼會隨著進出目標元素所在的表單及擷取資料而觸發。`string` 位於 Form2，其餘元素位於 Form3。
+- 修改值後，可以直接離開目前的表單。離開整個 FormSet 時，瀏覽器則會詢問是否送出變更。
+- 即使元素分布在不同表單，送出操作（F10）仍會對所有元素觸發回呼。
 
-Now back to the `ActionRequest` investigation. Here I've tried to describe addition actions that you would get from setting the `ActionRequest` (i.e. our `numeric`) to the particular value.
+回到 `ActionRequest` 的實驗。以下整理將 `ActionRequest`（也就是範例中的 `numeric`）設為特定值時，額外觸發的操作。
 ```
 Changing to 0 - _NONE  - no additional actions
 
@@ -209,4 +209,4 @@ Changing to 9 - _QUESTION_APPLY <--- no additional callbacks
  + Route with settings for target question only
 ```
 
-I hope I didn't mess anything in the above description. Anyway now you have a `HIIFormCallbackDebug2` application to verify how the FormBrowser calls callbacks for the elements.
+以上整理可能仍有疏漏。現在可以用 `HIIFormCallbackDebug2` 應用程式自行驗證 Form Browser 如何呼叫各元素的回呼函式。

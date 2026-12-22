@@ -1,11 +1,11 @@
-In this lesson we would investigate the `EFI_BOOT_SERVICES.RegisterProtocolNotify()` function. This API can be usefull to create callbacks that are executed when certain protocols are installed in the system.
+這一課來研究 `EFI_BOOT_SERVICES.RegisterProtocolNotify()` 函式。這個 API 可以讓我們建立回呼函式，在系統安裝特定 Protocol 時執行。
 
-For our investigation let's create a simple driver `ProtocolEventDriver`:
+先建立一個簡單的 Driver `ProtocolEventDriver`。
 ```
 ./createNewDriver.sh ProtocolEventDriver
 ```
 
-Add the following code to create a callback function `NotifyFunc` executed when the local `EFI_EVENT Event` is signaled:
+加入以下程式碼，建立回呼函式 `NotifyFunc`，讓它在 `EFI_EVENT Event` 收到訊號時執行。
 ```cpp
 EFI_EVENT Event;
 UINTN NotifyData = 0;
@@ -49,7 +49,7 @@ ProtocolEventDriverEntryPoint (
 }
 ```
 
-Here we pass `UINTN NotifyData` to the callback function. Let's increment it inside the callback code, so we can understand how many times the callback was called:
+這裡將 `UINTN NotifyData` 的位址傳給回呼函式。每次執行回呼時就把計數加一，這樣就知道回呼執行了幾次。
 ```cpp
   if (Context == NULL)
     return;
@@ -58,9 +58,9 @@ Here we pass `UINTN NotifyData` to the callback function. Let's increment it ins
   *(UINTN*)Context += 1;
 ```
 
-Right now no one can signal our event, therefore the callback code would never be executed. Let's register the protocol install notifier. Here we would monitor installation of our own `SIMPLE_CLASS_PROTOCOL` which we've created in the earlier lesson.
+目前還沒有任何程式會對事件發出訊號，所以回呼永遠不會執行。接著註冊 Protocol 安裝通知，監看先前課程中建立的 `SIMPLE_CLASS_PROTOCOL`。
 
-In case you don't remember check out the protocol API in the `UefiLessonsPkg/Include/Protocol/SimpleClass.h`
+如果忘了這個 Protocol 的 API，可以查看 `UefiLessonsPkg/Include/Protocol/SimpleClass.h`。
 ```cpp
 typedef
 EFI_STATUS
@@ -82,9 +82,9 @@ struct _SIMPLE_CLASS_PROTOCOL {
 };
 ```
 
-In the nutshell this protocol is a simple abstraction to the `UINTN Number` field.
+簡單來說，這個 Protocol 將 `UINTN Number` 欄位封裝起來。
 
-Now to the `RegisterProtocolNotify()`. Here is its description from the UEFI specification:
+接著看 `RegisterProtocolNotify()`。以下是 UEFI 規格中的說明。
 ```
 EFI_BOOT_SERVICES.RegisterProtocolNotify()
 
@@ -113,7 +113,7 @@ The RegisterProtocolNotify() function creates an event that is to be signaled wh
 Once Event has been signaled, the EFI_BOOT_SERVICES.LocateHandle() function can be called to identify the newly installed, or reinstalled, handles that support Protocol. The Registration parameter in EFI_BOOT_SERVICES.RegisterProtocolNotify() corresponds to the SearchKey parameter in LocateHandle().
 ```
 
-And this is how we would use it:
+使用方式如下。
 ```cpp
 #include <Protocol/SimpleClass.h>
 
@@ -139,9 +139,9 @@ ProtocolEventDriverEntryPoint (
   return EFI_SUCCESS;
 }
 ```
-Don't mind the `Registration` parameter for now, we'll investigate it later.
+先不用管 `Registration` 參數，稍後再來研究。
 
-Also don't forget to add the necessary code to the `INF` file to be able to use our `SIMPLE_CLASS_PROTOCOL` in the driver code:
+別忘了在 `INF` 檔加入以下內容，Driver 才能使用 `SIMPLE_CLASS_PROTOCOL`。
 ```
 [Packages]
   ...
@@ -151,7 +151,7 @@ Also don't forget to add the necessary code to the `INF` file to be able to use 
   gSimpleClassProtocolGuid
 ```
 
-Now when we load `SimpleClassProtocol.efi` driver (created in the earlier lesson) that installs the `SIMPLE_CLASS_PROTOCOL` protocol we would see that our callback code is executed:
+現在載入 `SimpleClassProtocol.efi` 這個先前建立的 Driver。它會安裝 `SIMPLE_CLASS_PROTOCOL`，這時就能看到回呼程式碼執行了。
 ```
 FS0:\> load ProtocolEventDriver.efi
 Image 'FS0:\ProtocolEventDriver.efi' loaded at 6415000 - Success
@@ -162,13 +162,13 @@ Event is signaled! Context = 0
 Image 'FS0:\SimpleClassProtocol.efi' loaded at 640C000 - Success
 ```
 
-The strings
+以下這幾行
 ```
 Hello from SimpleClassProtocol driver
 , handle=640FB98
 ```
 
-Are printed from the `SimpleClassProtocol` driver. Here is its code:
+是由 `SimpleClassProtocol` 這個 Driver 印出的。它的程式碼如下。
 ```cpp
 EFI_STATUS
 EFIAPI
@@ -194,9 +194,9 @@ SimpleClassProtocolDriverEntryPoint (
 }
 ```
 
-You can see how the `\nEvent is signaled! Context = 0\n` from the `ProtocolEventDriver` was printed in between the prints of `SimpleClassProtocol` driver. That means that as soon as the `SIMPLE_CLASS_PROTOCOL` was installed, our callback was executed interrupting the `SimpleClassProtocol` driver code.
+可以看到，`\nEvent is signaled! Context = 0\n` 這段訊息來自 `ProtocolEventDriver`，出現在 `SimpleClassProtocol` 這個 Driver 的兩次輸出之間。也就是說，`SIMPLE_CLASS_PROTOCOL` 一安裝完成，回呼就立即執行，暫時中斷了 `SimpleClassProtocol` 的執行流程。
 
-You can execute the `load SimpleClassProtocol.efi` again and see that our callback would be called on each protocol install:
+再執行一次 `load SimpleClassProtocol.efi`，就會發現每次安裝 Protocol 都會呼叫回呼函式。
 ```
 FS0:\> load ProtocolEventDriver.efi
 Image 'FS0:\ProtocolEventDriver.efi' loaded at 6415000 - Success
@@ -217,9 +217,9 @@ Event is signaled! Context = 2
 Image 'FS0:\SimpleClassProtocol.efi' loaded at 63E3000 - Success
 ```
 
-You can also see that as we've coded earlier, the `UINTN NotifyData` (aka `Context`) is incremented on each callback execution.
+也可以看到，和先前寫的程式碼一樣，`UINTN NotifyData`（也就是 `Context` 指向的值）會在每次執行回呼時加一。
 
-Now let's check the `dh` output:
+現在檢查 `dh` 的輸出。
 ```
 FS0:\> dh
 ...
@@ -231,9 +231,9 @@ A8: B5510EEA-6F11-4E4B-AD0F-35CE17BD7A67
 A9: ImageDevicePath(..C1)/\SimpleClassProtocol.efi) LoadedImage(\SimpleClassProtocol.efi)
 AA: B5510EEA-6F11-4E4B-AD0F-35CE17BD7A67
 ```
-You can see that each `load SimpleClassProtocol.efi` command installs a separate `SIMPLE_CLASS_PROTOCOL` protocol to the system.
+每執行一次 `load SimpleClassProtocol.efi`，系統就會多安裝一個獨立的 `SIMPLE_CLASS_PROTOCOL` 實例。
 
-Now let's try to actually use the `SIMPLE_CLASS_PROTOCOL` inside the callback function. We would use the `gBS->LocateProtocol` to find the protocol and perform `+5` operation on its internal number via the protocol `SIMPLE_CLASS_GET_NUMBER/SIMPLE_CLASS_SET_NUMBER` functions.
+現在試著在回呼中實際使用 `SIMPLE_CLASS_PROTOCOL`。先用 `gBS->LocateProtocol` 找到 Protocol，再對內部的數字做 `+5` 運算，使用的是 Protocol 的 `SIMPLE_CLASS_GET_NUMBER/SIMPLE_CLASS_SET_NUMBER` 函式。
 ```cpp
 VOID EFIAPI NotifyFunc(EFI_EVENT Event, VOID* Context)
 {
@@ -266,7 +266,7 @@ VOID EFIAPI NotifyFunc(EFI_EVENT Event, VOID* Context)
 }
 ```
 
-This is what we would get from this code:
+執行結果如下。
 ```
 FS0:\> load ProtocolEventDriver.efi
 Image 'FS0:\ProtocolEventDriver.efi' loaded at 6415000 - Success
@@ -290,14 +290,14 @@ Current number = 10
 Image 'FS0:\SimpleClassProtocol.efi' loaded at 63E3000 - Success
 ```
 
-You can see the problem here. Each time we perform `load SimpleClassProtocol.efi` we install additional protocol to the system. We saw that in the `dh` command output.
-But `gBS->LocateProtocol` always finds the first installed protocol. So how can we call the callback code on the newly installed protocol that caused the callback in the first place?
+這裡有個問題。每執行一次 `load SimpleClassProtocol.efi`，系統就多一個 Protocol 實例，這一點已從 `dh` 的輸出確認。
+但 `gBS->LocateProtocol` 每次都找到最先安裝的實例。該如何讓回呼處理這次觸發通知的新實例呢？
 
-To fix that we can utilize `Registration` parameter of the `RegisterProtocolNotify/LocateProtocol` functions.
+可以將 `RegisterProtocolNotify` 傳回的 `Registration` 交給 `LocateProtocol`。
 
-With it the `LocateProtocol` function would return the next handle that is new for the registration.
+這樣一來，`LocateProtocol` 就能依註冊紀錄找到下一個尚未取過的 Handle 所對應的 Protocol 介面。
 
-Here is a description of the `EFI_BOOT_SERVICES.LocateProtocol()` function from the specification. We've already saw it, and used it many times, but now pay attention to the `Registration` parameter:
+以下是規格中 `EFI_BOOT_SERVICES.LocateProtocol()` 的說明。這個函式我們已經用過很多次，這次請特別注意 `Registration` 參數。
 ```
 EFI_BOOT_SERVICES.LocateProtocol()
 
@@ -324,7 +324,7 @@ The LocateProtocol() function finds the first device handle that support Protoco
 If Registration is not NULL, and there are no new handles for Registration, then EFI_NOT_FOUND is returned.
 ```
 
-All we need to do now to fix the problem is to use `mRegistrationTracker` instead of `NULL` in the `gBS->LocateProtocol` call. In the nutshell the registration variable is used in 3 places:
+只要用 `mRegistrationTracker` 取代 `NULL`，就能修正 `gBS->LocateProtocol` 呼叫的行為。整理一下，註冊變數會用在三個地方。
 ```cpp
 STATIC VOID  *mRegistrationTracker;                                     // <-----
 
@@ -354,7 +354,7 @@ ProtocolEventDriverEntryPoint (
 }
 ```
 
-Now on each callback we would work with the newly installed protocol:
+現在每次執行回呼，都會處理新安裝的 Protocol 實例。
 ```
 FS0:\> load ProtocolEventDriver.efi
 Image 'FS0:\ProtocolEventDriver.efi' loaded at 6415000 - Success
@@ -380,7 +380,7 @@ Image 'FS0:\SimpleClassProtocol.efi' loaded at 63E3000 - Success
 
 # `EfiCreateProtocolNotifyEvent`
 
-To ease creation process of the protocol notification callbacks the [UefiLib](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/UefiLib.h) offers a `EfiCreateProtocolNotifyEvent` function:
+為了簡化建立 Protocol 通知回呼的流程，[UefiLib](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/UefiLib.h) 提供了 `EfiCreateProtocolNotifyEvent` 函式。
 ```cpp
 /**
   Creates and returns a notification event and registers that event with all the protocol
@@ -420,11 +420,11 @@ EfiCreateProtocolNotifyEvent (
   )
 ```
 
-This API abstracts the calling of `CreateEvent/RegisterProtocolNotify` functions.
+這個 API 封裝了 `CreateEvent/RegisterProtocolNotify` 的呼叫流程。
 
-Keep in mind that `EfiCreateProtocolNotifyEvent` also immediately signals the callback function `NotifyFunction` manually right after the `RegisterProtocolNotify` call. So your notification function can be executed even if there are no target protocols in the system.
+請留意，`EfiCreateProtocolNotifyEvent` 還會主動觸發一次回呼 `NotifyFunction`，時機就在呼叫 `RegisterProtocolNotify` 之後。因此即使系統中沒有目標 Protocol，通知函式仍可能執行。
 
-You can see how the `EfiCreateProtocolNotifyEvent` can simplify our main code:
+以下可以看出 `EfiCreateProtocolNotifyEvent` 如何簡化主程式。
 ```cpp
 EFI_STATUS
 EFIAPI
@@ -442,7 +442,7 @@ ProtocolEventDriverEntryPoint (
 }
 ```
 
-If you'll test this application you'll see that opposed to our own code before, here the created event is signaled one time even when there are no `SIMPLE_CLASS_PROTOCOL` protocols in the system.
+實際測試就會發現，和先前自己寫的版本不同，即使系統中沒有任何 `SIMPLE_CLASS_PROTOCOL` 實例，建立的事件仍會收到一次訊號。
 ```
 FS0:\> load ProtocolEventDriver.efi
 

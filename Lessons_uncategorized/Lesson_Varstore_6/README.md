@@ -1,6 +1,6 @@
-Earlier we've used `DEBUG` macros to investigate when `EFI_HII_CONFIG_ACCESS_PROTOCOL.CallBack()` function is called. It is a little cumbersome, since we had to build our driver in debug mode and constantly monitor OVMF log for messages. So let's learn how to create popup windows in edk2.
+先前我們用 `DEBUG` 巨集觀察 `EFI_HII_CONFIG_ACCESS_PROTOCOL.Callback()` 函式的呼叫時機。這樣做有點麻煩，必須用 DEBUG 模式建置 Driver，還得一直查看 OVMF 紀錄中的訊息。這次來學習如何在 EDK II 建立彈出視窗。
 
-UEFI specification defines the following protocol for that:
+UEFI 規格為此定義了以下 Protocol。
 ```
 EFI_HII_POPUP_PROTOCOL
 
@@ -22,7 +22,7 @@ Revision      Protocol revision
 CreatePopup   Displays a popup window
 ```
 
-The `Revision` is just equal to 1 for now, the function that we need is `CreatePopup()`:
+目前 `Revision` 的值為 1。我們需要的函式是 `CreatePopup()`。
 ```
 EFI_HII_POPUP_PROTOCOL.CreatePopup()
 
@@ -53,7 +53,7 @@ Description:
 The CreatePopup() function displays a modal message box that contains string specified by Message. Explicit line break characters can be used to specify a multi-line message. A popup window may contain user selectable options. The option selected by a user is returned via an optional UserSelection parameter.
 ```
 
-In the nutshell this function creates a popup looking like this:
+這個函式建立的彈出視窗大致如下。
 ```
   +-------------------------------------------+
   |            ERROR/WARNING/INFO             |
@@ -64,7 +64,7 @@ In the nutshell this function creates a popup looking like this:
   +-------------------------------------------+
 ```
 
-There are 3 possible popup window styles (`PopupStyle` argument) - Info, Warning, Error:
+彈出視窗有 3 種樣式（`PopupStyle` 引數），分別為 Info、Warning 和 Error。
 ```cpp
 typedef enum {
  EfiHiiPopupStyleInfo,
@@ -73,7 +73,7 @@ typedef enum {
 } EFI_HII_POPUP_STYLE;
 ```
 
-And 4 possible popup window types (`PopupType` argument) - Ok, Ok-Cancel, Yes-No, Yes-No-Cancel:
+視窗類型有 4 種（`PopupType` 引數），分別為 Ok、Ok-Cancel、Yes-No 和 Yes-No-Cancel。
 ```cpp
 typedef enum {
  EfiHiiPopupTypeOk,
@@ -83,7 +83,7 @@ typedef enum {
 } EFI_HII_POPUP_TYPE;
 ```
 
-Based on the option that user has selected, the return parameter `UserSelection` would have one of these values:
+依使用者選擇的選項，輸出參數 `UserSelection` 會是下列值之一。
 ```cpp
 typedef enum {
  EfiHiiPopupSelectionOk,
@@ -93,9 +93,9 @@ typedef enum {
 } EFI_HII_POPUP_SELECTION;
 ```
 
-If you want to look at the function implementation check out [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/DisplayEngineDxe/Popup.c](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/DisplayEngineDxe/Popup.c).
+函式實作可參考 [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/DisplayEngineDxe/Popup.c](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/DisplayEngineDxe/Popup.c)。
 
-Now let's transform our driver code to output popup instead of the `DEBUG` macro. We'll abstract all the functionality in the `HIIPopupCallbackInfo` function:
+現在修改 Driver，將 `DEBUG` 巨集的輸出改為彈出視窗。我們把相關功能封裝在 `HIIPopupCallbackInfo` 函式裡。
 ```cpp
 STATIC
 EFI_STATUS
@@ -118,7 +118,7 @@ Callback (
 }
 ```
 
-The trick with a separate `DEBUG` statement (hidden inside the `DebugCallbackValue`) for the `Value` printing will not work here, since we can pass exactly 1 string to the `EFI_HII_POPUP_PROTOCOL.CreatePopup()`. So let's write `CallbackValueToStr` that utilizes `UnicodeSPrint` function to return a string. Let's return it in an argument, so the caller would be responsible for the memory allocation/deallocation:
+先前用另一個 `DEBUG` 敘述（藏在 `DebugCallbackValue` 裡）印出 `Value` 的做法在這裡行不通，因為 `EFI_HII_POPUP_PROTOCOL.CreatePopup()` 只能接受一個字串。因此要寫一個 `CallbackValueToStr` 函式，用 `UnicodeSPrint` 產生字串。透過引數傳回字串，記憶體的配置與釋放由呼叫端負責。
 ```cpp
 VOID CallbackValueToStr(UINT8 Type, EFI_IFR_TYPE_VALUE *Value, EFI_STRING* ValueStr, UINTN ValueStrSize)
 {
@@ -157,7 +157,7 @@ VOID CallbackValueToStr(UINT8 Type, EFI_IFR_TYPE_VALUE *Value, EFI_STRING* Value
 }
 ```
 
-Now to the `HIIPopupCallbackInfo`. First we need to locate the `EFI_HII_POPUP_PROTOCOL` protocol:
+接著實作 `HIIPopupCallbackInfo`。先找到 `EFI_HII_POPUP_PROTOCOL`。
 ```cpp
 EFI_STATUS Status;
 EFI_HII_POPUP_PROTOCOL* HiiPopup;
@@ -169,22 +169,22 @@ if (EFI_ERROR(Status)) {
   return;
 }
 ```
-Don't forget to add the necessary include statement:
+記得加入必要的標頭檔。
 ```
 #include <Protocol/HiiPopup.h>
 ```
-And add `gEfiHiiPopupProtocolGuid` to the driver INF file:
+並將 `gEfiHiiPopupProtocolGuid` 加入 Driver 的 INF 檔。
 ```
 [Protocols]
   ...
   gEfiHiiPopupProtocolGuid
 ```
 
-Now we need to create a string that would be printed in the popup message. Since the function accepts the argument in a form of `EFI_STRING_ID`, we need to add a string to our `Strings.uni` file:
+接著建立彈出視窗要顯示的字串。因為函式接受的引數是 `EFI_STRING_ID`，所以要在 `Strings.uni` 檔新增一個字串。
 ```
 #string POPUP_MESSAGE               #language en-US "Popup message"
 ```
-Let's fill it dynamically with the `HiiSetString`:
+用 `HiiSetString` 動態填入字串內容。
 ```cpp
   UINTN Size = 300;
   EFI_STRING ValueStr = AllocateZeroPool(Size);
@@ -199,7 +199,7 @@ Let's fill it dynamically with the `HiiSetString`:
   FreePool(PopupStr);
 ```
 
-All the arguments are in place, so we can call the `CreatePopup` function:
+引數都準備好了，可以呼叫 `CreatePopup`。
 ```cpp
   EFI_HII_POPUP_SELECTION UserSelection;
   Status = HiiPopup->CreatePopup(HiiPopup,
@@ -211,7 +211,7 @@ All the arguments are in place, so we can call the `CreatePopup` function:
                                 );
 ```
 
-Here is a complete code for the `HIIPopupCallbackInfo`:
+以下是 `HIIPopupCallbackInfo` 的完整程式碼。
 ```cpp
 VOID HIIPopupCallbackInfo(EFI_BROWSER_ACTION Action, EFI_QUESTION_ID QuestionId, UINT8 Type, EFI_IFR_TYPE_VALUE* Value)
 {
@@ -249,36 +249,36 @@ VOID HIIPopupCallbackInfo(EFI_BROWSER_ACTION Action, EFI_QUESTION_ID QuestionId,
 }
 ```
 
-Here we've used `EfiHiiPopupStyleInfo`/`EfiHiiPopupTypeOk` arguments to style our popup.
+這裡用 `EfiHiiPopupStyleInfo` 和 `EfiHiiPopupTypeOk` 設定彈出視窗的樣式和類型。
 
-As you remember the first callback call that is executed in our case was:
+還記得這個例子中第一次執行的回呼嗎？
 ```
 Callback: Action=EFI_BROWSER_ACTION_FORM_OPEN, QuestionId=0x5555, Type=EFI_IFR_TYPE_BOOLEAN, Value=0
 ```
-Here is how it looks now in a form of a popup message. As you can see it is printed by the browser before even drawing our form:
+改用彈出視窗後，訊息顯示如下。可以看到，Form Browser 在繪製表單之前就已經顯示了這則訊息。
 
 ![popup1](popup1.png?raw=true "popup1")
 
-There is not much different in style between the `EfiHiiPopupStyleInfo`/`EfiHiiPopupStyleWarning`/`EfiHiiPopupStyleError`. This just changes the popup header.
+`EfiHiiPopupStyleInfo`、`EfiHiiPopupStyleWarning` 和 `EfiHiiPopupStyleError` 的外觀差異不大，只有視窗標題會改變。
 
-For example here is the same popup with a style `EfiHiiPopupStyleWarning`:
+例如，同一個彈出視窗採用 `EfiHiiPopupStyleWarning` 樣式時如下。
 
 ![popup2](popup2.png?raw=true "popup2")
 
-And with the style `EfiHiiPopupStyleError`:
+改用 `EfiHiiPopupStyleError` 樣式時如下。
 
 ![popup3](popup3.png?raw=true "popup3")
 
-Changing the popup type between the `EfiHiiPopupTypeOk`/`EfiHiiPopupTypeOkCancel`/`EfiHiiPopupTypeYesNo`/`EfiHiiPopupTypeYesNoCancel` modifies the user selection options in the bottom of the window. For example here is how `EfiHiiPopupTypeOkCancel` look like:
+切換 `EfiHiiPopupTypeOk`、`EfiHiiPopupTypeOkCancel`、`EfiHiiPopupTypeYesNo` 和 `EfiHiiPopupTypeYesNoCancel` 這四種類型，會改變視窗底部可供使用者選擇的選項。例如 `EfiHiiPopupTypeOkCancel` 顯示如下。
 
 ![popup4](popup4.png?raw=true "popup4")
 
-I hope you can imagine how `EfiHiiPopupTypeYesNo`/`EfiHiiPopupTypeYesNoCancel` look like. In case you need to check what the option user pressed, you just check the return argument `EFI_HII_POPUP_SELECTION UserSelection`.
+你應該也能想像 `EfiHiiPopupTypeYesNo` 和 `EfiHiiPopupTypeYesNoCancel` 的樣子。要知道使用者選了哪一項，只需檢查輸出參數 `EFI_HII_POPUP_SELECTION UserSelection`。
 
 
-# `CreatePopUp` function from the `UefiLib.h`
+# `CreatePopUp` 函式與 `UefiLib.h`
 
-Before the UEFI specification has introduced the `EFI_HII_POPUP_PROTOCOL.CreatePopup()` function, edk2 had its own out-of-spec function for popup creation defined in the [`UefiLib`](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/UefiLib.h) - `CreatePopUp`:
+在 UEFI 規格引入 `EFI_HII_POPUP_PROTOCOL.CreatePopup()` 函式之前，EDK II 已經在 [`UefiLib`](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/UefiLib.h) 定義了自己的彈出視窗函式 `CreatePopUp`，這個函式不屬於 UEFI 規格。
 
 ```cpp
 /**
@@ -307,13 +307,13 @@ CreatePopUp (
   ...
   )
 ```
-If you are interested in the implementation you can find it [here](https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiLib/Console.c).
+有興趣可以查看[函式實作](https://github.com/tianocore/edk2/blob/master/MdePkg/Library/UefiLib/Console.c)。
 
-So as you can see the function prototype is different. Because of that this function can be usefull in different scenarious. Since the `EFI_HII_POPUP_PROTOCOL.CreatePopup()` function is closely interlinked with the HII infrastructure, you need to have `EFI_STRING_ID` from some `EFI_HII_HANDLE` to call it. It gives you a possibility for multilanguage strings, but makes it hard to use in simple console `UEFI_APPLICATION`s.
+兩個函式的原型不同，適用情境也不同。`EFI_HII_POPUP_PROTOCOL.CreatePopup()` 與 HII 架構緊密整合，呼叫時需要有 `EFI_STRING_ID`，且必須來自某個 `EFI_HII_HANDLE`。這樣可以支援多語系字串，卻也讓簡單的主控台 `UEFI_APPLICATION` 較難使用它。
 
-On the other case this `CreatePopUp` function gives you different control for the popup window. There no user selector options, but you can monitor the exact key that user presses and have more control on the color style of the window.
+`CreatePopUp` 提供另一種控制彈出視窗的方式。它沒有內建的選項，但可以得知使用者實際按了哪個鍵，也能更細緻地控制視窗配色。
 
-For the color style check out the defines form the [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/SimpleTextOut.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/SimpleTextOut.h). There several options for the color:
+色彩的定義見 [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/SimpleTextOut.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/SimpleTextOut.h)。可選的顏色如下。
 ```cpp
 #define EFI_BLACK        0x00
 #define EFI_BLUE         0x01
@@ -333,12 +333,12 @@ For the color style check out the defines form the [https://github.com/tianocore
 #define EFI_YELLOW       0x0E
 #define EFI_WHITE        0x0F
 ```
-You can create different foreground/backgroud color combinations with the:
+可以用以下巨集搭配不同的前景色和背景色。
 ```
 #define EFI_TEXT_ATTR(Foreground, Background)  ((Foreground) | ((Background) << 4))
 ```
 
-If you don't want to use the `EFI_TEXT_ATTR` macro, for some reason there are also separate defines for the background color:
+若不想使用 `EFI_TEXT_ATTR` 巨集，也有單獨定義的背景色常數。
 ```cpp
 #define EFI_BACKGROUND_BLACK     0x00
 #define EFI_BACKGROUND_BLUE      0x10
@@ -350,11 +350,11 @@ If you don't want to use the `EFI_TEXT_ATTR` macro, for some reason there are al
 #define EFI_BACKGROUND_LIGHTGRAY 0x70
 ```
 
-So you can use `(EFI_WHITE | EFI_BACKGROUND_BLACK)` or `EFI_TEXT_ATTR(EFI_WHITE, EFI_BLACK)` and get the same result. `EFI_TEXT_ATTR` macro is not widely used in the edk2 code, I guess that can be connected to the fact that is not easy to remember where is foreground, and where is backgroud in the text like `EFI_TEXT_ATTR(EFI_WHITE, EFI_BLACK)`.
+使用 `(EFI_WHITE | EFI_BACKGROUND_BLACK)` 或 `EFI_TEXT_ATTR(EFI_WHITE, EFI_BLACK)` 可以得到相同結果。EDK II 程式碼中較少使用 `EFI_TEXT_ATTR` 巨集。我猜可能是因為看到 `EFI_TEXT_ATTR(EFI_WHITE, EFI_BLACK)` 這種寫法時，很難記住哪個引數是前景色、哪個是背景色。
 
-Anyway, let's try to use `CreatePopUp` function. Couple of notices:
+接著試用 `CreatePopUp` 函式。有兩點要注意。
 
-- The function returns not when user presses ENTER, but when he presses any key. So if you want to react only to the ENTER key, you need to check returned value of the `EFI_INPUT_KEY` argument similar to this:
+- 使用者按下任意鍵，函式就會返回。如果只想回應 Enter 鍵，就要檢查 `EFI_INPUT_KEY` 引數傳回的值，做法如下。
 ```cpp
   EFI_INPUT_KEY Key;
   ...
@@ -362,9 +362,9 @@ Anyway, let's try to use `CreatePopUp` function. Couple of notices:
     CreatePopUp(..., &Key, ...);
   } while (Key.UnicodeChar != CHAR_CARRIAGE_RETURN);
 ```
-- The function doesn't display correctly multiline strings with `\n` symbol inside. If you want a multiline popup message, you need to pass each string one by one ending with `NULL`.
+- 函式無法正確顯示含有 `\n` 的多行字串。若要顯示多行訊息，請將每一行分別當作引數傳入，最後以 `NULL` 結尾。
 
-With that in mind let's write a function `PopupCallbackInfo` that uses `CreatePopUp` call:
+依照這兩點來寫 `PopupCallbackInfo` 函式，並在其中呼叫 `CreatePopUp`。
 ```cpp
 VOID PopupCallbackInfo(EFI_BROWSER_ACTION Action, EFI_QUESTION_ID QuestionId, UINT8 Type, EFI_IFR_TYPE_VALUE* Value)
 {
@@ -392,25 +392,25 @@ VOID PopupCallbackInfo(EFI_BROWSER_ACTION Action, EFI_QUESTION_ID QuestionId, UI
   FreePool(ValStr);
 }
 ```
-This is how a popup would look like in this case:
+這次的彈出視窗如下。
 
 ![popup5](popup5.png?raw=true "popup5")
 
-You can compare the style of this popup with the window from the `EFI_HII_POPUP_PROTOCOL.CreatePopup()`.
+可以和 `EFI_HII_POPUP_PROTOCOL.CreatePopup()` 建立的視窗比較一下外觀。
 
-With the `CreatePopUp` you can get wild with color. Here is window styled with the `EFI_TEXT_ATTR(EFI_RED, EFI_BLACK)`
+使用 `CreatePopUp` 可以自由搭配色彩。以下是採用 `EFI_TEXT_ATTR(EFI_RED, EFI_BLACK)` 的視窗。
 
 ![popup6](popup6.png?raw=true "popup6")
 
-# Using popups in console applications.
+# 在主控台應用程式中使用彈出視窗
 
-If you really want to, you can use popups in console applications. Just be aware, that you need to clear the console yourself after each call, because on the other case the popup will be left on the screen even when you've exited the popup window.
+主控台應用程式也能使用彈出視窗。要注意的是，每次呼叫後都必須自行清除畫面，否則即使關閉視窗，畫面上仍會留著視窗內容。
 
-Here is an example when application has issued two popup messages. The first one was created with the `EFI_HII_POPUP_PROTOCOL.CreatePopup()`, and the second one with the `CreatePopUp` call. As you can see they've overlayered each other, and the screen wasn't cleared even after the application has finished its execution.
+以下範例中，應用程式先後顯示兩則彈出訊息。第一則使用 `EFI_HII_POPUP_PROTOCOL.CreatePopup()`，第二則呼叫 `CreatePopUp`。兩個視窗互相重疊，即使應用程式執行完畢，畫面仍未清除。
 
 ![popup7](popup7.png?raw=true "popup7")
 
-To clear the screen in such cases you can use:
+這種情況下可以用以下方式清除畫面。
 ```cpp
 gST->ConOut->ClearScreen(gST->ConOut);
 ```

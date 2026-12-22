@@ -1,6 +1,6 @@
-The `ExportConfig` function dumps configuration for the entirety of the current HII database. We've prettified that output, but it is still cumbersome to use it if we just want to check a single configuration value.
+`ExportConfig` 函式會列出整個 HII Database 目前的設定。即使整理過輸出格式，只想查一個設定值時仍然很不方便。
 
-For this task we can utilize the `EFI_HII_CONFIG_ROUTING_PROTOCOL.ExtractConfig()` function:
+這時可以使用 `EFI_HII_CONFIG_ROUTING_PROTOCOL.ExtractConfig()` 函式。
 ```
 EFI_HII_CONFIG_ROUTING_PROTOCOL.ExtractConfig()
 
@@ -30,12 +30,12 @@ Description:
 This function allows the caller to request the current configuration for one or more named elements from one or more drivers. The resulting string is in the standard HII configuration string format.
 ```
 
-Our goal in this lesson is to add 3 methods to get a configuration setting:
-- by providing a full config request string
-- by providing config header values (GUID/NAME/PATH) in a readable format to get all settings for the corresponding storage
-- by providing config header values (GUID/NAME/PATH) in a readable format and OFFSET and WIDTH data to get some individual setting from the corresponding storage
+這一課要新增 3 種取得設定的方式。
+- 提供完整的設定請求字串。
+- 以易讀格式提供設定標頭的 GUID、NAME、PATH，取得對應儲存區的所有設定。
+- 除了以易讀格式提供 GUID、NAME、PATH，再指定 OFFSET 和 WIDTH，取得對應儲存區的個別設定。
 
-So our help message in this lesson would be updated to this:
+這一課的說明訊息會更新如下。
 ```cpp
 VOID Usage()
 {
@@ -49,7 +49,7 @@ VOID Usage()
 
 # `HIIConfig.efi extract <ConfigStr>`
 
-Let's stars with the `HIIConfig.efi extract <ConfigStr>` handler. It can be implemented like this:
+先來寫 `HIIConfig.efi extract <ConfigStr>` 的處理程式。
 ```cpp
 EFI_STRING Request;
 EFI_STRING Progress;
@@ -84,13 +84,13 @@ if (!StrCmp(Argv[1], L"dump")) {
 }
 ```
 
-The `ExtractConfig` function parses incoming request string sequentially, that is why there is a real possibility, that only the part of the string would be parsed. This is why we need to check the `Progress` data after the call. If some part of string wouldn't be parsed, this part would be returned in the `Progress`.
+`ExtractConfig` 會依序解析傳入的請求字串，可能只解析了其中一部分。因此呼叫後要檢查 `Progress`。若字串有未解析的部分，`Progress` 就會指出相應的位置。
 
-The result is encoded in the configuration string, so we first print it as a long string via our `PrintLongString` function and then parse the output via our `PrintConfigString` function.
+結果會編碼成設定字串。先用 `PrintLongString` 印出長字串，再用 `PrintConfigString` 解析輸出。
 
-In the end we need to free `Result` string as it was allocated on heap by the `ExtractConfig` call. We don't need to free the `Progress` string as it is just a pointer to the data in the `Result` string.
+最後要釋放 `Result` 字串，因為它是 `ExtractConfig` 在 Heap 上配置的。`Progress` 指向原本的請求字串，無須另行釋放。
 
-For the test let's constuct a requst string from the data in the output of the `dump` command. If you remember at the beginning it displays `MainFormState` configuration:
+測試時，先從 `dump` 指令的輸出擷取資料，組成請求字串。還記得開頭顯示的是 `MainFormState` 設定嗎？
 ```
 FS0:\> HIIConfig.efi dump
 Full configuration for the HII Database (Size = 42018):
@@ -121,7 +121,7 @@ OFFSET=0020  WIDTH=0004  VALUE=00000000
 <...>
 ```
 
-So let's use the data from the output to construct our request string:
+用這段輸出組成以下請求字串。
 ```
 FS0:\> HIIConfig.efi extract GUID=1cc53572800cab4c87ac3b084a6304b1&NAME=004d00610069006e0046006f0072006d00530074006100740065&PATH=01041400dfc5dcd907405e4390988970935504b27fff0400
 
@@ -152,20 +152,20 @@ OFFSET=0020  WIDTH=0004  VALUE=00000000
 00 00 00 00                                      | ....
 ```
 
-Here you can see that the `MainFormState` output is the same that was in the case of a `dump` command, but now the output string contains ONLY the `MainFormState` output.
+可以看到，`MainFormState` 的內容和使用 `dump` 指令時相同，這次的結果字串只包含 `MainFormState`。
 
-Before diving into the various configuration requests let's add more methods to call our program that would simplify our life.
+在深入探討各種設定請求之前，先為程式增加幾種更方便的呼叫方式。
 
 # `HIIConfig.efi extract <Guid> <Name> <Path>`
 
-Usually you know `Guid`/`Name`/`DevicePath` values in their standard format, and it is not easy to convert them to their respective configuration string format. So let's write a code that would do it programmatically.
+我們通常知道的是標準格式的 `Guid`、`Name` 和 `DevicePath`，要手動轉成各自對應的設定字串格式並不容易。讓程式來做這件事吧。
 
-This would allow us to call our program with something like this:
+這樣就能用類似下列的方式呼叫程式。
 ```
 FS0:\> HIIConfig.efi extract 7235C51C-0C80-4CAB-87AC-3B084A6304B1 MainFormState VenHw(D9DCC5DF-4007-435E-9098-8970935504B2)
 ```
 
-Let's update our application to support such call. Here I've marked places that were updated:
+更新應用程式以支援這種呼叫方式。以下已標出修改處。
 ```cpp
 EFI_STRING Request;
 EFI_STRING Progress;
@@ -210,7 +210,7 @@ if (!StrCmp(Argv[1], L"dump")) {
 }
 ```
 
-Here we use the custom `CreateCfgHeader` function to create `GUID=<Guid>&NAME=<Name>&PATH=<DevicePath>` request. To do it our function would utilize `HiiConstructConfigHdr` function from the `HiiLib` [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Library/UefiHiiLib/HiiLib.c](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Library/UefiHiiLib/HiiLib.c):
+這裡用自訂的 `CreateCfgHeader` 函式建立 `GUID=<Guid>&NAME=<Name>&PATH=<DevicePath>` 請求。它會呼叫 `HiiConstructConfigHdr` 函式，實作見 `HiiLib` 的 [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Library/UefiHiiLib/HiiLib.c](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Library/UefiHiiLib/HiiLib.c)。
 ```cpp
 /**
   Allocates and returns a Null-terminated Unicode <ConfigHdr> string using routing
@@ -244,12 +244,12 @@ HiiConstructConfigHdr (
   )
 ```
 
-As we would use HII library, don't forget to add `HiiLib` to the `[LibraryClasses]` in the `UefiLessonsPkg/HIIConfig/HIIConfig.inf` file and add the `#include <Library/HiiLib.h>` statement to the `UefiLessonsPkg/HIIConfig/HIIConfig.c` file.
+因為要使用 HII Library，記得將 `HiiLib` 加入 `[LibraryClasses]` 區段（`UefiLessonsPkg/HIIConfig/HIIConfig.inf`），並將 `#include <Library/HiiLib.h>` 加入 `UefiLessonsPkg/HIIConfig/HIIConfig.c`。
 
-To call the `HiiConstructConfigHdr` function we need to have 3 parameters: GUID, Name and a DriverHandle. Here is how we get them:
-- to get `Guid` we can utilize `StrToGuid` converter function,
-- we can get `Name` as-is from the `Argv`,
-- to get `DriverHandle` we construct `EFI_DEVICE_PATH_PROTOCOL` structure from the argumat via the `ConvertTextToDevicePath` function and than use this device path in the `LocateDevicePath` boot service:
+呼叫 `HiiConstructConfigHdr` 需要 GUID、Name 和 DriverHandle 三個參數。取得方式如下。
+- 要取得 `Guid`，可以使用 `StrToGuid` 轉換函式。
+- `Name` 可以直接從 `Argv` 取得。
+- 要取得 `DriverHandle`，先建立 `EFI_DEVICE_PATH_PROTOCOL` 結構，做法是將引數傳給 `ConvertTextToDevicePath` 函式，再以這個 Device Path 呼叫 Boot Services 的 `LocateDevicePath`。
 ```
 EFI_BOOT_SERVICES.LocateDevicePath()
 
@@ -277,7 +277,7 @@ Description:
 The LocateDevicePath() function locates all devices on DevicePath that support Protocol and returns the handle to the device that is closest to DevicePath. DevicePath is advanced over the device path nodes that were matched.
 ```
 
-The complete code for the `CreateCfgHeader` looks like this:
+`CreateCfgHeader` 的完整程式碼如下。
 ```cpp
 EFI_STATUS CreateCfgHeader(EFI_STRING GuidStr, EFI_STRING NameStr, EFI_STRING DevicePathStr, EFI_STRING* Request)
 {
@@ -307,7 +307,7 @@ EFI_STATUS CreateCfgHeader(EFI_STRING GuidStr, EFI_STRING NameStr, EFI_STRING De
 }
 ```
 
-Build and test the new command:
+建置並測試新指令。
 ```
 FS0:\> HIIConfig.efi extract 7235C51C-0C80-4CAB-87AC-3B084A6304B1 MainFormState VenHw(D9DCC5DF-4007-435E-9098-8970935504B2)
 
@@ -339,11 +339,11 @@ OFFSET=0020  WIDTH=0004  VALUE=00000000
 00 00 00 00                                      | ....
 ```
 
-The output is the same as before, so our code works correctly.
+輸出和之前相同，表示程式運作正常。
 
 # `HIIConfig.efi extract <Guid> <Name> <Path> <Offset> <Width>`
 
-It is possible to limit the configuration response to specific part of the storage if you supply `...&OFFSET=<Offset>&WIDTH=<Width>` in the request. For example:
+在請求中加上 `...&OFFSET=<Offset>&WIDTH=<Width>`，就能把回應範圍限縮到儲存區的特定部分。例如下列請求。
 ```
 FS0:\> HIIConfig.efi extract GUID=1cc53572800cab4c87ac3b084a6304b1&NAME=004d00610069006e0046006f0072006d00530074006100740065&PATH=01041400dfc5dcd907405e4390988970935504b27fff0400&OFFSET=0000&WIDTH=0020
 Response: GUID=1cc53572800cab4c87ac3b084a6304b1&NAME=004d00610069006e0046006f0072006d00530074006100740065&PATH=01041400dfc5dcd907405e4390988970935504b27fff0400&OFFSET=0000&WIDTH=0020&VALUE=00000000000000000000000000000000000000000000007400650073006e0055
@@ -357,22 +357,22 @@ OFFSET=0000  WIDTH=0020  VALUE=0000000000000000000000000000000000000000000000740
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  | ................
 ```
 
-Once again it is kinda hard to create configuration string if you know Guid/Name/DevicePath in their usual format. So let's create one more `extract` command call option in our program:
+同樣地，從一般格式的 Guid、Name、DevicePath 手動組成設定字串有點麻煩。我們再為 `extract` 指令增加一種呼叫方式。
 ```
 HIIConfig.efi extract <Guid> <Name> <Path> <Offset> <Width>
 ```
 
-To simplify things we wouldn't perform any processing on the `<Offset>` and `<Width>` arguments, so you need to provide them exactly as they would go to the request. So to mimic request above you should write arguments like this:
+為了簡化程式，這裡直接將 `<Offset>` 和 `<Width>` 引數放入請求，不做任何轉換。要重現上面的請求，引數就要這樣寫。
 ```
 HIIConfig.efi extract 7235C51C-0C80-4CAB-87AC-3B084A6304B1 MainFormState VenHw(D9DCC5DF-4007-435E-9098-8970935504B2) 0000 0020
 ```
-But in case of the UEFI configuration language the leading zeros are not mandatory, so you can use something like this:
+UEFI Configuration Language 允許省略前導零，所以也可以這樣寫。
 ```
 HIIConfig.efi extract 7235C51C-0C80-4CAB-87AC-3B084A6304B1 MainFormState VenHw(D9DCC5DF-4007-435E-9098-8970935504B2) 0 20
 ```
-In other way you should provide `<Offset>` and `<Width>` arguments in hex without leading `0x` letters.
+換句話說，`<Offset>` 和 `<Width>` 要用十六進位表示，前面不要加上 `0x`。
 
-To handle our new command we update our code like this:
+更新程式碼以處理新指令。
 ```cpp
 EFI_STRING Request;
 EFI_STRING Progress;
@@ -426,7 +426,7 @@ if (!StrCmp(Argv[1], L"dump")) {
 }
 ```
 
-Let's build our application and test new functionality:
+建置應用程式並測試新功能。
 ```
 FS0:\> HIIConfig.efi extract 7235C51C-0C80-4CAB-87AC-3B084A6304B1 MainFormState VenHw(D9DCC5DF-4007-435E-9098-8970935504B2) 0 20
 
@@ -442,5 +442,5 @@ OFFSET=0  WIDTH=20  VALUE=000000000000000000000000000000000000000000000074006500
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  | ................
 ```
 
-As you see everything works exactly as with the manual configuration string.
+結果與手動提供設定字串時完全相同。
 

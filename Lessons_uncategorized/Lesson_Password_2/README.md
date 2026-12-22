@@ -1,6 +1,6 @@
-In the last lesson we've investigated the VFR `password` element and developed a code that was saving the password value as a plain text in the `varstore` storage. But in reality you shouldn't store passwords as it is in your storage! This is a security vulnerability. Instead you should at least store a hash value of the password. So even if the database is compromised, the attacker can't reverse the original password value.
+上一課研究了 VFR 的 `password` 元素，並將密碼以明文存入 `varstore`。實際產品千萬不要這樣儲存密碼，這會造成安全漏洞！至少應儲存密碼的雜湊值，讓取得資料庫的人無法直接讀出原始密碼。
 
-Here is a simple example. If our form has only the `password element` it wouldn't be present in the `HIIConfig dump` output. But when I've added a `checkbox` element to the form, the `HIIConfig dump` printed all the values inside the `varstorage` including the current value for the password field:
+舉個簡單的例子。表單只有 `password element` 時，不會出現在 `HIIConfig dump` 的輸出中。但我在表單加入 `checkbox` 元素後，`HIIConfig dump` 就印出了 `varstore` 中的所有值，包括密碼欄位目前的值。
 ```
 GUID=3cd7f2e79a69064692b6a35e4927c4d4 (E7F2D73C-699A-4606-92B6-A35E4927C4D4)
 NAME=0046006f0072006d0044006100740061 (FormData)
@@ -24,17 +24,17 @@ OFFSET=0012  WIDTH=0001  VALUE=01
 01                                               | .
 ```
 
-This is clearly no good! This is a potential loophole for the attaker to get our password. Not sure if this is a vulnerability in the edk2 code, but at least we can protect the initial password by storing it not as a simple string, but as something like SHA512 hash value of the password string.
+這顯然有問題，密碼可能因此外洩。我不確定這是否屬於 EDK II 程式碼的漏洞，但至少可以改存密碼字串的 SHA-512 雜湊值，避免直接儲存原始密碼。
 
-Let's investigate how we can do this.
+來看看如何實作。
 
-For the hash calculation UEFI specification defines the `EFI_HASH2_PROTOCOL` protocol. Before diving into its specification, let's understand how to get it.
+UEFI 規格為雜湊計算定義了 `EFI_HASH2_PROTOCOL`。深入了解規格之前，先看如何取得它。
 
-This protocol is not supposed to be acquired via the usual `LocateProtocol` routine. It is supposed to be acquired via the standard EFI service binding scheme. To get the `EFI_HASH2_PROTOCOL` you need to call `CreateChild()` on the `EFI_HASH2_SERVICE_BINDING_PROTOCOL` and perform `HandleProtocol()` on the returned handle. To clear the resources on driver unload we need to call the `DestroyChild` respectively.
+這個 Protocol 要透過標準的 EFI Service Binding 機制取得，不能直接沿用一般的 `LocateProtocol` 流程。要取得 `EFI_HASH2_PROTOCOL`，先呼叫 `CreateChild()`（由 `EFI_HASH2_SERVICE_BINDING_PROTOCOL` 提供），再對傳回的 Handle 呼叫 `HandleProtocol()`。卸載 Driver 時，則要呼叫 `DestroyChild` 釋放資源。
 
-With the service binding scheme multiple drivers can use the hashing services. Or even one driver can have multiple simultaneous non-overlapping hash operations.
+透過 Service Binding，多個 Driver 可以使用雜湊服務。單一 Driver 也能同時執行多個互不干擾的雜湊運算。
 
-So let's try to get the `EFI_HASH2_PROTOCOL` protocol:
+試著取得 `EFI_HASH2_PROTOCOL`。
 ```cpp
 <...>
 
@@ -98,7 +98,7 @@ PasswordFormWithHashEntryPoint (
 }
 ```
 
-Don't forget to add the necessary protocols to the INF file:
+記得在 INF 檔加入所需的 Protocol。
 ```
 [Protocols]
   ...
@@ -106,7 +106,7 @@ Don't forget to add the necessary protocols to the INF file:
   gEfiHash2ProtocolGuid
 ```
 
-Now to the actual `EFI_HASH2_PROTOCOL` itself:
+接著看 `EFI_HASH2_PROTOCOL` 本身。
 ```
 EFI_HASH2_PROTOCOL
 
@@ -132,11 +132,11 @@ HashUpdate   Continues a hash in progress by supplying the first or next sequent
 HashFinal    Finalizes a hash in progress by padding as required by algorithm and returning the hash output.
 ```
 
-In the edk2 this protocol is defined in the header [MdePkg/Include/Protocol/Hash2.h](file https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/Hash2.h).
+EDK II 將這個 Protocol 定義在標頭檔 [MdePkg/Include/Protocol/Hash2.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/Hash2.h)。
 
-In our simple case we would use the `EFI_HASH2_HASH Hash` function.
+這個簡單的範例會使用 `EFI_HASH2_HASH Hash` 函式。
 
-If you want to know about the `HashInit`/`HashUpdate`/`HashFinal` functions, I think it is better to illustrate their work on a simple example. The 3 cases below would give you identical hash results:
+想了解 `HashInit`、`HashUpdate` 和 `HashFinal` 的運作方式，可以看一個簡單的例子。以下三種寫法會得到完全相同的雜湊值。
 ```
 Hash("ABCDEF") | HashInit()           | HashInit ()
                | HashUpdate("ABCDEF") | HashUpdate ("ABC")
@@ -144,9 +144,9 @@ Hash("ABCDEF") | HashInit()           | HashInit ()
                |                      | HashUpdate ("F")
                |                      | HashFinal ()
 ```
-I hope this is pretty self-explanatory.
+對照這三種寫法，應該就能看出各函式的用途。
 
-Now let's see the specification for the `EFI_HASH2_HASH Hash` function that we would use:
+現在看看本課要使用的 `EFI_HASH2_HASH Hash` 函式規格。
 ```
 EFI_HASH2_PROTOCOL.Hash()
 
@@ -178,7 +178,7 @@ Description:
 This function creates the hash of specified single block message text based on the specified algorithm HashAlgorithm and copies the result to the caller-provided buffer Hash. The resulting hash cannot be extended. All padding required by HashAlgorithm is added by the implementation.
 ```
 
-The possible hash algorithms and their respected GUIDs are present below:
+以下列出可用的雜湊演算法及其對應的 GUID。
 ```
 SHA-1:  EFI_HASH_ALGORITHM_SHA1_GUID
 SHA224: EFI_HASH_ALGORITHM_SHA224_GUID
@@ -188,9 +188,9 @@ SHA512: EFI_HASH_ALGORITHM_SHA512_GUID
 MD5:    EFI_HASH_ALGORTIHM_MD5_GUID
 ```
 
-We would use the `EFI_HASH_ALGORITHM_SHA512_GUID` as the strongest of the above in our hash calculation.
+本例選用上述演算法中的 `EFI_HASH_ALGORITHM_SHA512_GUID` 計算雜湊值。
 
-The `EFI_HASH2_PROTOCOL.Hash()` returns its output in the `EFI_HASH2_OUTPUT *Hash` argument. The `EFI_HASH2_OUTPUT` type is a `enum` defined like this:
+`EFI_HASH2_PROTOCOL.Hash()` 透過 `EFI_HASH2_OUTPUT *Hash` 引數傳回結果。`EFI_HASH2_OUTPUT` 是一個 `union`，定義如下。
 ```cpp
 typedef UINT8 EFI_MD5_HASH2[16];
 typedef UINT8 EFI_SHA1_HASH2[20];
@@ -209,7 +209,7 @@ typedef union {
 } EFI_HASH2_OUTPUT;
 ```
 
-In our form storage we need to create appropriate field to store the password hash. Since we need to know the size of the storage at compile time and our hash algorithm is fixed, instead of using the protocol `EFI_HASH2_GET_HASH_SIZE GetHashSize` we would just define it as a static number. From the description above you can see that the size of the SHA512 hash is 64:
+表單儲存區需要一個大小合適的欄位來保存密碼雜湊值。因為編譯時就要知道儲存區大小，而且演算法已固定，所以我們直接定義常數，不必呼叫 Protocol 的 `EFI_HASH2_GET_HASH_SIZE GetHashSize`。從上面的說明可知，SHA-512 雜湊值的長度為 64 個位元組。
 ```
 #define HASHED_PASSWORD_SIZE   64
 
@@ -220,9 +220,9 @@ typedef struct {
 #pragma pack()
 ```
 
-Here you can also observe that now `Password` field is not even a `CHAR16` string, but a `UINT8 []`.
+可以看到，`Password` 欄位也從 `CHAR16` 字串改成了 `UINT8 []`。
 
-Now we are ready to create a `ComputeStringHash` function that would calculate a hash from the `EFI_STRING`:
+現在可以建立 `ComputeStringHash` 函式，計算 `EFI_STRING` 的雜湊值。
 ```cpp
 EFI_STATUS ComputeStringHash(EFI_STRING Password, UINT8* HashedPassword)
 {
@@ -241,7 +241,7 @@ EFI_STATUS ComputeStringHash(EFI_STRING Password, UINT8* HashedPassword)
 }
 ```
 
-With it we can update our `HandlePasswordInput` function to store hashes instead of plain passwords:
+利用這個函式更新 `HandlePasswordInput`，改為儲存雜湊值，避免保存明文密碼。
 ```cpp
 EFI_STATUS HandlePasswordInput(EFI_STRING Password)
 {
@@ -289,40 +289,40 @@ EFI_STATUS HandlePasswordInput(EFI_STRING Password)
 }
 ```
 
-Now we are ready to build and test our driver.
+現在可以建置並測試 Driver。
 
-Unfortunately the driver would fail on load:
+可惜，載入 Driver 時會失敗。
 ```
 FS0:\> load PasswordFormWithHash.efi
 Error! Can't locate gEfiHash2ServiceBindingProtocolGuid: Not Found
 Image 'FS0:\PasswordFormWithHash.efi' error in StartImage: Not Found
 ```
 
-As you can see there is no `EFI_HASH2_SERVICE_BINDING_PROTOCOL` in the default OVMF build. So let's try to fix it.
+本例使用的預設 OVMF 映像檔沒有 `EFI_HASH2_SERVICE_BINDING_PROTOCOL`。接著來解決這個問題。
 
-The `EFI_HASH2_SERVICE_BINDING_PROTOCOL` is produced by the [Hash2DxeCrypto](https://github.com/tianocore/edk2/tree/master/SecurityPkg/Hash2DxeCrypto).
+`EFI_HASH2_SERVICE_BINDING_PROTOCOL` 由 [Hash2DxeCrypto](https://github.com/tianocore/edk2/tree/master/SecurityPkg/Hash2DxeCrypto) 提供。
 
-Since its module type `UEFI_DRIVER` we can just build it:
+由於它的 Module Type 是 `UEFI_DRIVER`，可以直接建置。
 ```
 build --platform=SecurityPkg/SecurityPkg.dsc --module=SecurityPkg/Hash2DxeCrypto/Hash2DxeCrypto.inf --arch=X64 --buildtarget=RELEASE --tagname=GCC5
 cp Build/SecurityPkg/RELEASE_GCC5/X64/SecurityPkg/Hash2DxeCrypto/Hash2DxeCrypto/OUTPUT/Hash2DxeCrypto.efi ~/disk
 ```
 
-and load in shell:
+接著在 Shell 載入。
 ```
 FS0:\> load Hash2DxeCrypto.efi
 Image 'FS0:\Hash2DxeCrypto.efi' loaded at 640D000 - Success
 ```
 
-Now our driver `PasswordFormWithHash` can load without any problems
+現在就能順利載入 `PasswordFormWithHash` 這個 Driver。
 ```
 FS0:\> load PasswordFormWithHash.efi
 Image 'FS0:\PasswordFormWithHash.efi' loaded at 63D8000 - Success
 ```
 
-You can test that the form works with the password element the same as before.
+可以測試表單的密碼元素，確認操作方式和之前相同。
 
-The difference is not visible to the user, but now if we repeat the exploit presented at the start of this lesson, this is what we would get:
+使用者看不出差異，但重做本課開頭的測試，會得到以下結果。
 ```
 GUID=3cd7f2e79a69064692b6a35e4927c4d4 (E7F2D73C-699A-4606-92B6-A35E4927C4D4)
 NAME=0046006f0072006d0044006100740061 (FormData)
@@ -349,16 +349,18 @@ OFFSET=0040  WIDTH=0001  VALUE=01
 01                                               | .
 ```
 
-As you can see now the form storage contains not a password itself, but a hash value of the password. This way even if the storage is compromised the potential attaker still wouldn't have the original password value.
+可以看到，現在表單儲存區中只有密碼的雜湊值。即使儲存區外洩，也無法直接從中讀出原始密碼。
+
+> 譯註：本例示範 Hash2 API。單次 SHA-512 仍有離線猜測密碼的風險，不適合作為正式產品的密碼儲存方案。
 
 
-# Compiling `Hash2DxeCrypto` to the OVMF
+# 將 `Hash2DxeCrypto` 編入 OVMF
 
-As you saw earlier by default the OVMF doesn't populate the `EFI_HASH2_SERVICE_BINDING_PROTOCOL`. To get it we needed to manually load the `Hash2DxeCrypto.efi` driver.
+如前所示，本例的 OVMF 預設不提供 `EFI_HASH2_SERVICE_BINDING_PROTOCOL`，必須手動載入 `Hash2DxeCrypto.efi` 這個 Driver。
 
-Alternatively we can include the `Hash2DxeCrypto` to the OVMF build, so it would execute in the DXE stage every time on the machine load.
+另一種做法是把 `Hash2DxeCrypto` 納入 OVMF 建置，讓它每次開機時都在 DXE 階段執行。
 
-For that we need to add it to the DSC (`OvmfPkg/OvmfPkgX64.dsc`):
+先將它加入 DSC（`OvmfPkg/OvmfPkgX64.dsc`）。
 ```
 [Components]
 
@@ -367,7 +369,7 @@ For that we need to add it to the DSC (`OvmfPkg/OvmfPkgX64.dsc`):
 SecurityPkg/Hash2DxeCrypto/Hash2DxeCrypto.inf
 ```
 
-And to the FDF (`OvmfPkg/OvmfPkgX64.fdf`):
+也要加入 FDF（`OvmfPkg/OvmfPkgX64.fdf`）。
 ```
 [FV.DXEFV]
 
@@ -376,18 +378,18 @@ And to the FDF (`OvmfPkg/OvmfPkgX64.fdf`):
 INF SecurityPkg/Hash2DxeCrypto/Hash2DxeCrypto.inf
 ```
 
-And recompile the OVMF image after the changes:
+修改完成後重新編譯 OVMF 映像檔。
 ```
 build --platform=OvmfPkg/OvmfPkgX64.dsc --arch=X64 --buildtarget=RELEASE --tagname=GCC5
 ```
 
-Now you should be able to load our `PasswordFormWithHash` application right after the shell load.
+現在 Shell 一啟動，應該就能直接載入 `PasswordFormWithHash`。
 
-# Alternatives to the `EFI_HASH2_PROTOCOL`
+# `EFI_HASH2_PROTOCOL` 的替代方案
 
-Instead of using the `EFI_HASH2_PROTOCOL` you can just use the hash functions from the `BaseCryptLib` library [https://github.com/tianocore/edk2/blob/master/CryptoPkg/Include/Library/BaseCryptLib.h](https://github.com/tianocore/edk2/blob/master/CryptoPkg/Include/Library/BaseCryptLib.h).
+除了 `EFI_HASH2_PROTOCOL`，也可以直接使用 `BaseCryptLib` 中的雜湊函式，詳見 [https://github.com/tianocore/edk2/blob/master/CryptoPkg/Include/Library/BaseCryptLib.h](https://github.com/tianocore/edk2/blob/master/CryptoPkg/Include/Library/BaseCryptLib.h)。
 
-For example here is a description for the `Sha512HashAll` function:
+例如，以下是 `Sha512HashAll` 函式的說明。
 ```cpp
 /**
   Computes the SHA-512 message digest of a input data buffer.
@@ -416,7 +418,7 @@ Sha512HashAll (
   );
 ```
 
-We can just use it in our calculations simple as this:
+計算時直接這樣呼叫即可。
 ```
 #include <Library/BaseCryptLib.h>
 
@@ -430,8 +432,8 @@ if (!Status) {
 return EFI_SUCCESS;
 ```
 
-The downside of this approach is that this will definitely blow the driver image size. When we use the function from the protocol, in the nutshell we just find some memory address and cast it to a target function. So no actual impementation code of the function is present in our driver.
+缺點是會增加 Driver 映像檔的大小。透過 Protocol 呼叫函式時，Driver 只需取得函式指標，不必包含函式本身的實作。
 
-On the other case when you use the library approach, all the function implementation code would be encoded in our driver at compile-time. This would bloat the image, but will make the driver self-sufficient.
+採用 Library 時，建置過程會將所需的實作連結到 Driver 中。映像檔雖然變大，但 Driver 本身就具備所需功能。
 
-Right now edk2 is in the process of refactoring code to the usage of `EFI_HASH2_PROTOCOL`. Most of the code that you would find now is based on the library approach. But nevertheless a more correct approach is to move towards the protocol solution.
+原文撰寫時，EDK II 正逐步將程式碼改為使用 `EFI_HASH2_PROTOCOL`。當時大部分程式碼仍採用 Library，原作者建議逐步改用 Protocol。

@@ -1,21 +1,21 @@
-Now let's try to dump the configuration settings for the applications that we've created earlier.
+現在試著列出先前寫過的應用程式的設定。
 
 # `HIIFormCheckbox.efi`
 
-Let's take `HIIFormCheckbox.efi` as initial example. This is our minimal HII Form application.
+先從 `HIIFormCheckbox.efi` 開始。這是我們最簡單的 HII 表單應用程式。
 
-Load its driver in UEFI shell:
+在 UEFI Shell 載入它的 Driver。
 ```
 FS0:\> load HIIFormCheckbox.efi
 ```
-And check `HIIConfig.efi dump` output:
+查看 `HIIConfig.efi dump` 的輸出。
 ```
 FS0:\> HIIConfig.efi dump
 <...>
 ```
-It can be a surprise, but the `EFI_HII_CONFIG_ROUTING_PROTOCOL.ExportConfig()` call doesn't return settings for the storage created by the `HIIFormCheckbox.efi` driver. But at the same time it is possible to return this settings via the direct `EFI_HII_CONFIG_ROUTING_PROTOCOL.ExtractConfig()` call. This is the behaviour for storages created with a help of a `efivarstore` helper.
+你可能會感到意外，呼叫 `EFI_HII_CONFIG_ROUTING_PROTOCOL.ExportConfig()` 並不會傳回 `HIIFormCheckbox.efi` 這個 Driver 所建立的儲存區設定，直接呼叫 `EFI_HII_CONFIG_ROUTING_PROTOCOL.ExtractConfig()` 卻可以取得。這是本例所用的 EDK II 版本處理 `efivarstore` 時的行為。
 
-So let's try to construct request for our storage. This is the example from the `UefiLessonsPkg/HIIFormCheckbox/Form.vfr` code:
+試著為這個儲存區組出請求。以下是 `UefiLessonsPkg/HIIFormCheckbox/Form.vfr` 的程式碼片段。
 ```
 #define FORMSET_GUID  {0xef2acc91, 0x7b50, 0x4ab9, {0xab, 0x67, 0x2b, 0x4, 0xf8, 0xbc, 0x13, 0x5e}}
 
@@ -41,7 +41,7 @@ formset
   endform;
 endformset;
 ```
-And here is how we encoded DevicePath in the `UefiLessonsPkg/HIIFormCheckbox/HIIFormCheckbox.c` file:
+在 `UefiLessonsPkg/HIIFormCheckbox/HIIFormCheckbox.c` 中，DevicePath 的編碼方式如下。
 ```
 HII_VENDOR_DEVICE_PATH  mHiiVendorDevicePath = {
   {
@@ -66,12 +66,12 @@ HII_VENDOR_DEVICE_PATH  mHiiVendorDevicePath = {
 };
 ```
 
-Putting all of this together our request would look like this:
+把這些資訊組合起來，就得到以下請求。
 ```
 HIIConfig.efi extract ef2acc91-7b50-4ab9-ab67-2b04f8bc135e CheckboxValue VenHw(ef2acc91-7b50-4ab9-ab67-2b04f8bc135e)
 ```
 
-So let's try to use it:
+實際試試看。
 ```
 FS0:\> HIIConfig.efi extract ef2acc91-7b50-4ab9-ab67-2b04f8bc135e CheckboxValue VenHw(ef2acc91-7b50-4ab9-ab67-2b04f8bc135e)
 
@@ -100,17 +100,17 @@ OFFSET=0000  WIDTH=0001  VALUE=00
 00                                               | .
 ```
 
-The output is broken in 3 groups. The first group corresponds to the current data setting. Currently the UINT8 value for the Checkbox is equal to 0x00.
+輸出分為三組。第一組是目前的設定，Checkbox 的 UINT8 值目前為 0x00。
 
-The next 2 groups describe alternative configurations. These configurations under the `ALTCFG=0000` and `ALTCFG=0001` correspond to defaults:
-- `ALTCFG=0000` - Standard default
-- `ALTCFG=0001` - Manufacturing default
+接下來兩組是替代設定。`ALTCFG=0000` 和 `ALTCFG=0001` 分別對應以下預設值。
+- `ALTCFG=0000` 對應 Standard Default。
+- `ALTCFG=0001` 對應 Manufacturing Default。
 
-We don't have any code for the defaults in our VFR, therefore HII subsystem have returned zero values in them.
+我們沒有在 VFR 中指定預設值，所以 HII 子系統傳回的預設值都是 0。
 
-Now let's try to go to the form browser and manually change the checkbox value.
+現在進入 Form Browser，手動變更 Checkbox 的值。
 
-After that issue the extract call again:
+接著再次執行 extract。
 ```
 FS0:\> HIIConfig.efi extract ef2acc91-7b50-4ab9-ab67-2b04f8bc135e CheckboxValue VenHw(ef2acc91-7b50-4ab9-ab67-2b04f8bc135e)
 
@@ -139,13 +139,13 @@ OFFSET=0000  WIDTH=0001  VALUE=00
 00                                               | .
 ```
 
-You can see how the returned data in the first group (current setting) has changed to the 0x01.
+第一組傳回的資料，也就是目前的設定，已經變成 0x01。
 
 # `HIIFormDataElements.efi`
 
-Now let's try to work with more advanced application: `HIIFormDataElements.efi`.
+接下來試試更進階的應用程式 `HIIFormDataElements.efi`。
 
-It encodes data in a custom `UEFI_VARIABLE_STRUCTURE` (`UefiLessonsPkg/HIIFormDataElements/Data.h`):
+它使用自訂的 `UEFI_VARIABLE_STRUCTURE` 來表示資料（`UefiLessonsPkg/HIIFormDataElements/Data.h`）。
 ```
 #define FORMSET_GUID  {0x531bc507, 0x9191, 0x4fa2, {0x94, 0x46, 0xb8, 0x44, 0xe3, 0x5d, 0xd1, 0x2a}}
 
@@ -164,7 +164,7 @@ typedef struct {
 #pragma pack()
 ```
 
-And the VFR code looks like this (`UefiLessonsPkg/HIIFormDataElements/Form.vfr`):
+VFR 程式碼如下（`UefiLessonsPkg/HIIFormDataElements/Form.vfr`）。
 ```
 formset
   guid     = FORMSET_GUID,
@@ -271,7 +271,7 @@ formset
 endformset;
 ```
 
-DevicePath is also encoded like `VenHw(FORMSET_GUID)` (`UefiLessonsPkg/HIIFormDataElements/HIIFormDataElements.c`):
+DevicePath 同樣編碼為 `VenHw(FORMSET_GUID)`（`UefiLessonsPkg/HIIFormDataElements/HIIFormDataElements.c`）。
 ```cpp
 HII_VENDOR_DEVICE_PATH  mHiiVendorDevicePath = {
   {
@@ -296,12 +296,12 @@ HII_VENDOR_DEVICE_PATH  mHiiVendorDevicePath = {
 };
 ```
 
-Let's try to load the driver to the environment:
+先載入 Driver。
 ```
 FS0:\> load HIIFormDataElements.efi
 ```
 
-And request its HII configuration data:
+接著請求它的 HII 設定資料。
 ```
 FS0:\> HIIConfig.efi extract 531bc507-9191-4fa2-9446-b844e35dd12a FormData VenHw(531bc507-9191-4fa2-9446-b844e35dd12a)
 
@@ -369,9 +369,9 @@ OFFSET=0021  WIDTH=0003  VALUE=0a0b0c
 0C 0B 0A                                         | ...
 ```
 
-Here you can see the current values (by default they are all zeros), and the Standard and Manufacturing defaults. As we've actually filled defaults in the VFR code, you can see different data for the Standard and Manufacturing cases.
+這裡可以看到目前的值（預設全為 0），以及 Standard 和 Manufacturing 兩組預設值。由於我們在 VFR 中實際填入了預設值，這兩組資料有所不同。
 
-You can request individual form elements if you provide offset and width in the request. For example here is how you can get settings for the `string` element:
+在請求中提供位移和寬度，就能查詢個別表單元素。例如要取得 `string` 元素的設定，可以這樣做。
 ```
 FS0:\> HIIConfig.efi extract 531bc507-9191-4fa2-9446-b844e35dd12a FormData VenHw(531bc507-9191-4fa2-9446-b844e35dd12a) 3 14
 Request: GUID=07c51b539191a24f9446b844e35dd12a&NAME=0046006f0072006d0044006100740061&PATH=0104140007c51b539191a24f9446b844e35dd12a7fff0400&OFFSET=3&WIDTH=14
@@ -402,7 +402,7 @@ OFFSET=0003  WIDTH=0014  VALUE=006f0072007000200067006e0069007200740053
 72 00 6F 00                                      | r.o.
 ```
 
-It is not required that `OFFSET...OFFSET+WIDTH` should be on the element boundaries. You can provide any OFFSET/WIDTH combination that defines a range within the storage limits. For example `0 2` would include the `checkbox` and a part of the `numeric` element:
+`OFFSET...OFFSET+WIDTH` 不必對齊元素邊界。只要範圍落在儲存區內，就能任意組合 OFFSET 和 WIDTH。例如 `0 2` 會涵蓋整個 `checkbox` 和一部分的 `numeric`。
 ```
 FS0:\> HIIConfig.efi extract 531bc507-9191-4fa2-9446-b844e35dd12a FormData VenHw(531bc507-9191-4fa2-9446-b844e35dd12a) 0 2
 
@@ -431,7 +431,7 @@ OFFSET=0000  WIDTH=0001  VALUE=00
 00                                               | .
 ```
 
-In such cases `ALTCFG`'s are provided only for the elements that are covered fully by the OFFSET/WIDTH combination. This is why there is `ALTCFG` only for the `checkbox` element, but not for the `numeric` element. If you'll provide `0 3` as OFFSET/WIDTH, both elements would be covered by the range and alternative configurations would be displayed for both of them:
+這時只有完全落在 OFFSET/WIDTH 範圍內的元素才會有 `ALTCFG`。因此輸出的 `ALTCFG` 只包含 `checkbox`，不包含 `numeric`。若改用 `0 3`，範圍就會涵蓋兩個完整元素，也會顯示兩者的替代設定。
 ```
 FS0:\> HIIConfig.efi extract 531bc507-9191-4fa2-9446-b844e35dd12a FormData VenHw(531bc507-9191-4fa2-9446-b844e35dd12a) 0 3
 
@@ -464,7 +464,7 @@ OFFSET=0001  WIDTH=0002  VALUE=0008
 08 00                                            | ..
 ```
 
-And if offset/width doesn't cover any element range, there wouldn't be any `ALTCFG`'s in the output at all:
+若位移和寬度指定的範圍沒有完整涵蓋任何元素，輸出就完全不會有 `ALTCFG`。
 ```
 FS0:\> HIIConfig.efi extract 531bc507-9191-4fa2-9446-b844e35dd12a FormData VenHw(531bc507-9191-4fa2-9446-b844e35dd12a) 12 3
 
@@ -479,7 +479,7 @@ OFFSET=12  WIDTH=3  VALUE=000000
 00 00 00                                         | ...
 ```
 
-Finally if you'll provide OFFSET/WIDTH that cover range outside of the storage limit, you would get an error:
+最後，若 OFFSET/WIDTH 指定的範圍超出儲存區，就會收到錯誤。
 ```
 FS0:\> HIIConfig.efi extract 531bc507-9191-4fa2-9446-b844e35dd12a FormData VenHw(531bc507-9191-4fa2-9446-b844e35dd12a) 21 9
 
@@ -488,5 +488,5 @@ Part of string was unparsed GUID=07c51b539191a24f9446b844e35dd12a&NAME=0046006f0
 Error! ExtractConfig returned Device Error
 ```
 
-You can try to modify form element values via the form browser and look how `extract` response correctly displays the new data.
+試著在 Form Browser 變更表單元素的值，再觀察 `extract` 的回應是否正確顯示新資料。
 

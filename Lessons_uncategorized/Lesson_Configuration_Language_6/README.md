@@ -1,6 +1,6 @@
-Earlier we've investigated how to constuct UEFI configuration request strings to work with individual form elements. There are many things that you must write correctly in such request: GUID/NAME/PATH/OFFSET/WIDTH. Andin case of the last two you need to manually calculate them looking at the underlying variable storage data structure which is very error prone. And all these calculations could become wrong once someone add a new element to the structure. So it is also not very extendable solution.
+先前我們學過如何組成 UEFI 設定請求字串，存取個別表單元素。請求中的 GUID、NAME、PATH、OFFSET、WIDTH 都必須填對。最後兩項還得對照底層變數儲存區的資料結構手動計算，很容易出錯。只要有人在結構中新增元素，原本算好的值就可能失效，擴充起來也不方便。
 
-But luckily UEFI specification offers us a better way to deal with the individual form elements with a help of the `EFI_CONFIG_KEYWORD_HANDLER_PROTOCOL`:
+好在 UEFI 規格提供了 `EFI_CONFIG_KEYWORD_HANDLER_PROTOCOL`，讓我們更容易存取個別表單元素。
 ```
 EFI_CONFIG_KEYWORD_HANDLER_PROTOCOL
 
@@ -29,9 +29,9 @@ Description:
 The EFI_CONFIG_KEYWORD_HANDLER_PROTOCOL allows other components in the platform (e.g. Browser, Manageability Software, etc.) to retrieve and set configuration settings within the system. Keywords are text elements which are associated with a particular configuration option within the platform. These keywords are intended to add semantic meaning to the configuration option they are attached to.
 ```
 
-The idea is that you give meaningfull "keyword" names to your form elements and then work with them by referring to these "keyword" names. Internally `EFI_CONFIG_KEYWORD_HANDLER_PROTOCOL` function will construct appropriate `Extract`/`Route` requests to the form elements.
+做法是替表單元素取個有意義的關鍵字，之後就能用這個關鍵字存取元素。`EFI_CONFIG_KEYWORD_HANDLER_PROTOCOL` 會在內部為表單元素組出相應的 `Extract` 或 `Route` 請求。
 
-Let's look at the `GetData()` protocol function:
+先看這個 Protocol 的 `GetData()` 函式。
 ```
 EFI_KEYWORD_HANDLER_PROTOCOL.GetData()
 
@@ -67,9 +67,9 @@ Description:
 This function accepts a <MultiKeywordRequest> formatted string, finds the underlying keyword owners, creates a <MultiConfigRequest> string from it and forwards it to the EFI_HII_ROUTING_PROTOCOL.ExtractConfig function.
 ```
 
-In this lesson we would write an application `HIIKeyword` that would use that function to allow us to get the data for keywords present in the system.
+這一課要寫一個 `HIIKeyword` 應用程式，透過這個函式取得系統中各個關鍵字對應的資料。
 
-As you saw from the `EFI_KEYWORD_HANDLER_PROTOCOL.GetData()` description above, all the keywords are scoped with namespaces. So to get the appropriate data you need to supply both `namespace` and `keyword`. This is why the call signature for our application would look like this:
+從上面 `EFI_CONFIG_KEYWORD_HANDLER_PROTOCOL.GetData()` 的說明可以看出，每個關鍵字都有所屬的 Namespace。要取得對應資料，必須同時指定 `namespace` 和 `keyword`。因此應用程式的呼叫方式如下。
 ```cpp
 VOID Usage()
 {
@@ -78,9 +78,9 @@ VOID Usage()
 }
 ```
 
-We would be parsing incoming arguments in our application, so it is better to use `ShellCEntryLib` as an entry point.
+應用程式需要解析傳入的引數，適合使用 `ShellCEntryLib` 作為 Entry Point。
 
-Inside main as usual first we request the protocol and then try to parse incoming arguments:
+和往常一樣，在主函式中先取得 Protocol，再解析傳入的引數。
 ```cpp
 INTN
 EFIAPI
@@ -115,13 +115,13 @@ ShellAppMain (
 }
 ```
 
-Don't forget to add necessary include to the `UefiLessonsPkg/HIIKeyword/HIIKeyword.c` file (`#include <Protocol/HiiConfigKeyword.h>`) and add necessary protocol to the `UefiLessonsPkg/HIIKeyword/HIIKeyword.inf`:
+記得在 `UefiLessonsPkg/HIIKeyword/HIIKeyword.c` 加入必要的標頭檔（`#include <Protocol/HiiConfigKeyword.h>`），並在 `UefiLessonsPkg/HIIKeyword/HIIKeyword.inf` 加入所需的 Protocol。
 ```
 [Protocols]
   gEfiConfigKeywordHandlerProtocolGuid
 ```
 
-The handler for the `get` command is very similar to what we've ended up for the `extract` function:
+`get` 指令的處理程式和先前完成的 `extract` 函式很相似。
 ```
 if (!StrCmp(Argv[1], L"get")) {
   if (Argc != 4) {
@@ -167,9 +167,9 @@ if (!StrCmp(Argv[1], L"get")) {
 }
 ```
 
-Couple of things to pay attention to:
-- the function description says that it is possible to use `NULL` in place of a `NameSpaceId` string or `KeywordString`. In this case it would mean `for every` (namespace or keyword). We allow such calls if the user have supplied empty strings in the parmeters
-- sometimes the error is returned in the `UINT32* ProgressErr` parameter. The flags that can be encoded in this variable are defined in file [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/HiiConfigKeyword.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/HiiConfigKeyword.hhttps://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/HiiConfigKeyword.h):
+有幾點要注意。
+- 依函式說明，可以用 `NULL` 取代 `NameSpaceId` 字串或 `KeywordString`，代表 `for every`，也就是所有 Namespace 或所有關鍵字。使用者傳入空字串時，我們就採用這種呼叫方式。
+- 有些錯誤會透過 `UINT32* ProgressErr` 參數傳回。這個變數可用的旗標定義在 [HiiConfigKeyword.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/HiiConfigKeyword.h)。
 ```
 // ***********************************************************
 // Progress Errors
@@ -182,7 +182,7 @@ Couple of things to pay attention to:
 #define KEYWORD_HANDLER_ACCESS_NOT_PERMITTED         0x00000010
 #define KEYWORD_HANDLER_UNDEFINED_PROCESSING_ERROR   0x80000000
 ```
-Therefore we use a custom function to print error by it's code:
+因此我們自訂一個函式，依錯誤碼印出錯誤訊息。
 ```cpp
 EFI_STRING ProgressErrorStr(UINT32 ProgressErr)
 {
@@ -202,7 +202,7 @@ EFI_STRING ProgressErrorStr(UINT32 ProgressErr)
   }
 }
 ```
-- to print the response string we use the same `PrintLongString` that we've used in our `HIIConfig` application. `PrintConfigString` and all its helper functions are also the same except the `PrintConfigSubString` helper. We add one more key handler to this function `NAMESPACE=`. This handler is similar to the one for the `GUID=` key in `extract` case. We just print the value as-is, but prepend it with a new string, as a namespace key signifies new data block:
+- 印出回應字串時沿用 `PrintLongString`，也就是 `HIIConfig` 應用程式裡的函式。`PrintConfigString` 和它的輔助函式也都沿用，只有 `PrintConfigSubString` 需要新增處理 `NAMESPACE=` 的邏輯。做法類似處理 `GUID=` 時的方式（見 `extract` 指令）。Namespace 代表新資料區塊的開始，因此先換行，再照原樣印出值。
 ```cpp
 VOID PrintConfigSubString(
   IN EFI_STRING ConfigString
@@ -234,7 +234,7 @@ VOID PrintConfigSubString(
 }
 ```
 
-Let's build and test out application. To print all the available keys in the system we use `""` in place of a namespace and keyword request strings. Here is a start of the application output:
+建置並測試應用程式。要列出系統中所有可用的鍵，Namespace 和關鍵字請求字串都傳入 `""`。以下是輸出的開頭。
 ```
 FS0:\> HIIKeyword.efi get "" ""
 Response: NAMESPACE=x-UEFI-ns&PATH=0104140016d6474bd6a852459d44ccad2e0f4cf97fff0400&KEYWORD=iSCSIInitiatorName&VALUE=000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000<...>
@@ -877,7 +877,7 @@ VALUE=0000000000000000000000000000000000000000000000000000000000000000
 <...>
 ```
 
-All of the keywords relate to the iSCSI. In the output there are some common iSCSI settings block and 8 individual iSCSI blocks. In the output above I've included only one of the individual blocks. But overall the following variables are present in the output:
+所有關鍵字都與 iSCSI 有關。輸出包含共用的 iSCSI 設定區塊和 8 個個別的 iSCSI 區塊。上面只節錄其中一個個別區塊。完整輸出包含以下變數。
 ```
 iSCSIInitiatorName
 iSCSIMacAddr
@@ -1063,12 +1063,12 @@ iSCSIReverseChapUsername:8
 iSCSIReverseChapSecret:8
 ```
 
-Also as you can see, all the variables relate to to `x-UEFI-ns` namespace. So you'll get the same response even if you explicitly limit the request to this namespace:
+所有變數都屬於 `x-UEFI-ns` 這個 Namespace。因此即使明確將請求限定在這個 Namespace，回應仍然相同。
 ```
 FS0:\> HIIKeyword.efi get "NAMESPACE=x-UEFI-ns" ""
 ```
 
-With the keywords protocol it is also possible to request individual keywords:
+透過 Keyword Handler Protocol 也能查詢個別關鍵字。
 ```
 FS0:\> HIIKeyword.efi get "NAMESPACE=x-UEFI-ns" "KEYWORD=iSCSITargetTcpPort:1"
 Response: NAMESPACE=x-UEFI-ns&PATH=0104140016d6474bd6a852459d44ccad2e0f4cf97fff0400&KEYWORD=iSCSITargetTcpPort:1&VALUE=0000
@@ -1081,7 +1081,7 @@ VALUE=0000
 00 00                                            | ..
 ```
 
-Or all the keywords with particular name. But as we have only one namespace, the output in this case would be the same:
+還可以跨 Namespace 查詢所有同名的關鍵字。這裡只有一個 Namespace，所以輸出相同。
 ```
 FS0:\> HIIKeyword.efi get "" "KEYWORD=iSCSITargetTcpPort:1"
 Response: NAMESPACE=x-UEFI-ns&PATH=0104140016d6474bd6a852459d44ccad2e0f4cf97fff0400&KEYWORD=iSCSITargetTcpPort:1&VALUE=0000

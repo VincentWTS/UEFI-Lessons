@@ -1,15 +1,15 @@
-Up until now we've used `EFI Variable Storage` to store our HII form settings. In VFR this type of storage is encoded with the `efivarstore` object. UEFI specification defines `EFI Variable Storage` like this:
+到目前為止，我們都用 `EFI Variable Storage` 儲存 HII 表單設定。VFR 以 `efivarstore` 物件表示這種儲存方式。UEFI 規格對 `EFI Variable Storage` 的定義如下。
 ```
 EFI Variable Storage
 This is a specialized form of Buffer Storage, which uses the EFI runtime services GetVariable() and SetVariable() to access the entire buffer defined for the Variable Store as a single binary object.
 ```
-So in this case form just uses the global UEFI variable storage to store/retrieve the settings. But sometimes it is not a desired behaviour.
+這種表單會直接從全域 UEFI 變數儲存區讀寫設定，但有些情況並不適合這樣做。
 
-For example, imagine that you have an external PCIe device that via it's Option ROM adds some forms to the HII subsystem. Would it be right to store these form settings in the global UEFI variable storage? The answer is no. Imagine that some time later you decide that this device is not for you and remove it. But if its settings were stored in the global UEFI variable storage, they will be left hanging there forever. Therefore it is more right to store device settings on the device itself. Moreover in this case you can configure the device once and move it between systems without any need to reconfigure. But in the case of a `efivarstore` it is not possible as it can only use the global UEFI variable storage for the form settings.
+例如，外接 PCIe 裝置透過 Option ROM 將表單加入 HII 子系統。這些設定適合放在全域 UEFI 變數儲存區嗎？假如日後移除裝置，設定卻會一直留在系統中。把設定存在裝置本身更合適，還能讓裝置只需設定一次，移到其他系統也不必重新設定。`efivarstore` 做不到這一點，因為它只能將表單設定存在全域 UEFI 變數儲存區。
 
-Another example when `efivarstore` is not enough would be the case where we need to perform some non-trivial operations to get/set form data. For the simple example imagine that you have a LED controlled by GPIO on your board and you want to create a checkbox that would allow to see the current state of a LED and enable/disable it. You'll need something more than `efivarstore` to create such form.
+另一種 `efivarstore` 無法滿足需求的情況，是讀寫表單資料時還要做其他操作。例如板上有一顆由 GPIO 控制的 LED，你想用 Checkbox 顯示 LED 目前的狀態，並控制亮滅。單靠 `efivarstore` 就無法實作這種表單。
 
-Luckily the UEFI specification offers us another type of storage - `Buffer Storage`:
+好在 UEFI 規格提供了另一種儲存方式 `Buffer Storage`。
 ```
 Buffer Storage
 With buffer storage, the application, platform or driver provides the definition of a buffer which contains the values for one or more questions. The size of the entire
@@ -19,17 +19,17 @@ Question values are retrieved via EFI_HII_CONFIG_ACCESS_PROTOCOL.ExtractConfig()
 buffer as a whole, Buffer Storage Variable Stores access each field independently, via a list of one or more (field offset, value) pairs encoded as variable length text
 strings as defined for the EFI_HII_CONFIG_ACCESS_PROTOCOL
 ```
-Let me try to explain this definition.
+我們來解讀這段定義。
 
-Remember how we accessed manually HII forms from CLI with our `HIIConfig.efi` application?
-- to get form data we've used `EFI_HII_CONFIG_ROUTING_PROTOCOL.ExtractConfig()` function. This function sends configuration request string and returns configuration response and progress strings
-- to set form data we've used `EFI_HII_CONFIG_ROUTING_PROTOCOL.RouteConfig()` function. This function sends configuration request string and returns progress string
+還記得先前如何用 `HIIConfig.efi` 應用程式，從命令列手動存取 HII 表單嗎？
+- 讀取表單資料時使用 `EFI_HII_CONFIG_ROUTING_PROTOCOL.ExtractConfig()` 函式。它送出設定請求字串，傳回設定回應字串和進度字串。
+- 寫入表單資料時使用 `EFI_HII_CONFIG_ROUTING_PROTOCOL.RouteConfig()` 函式。它送出設定請求字串，傳回進度字串。
 
-In case of a `EFI Variable Storage` these functions implicitly use the `GetVariable()`/`SetVariable()` API to get/set the necessary data.
+使用 `EFI Variable Storage` 時，這些函式會在內部呼叫 `GetVariable()` 和 `SetVariable()` API，讀寫所需資料。
 
-But in case of a `varstore` you have all the control of the underlying behaviour because you write the handling code for the `ExtractConfig()`/`RouteConfig()` cases yourself!
+使用 `varstore` 時，底層行為完全由你決定，因為 `ExtractConfig()` 和 `RouteConfig()` 的處理程式都是你自己寫的！
 
-How is it happening? You publish a special protocol with your custom handling functions. This protocol is called `EFI_HII_CONFIG_ACCESS_PROTOCOL`:
+怎麼做到的？你要發布一個包含自訂處理函式的 Protocol，名稱是 `EFI_HII_CONFIG_ACCESS_PROTOCOL`。
 ```
 EFI_HII_CONFIG_ACCESS_PROTOCOL
 
@@ -56,13 +56,13 @@ Callback	This function is called from the configuration browser to communicate c
 Description:
 This protocol provides a callable interface between the HII and drivers. Only drivers which provide IFR data to HII are required to publish this protocol.
 ```
-Basically it works like this. When you call `EFI_HII_CONFIG_ROUTING_PROTOCOL.ExtractConfig()` to get the form settings, under the hood the `EFI_HII_CONFIG_ROUTING_PROTOCOL` will redirect the call to your `EFI_HII_CONFIG_ACCESS_PROTOCOL.ExtractConfig()` function. The same is for the `RouteConfig()` case.
+運作方式如下。呼叫 `EFI_HII_CONFIG_ROUTING_PROTOCOL.ExtractConfig()` 取得表單設定時，底層的 `EFI_HII_CONFIG_ROUTING_PROTOCOL` 會將呼叫轉交給你實作的 `EFI_HII_CONFIG_ACCESS_PROTOCOL.ExtractConfig()` 函式。`RouteConfig()` 的情況也一樣。
 ```
 EFI_HII_CONFIG_ROUTING_PROTOCOL.ExtractConfig() <-> EFI_HII_CONFIG_ACCESS_PROTOCOL.ExtractConfig()
 EFI_HII_CONFIG_ROUTING_PROTOCOL.RouteConfig()   <-> EFI_HII_CONFIG_ACCESS_PROTOCOL.RouteConfig()
 ```
 
-The API of the ExtractConfig() and RouteConfig() functions for these two protocols is completely identical:
+這兩個 Protocol 的 ExtractConfig() 和 RouteConfig() 函式介面分別完全相同。
 ```
 typedef                                                     typedef
 EFI_STATUS                                                  EFI_STATUS
@@ -84,32 +84,32 @@ EFI_STATUS                                                  EFI_STATUS
  );                                                          );
 ```
 
-We've already familiar with the `EFI_HII_CONFIG_ROUTING_PROTOCOL.ExtractConfig()`/`EFI_HII_CONFIG_ROUTING_PROTOCOL.RouteConfig()` functions. And we know what configuration strings we can send and what answer should we expect from that. This is a functionality that our `EFI_HII_CONFIG_ACCESS_PROTOCOL.ExtractConfig()`/`EFI_HII_CONFIG_ACCESS_PROTOCOL.RouteConfig()` functions need to implement. We will get to the details later when we would actually write them.
+我們已經熟悉 `EFI_HII_CONFIG_ROUTING_PROTOCOL.ExtractConfig()` 和 `EFI_HII_CONFIG_ROUTING_PROTOCOL.RouteConfig()`，也知道可以送出哪些設定字串、預期會得到什麼回應。這就是 `EFI_HII_CONFIG_ACCESS_PROTOCOL.ExtractConfig()` 和 `EFI_HII_CONFIG_ACCESS_PROTOCOL.RouteConfig()` 必須實作的功能。細節留到實際撰寫時再談。
 
-But generally this is what you should do in these functions:
+這兩個函式大致要完成以下工作。
 
 `EFI_HII_CONFIG_ACCESS_PROTOCOL.ExtractConfig()`:
-- parse configuration request string (`EFI_STRING Request`)
-- read necessary storage settings
-- return appropriate configuration response (`EFI_STRING *Results`) and progress strings (`EFI_STRING *Progress`)
+- 解析設定請求字串（`EFI_STRING Request`）。
+- 讀取所需的儲存區設定。
+- 傳回相應的設定回應字串（`EFI_STRING *Results`）和進度字串（`EFI_STRING *Progress`）。
 `EFI_HII_CONFIG_ACCESS_PROTOCOL.RouteConfig()`:
-- parse configuration request string (`EFI_STRING Configuration`)
-- write necessary storage settings
-- return progress string (`EFI_STRING *Progress`)
+- 解析設定請求字串（`EFI_STRING Configuration`）。
+- 寫入所需的儲存區設定。
+- 傳回進度字串（`EFI_STRING *Progress`）。
 
-As you see, in the driver's `EFI_HII_CONFIG_ROUTING_PROTOCOL.ExtractConfig()`/`EFI_HII_CONFIG_ROUTING_PROTOCOL.RouteConfig()` functions you have a complete freedom about how you read/write storage settings. You just need to fill the output parameters correctly. This additional freedom can solve both problem raised at the beginning of the lesson. Now nothing stops you from storing the settings on the external device or creating a form that would get/set hardware dynamically.
+在 Driver 的 `EFI_HII_CONFIG_ROUTING_PROTOCOL.ExtractConfig()` 和 `EFI_HII_CONFIG_ROUTING_PROTOCOL.RouteConfig()` 中，只要正確填入輸出參數，就能自行決定如何讀寫儲存區設定。這也解決了本課開頭的兩個問題。現在可以把設定存在外接裝置上，也可以建立能即時讀寫硬體狀態的表單。
 
 # `varstore`
 
-Let's create a driver that would use the `Buffer Storage` for it's form data.
+接著建立一個 Driver，使用 `Buffer Storage` 儲存表單資料。
 
-To make things familiar, our example would provide the same form as in the `HIIFormDataElements` driver case, but just use the `Buffer Storage` instead of the `EFI Variable Storage`.
+為了方便比較，這個範例提供的表單與 `HIIFormDataElements` 這個 Driver 相同，只是改用 `Buffer Storage` 取代 `EFI Variable Storage`。
 
-As in the VFR code the buffer storage is defined with a help of a `varstore` keyword, we would name our new application `HIIFormDataElementsVarstore`.
+VFR 使用 `varstore` 關鍵字定義 Buffer Storage，所以新範例取名為 `HIIFormDataElementsVarstore`。
 
-There would be many similarities between the `HIIFormDataElementsVarstore` and `HIIFormDataElements`, so I would only describe the things that need changes.
+`HIIFormDataElementsVarstore` 和 `HIIFormDataElements` 有很多相似之處，以下只說明需要修改的地方。
 
-For example VFR code will only need to change `efivarstore` to `varstore`, leaving the rest the same:
+例如，VFR 只需將 `efivarstore` 改成 `varstore`，其餘維持原樣。
 ```
 - efivarstore UEFI_VARIABLE_STRUCTURE,
 -   attribute = EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_NON_VOLATILE,
@@ -120,11 +120,11 @@ For example VFR code will only need to change `efivarstore` to `varstore`, leavi
 +   name  = FormData,
 +   guid  = STORAGE_GUID;
 ```
-As you see `varstore` definition doesn't define variable attributes, because the storage is not limited now to the global UEFI variable storage. Because of that we also change the underlying structure name to the `VARIABLE_STRUCTURE`. Don't forget to replace this name in other places.
+`varstore` 的定義沒有指定變數屬性，因為儲存位置已不限於全域 UEFI 變數儲存區。因此我們也把底層結構改名為 `VARIABLE_STRUCTURE`。記得同步修改其他地方的名稱。
 
 # `EFI_IFR_VARSTORE`
 
-Let's look at the new code generated from our updated VFR `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIFormDataElementsVarstore/HIIFormDataElementsVarstore/DEBUG/Form.lst`:
+看看更新 VFR 後產生的新程式碼（`Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/HIIFormDataElementsVarstore/HIIFormDataElementsVarstore/DEBUG/Form.lst`）。
 ```
   varstore VARIABLE_STRUCTURE,
 >00000033: 24 1F 92 75 80 37 3A 73 1B 4F 95 57 F2 2A F7 43 E8 C2 01 00 24 00 46 6F 72 6D 44 61 74 61 00
@@ -132,7 +132,7 @@ Let's look at the new code generated from our updated VFR `Build/UefiLessonsPkg/
     guid = {0x37807592, 0x733a, 0x4f1b, {0x95, 0x57, 0xf2, 0x2a, 0xf7, 0x43, 0xe8, 0xc2}};
 ```
 
-In case you don't remember the first two bytes is `EFI_IFR_OP_HEADER`:
+複習一下，前兩個位元組是 `EFI_IFR_OP_HEADER`。
 ```cpp
 typedef struct _EFI_IFR_OP_HEADER {
  UINT8 OpCode;
@@ -141,7 +141,7 @@ typedef struct _EFI_IFR_OP_HEADER {
 } EFI_IFR_OP_HEADER;
 ```
 
-In our case `OpCode` is equal to `0x24`, which corresponds to the `EFI_IFR_VARSTORE`:
+這裡的 `OpCode` 值為 `0x24`，對應 `EFI_IFR_VARSTORE`。
 ```
 EFI_IFR_VARSTORE
 
@@ -174,7 +174,7 @@ Description:
 This opcode describes a Buffer Storage Variable Store within a form set. A question can select this variable store by setting the VarStoreId field in its opcode header. An EFI_IFR_VARSTORE with a specified VarStoreId must appear in the IFR before it can be referenced by a question.
 ```
 
-So the next bytes is the `EFI_IFR_VARSTORE` structure filled with the following values:
+因此接下來的位元組包含 `EFI_IFR_VARSTORE` 結構，欄位值如下。
 ```
 typedef struct {
  EFI_IFR_OP_HEADER Header;	// 24 1F
@@ -187,11 +187,11 @@ typedef struct {
 
 # `EntryPoint`/`Unload`
 
-Now let's get to the main C module of our driver. In our driver we would need to create and publish `EFI_HII_CONFIG_ACCESS_PROTOCOL`. As we would use it in multiple places we define it as a global variable at the start of the file:
+接著看 Driver 的主要 C 模組。我們需要建立並發布 `EFI_HII_CONFIG_ACCESS_PROTOCOL`。因為好幾個地方都會用到它，所以在檔案開頭宣告為全域變數。
 ```cpp
 EFI_HII_CONFIG_ACCESS_PROTOCOL mConfigAccess;
 ```
-In the driver's EntryPoint we need to fill this protocol functions and publish it to the system. Also like before we need to install DevicePath protocol and add necessary HII packages. So our code would look like this:
+在 Driver 的 Entry Point 填入這個 Protocol 的函式指標，並將它發布到系統。和之前一樣，還要安裝 DevicePath Protocol，加入必要的 HII Package。程式碼如下。
 ```cpp
 EFI_STATUS
 EFIAPI
@@ -239,13 +239,13 @@ HIIFormDataElementsVarstoreEntryPoint (
 }
 ```
 
-Don't forget to add `#include <Protocol/HiiConfigAccess.h>` to the start of the file and this code to the INF file:
+記得在檔案開頭加入 `#include <Protocol/HiiConfigAccess.h>`，並在 INF 檔加入以下內容。
 ```
 [Protocols]
   gEfiHiiConfigAccessProtocolGuid
 ```
 
-In the driver's unload function you need to remove HII packages and uninstall all the added protocols:
+卸載 Driver 時，卸載函式必須移除 HII Package，並解除安裝所有新增的 Protocol。
 ```cpp
 EFI_STATUS
 EFIAPI
@@ -268,5 +268,5 @@ HIIFormDataElementsVarstoreUnload (
 }
 ```
 
-Now all we left to do is to write `ExtractConfig`/`RouteConfig`/`Callback` functions.
+剩下的工作就是撰寫 `ExtractConfig`、`RouteConfig` 和 `Callback` 函式。
 

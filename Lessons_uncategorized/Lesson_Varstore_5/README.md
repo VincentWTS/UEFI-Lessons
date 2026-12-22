@@ -1,10 +1,10 @@
-The source code for this lesson is provided in the 'HIIFormCallbackDebug' driver which is based on our standard `varstore` HII driver.
+本課的原始碼位於 `HIIFormCallbackDebug` 這個 Driver，以先前使用 `varstore` 的標準 HII Driver 為基礎。
 
-In all our earlier experiments with the `EFI_HII_CONFIG_ACCESS_PROTOCOL` functions the driver `Callback()` function was never called.
+先前測試 `EFI_HII_CONFIG_ACCESS_PROTOCOL` 各函式時，Driver 的 `Callback()` 函式從來沒有被呼叫過。
 
-This has happend because none of the driver form elements had `EFI_IFR_FLAG_CALLBACK` flag set.
+這是因為 Driver 的表單元素都沒有設定 `EFI_IFR_FLAG_CALLBACK` 旗標。
 
-The `EFI_IFR_FLAG_CALLBACK` is one of the flags for the `EFI_IFR_QUESTION_HEADER.flags` field [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiInternalFormRepresentation.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiInternalFormRepresentation.h):
+`EFI_IFR_FLAG_CALLBACK` 是 `EFI_IFR_QUESTION_HEADER.flags` 欄位可用的旗標之一，詳見 [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiInternalFormRepresentation.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiInternalFormRepresentation.h)。
 ```cpp
 //
 // Flag values of EFI_IFR_QUESTION_HEADER
@@ -16,7 +16,7 @@ The `EFI_IFR_FLAG_CALLBACK` is one of the flags for the `EFI_IFR_QUESTION_HEADER
 #define EFI_IFR_FLAG_RECONNECT_REQUIRED  0x40
 #define EFI_IFR_FLAG_OPTIONS_ONLY        0x80
 ```
-The `EFI_IFR_QUESTION_HEADER` in turn is a structure present in the IFR code of all our data elements:
+所有資料元素的 IFR 程式碼都包含 `EFI_IFR_QUESTION_HEADER` 這個結構。
 ```
 EFI_IFR_CHECKBOX     - checkbox
 EFI_IFR_NUMERIC      - numeric
@@ -27,7 +27,7 @@ EFI_IFR_ONE_OF       - oneof
 EFI_IFR_ORDERED_LIST - orderedlist
 ```
 
-So let's add `EFI_IFR_FLAG_CALLBACK` to one of our form elements. For example let's add it to the `numeric` element. In the VFR code the necessary flag is indicated by the `INTERACTIVE` keyword:
+試著為一個表單元素加上 `EFI_IFR_FLAG_CALLBACK`，這裡選用 `numeric` 元素。在 VFR 中使用 `INTERACTIVE` 關鍵字指定這個旗標。
 ```
  numeric
    name = NumericQuestion,
@@ -44,9 +44,9 @@ So let's add `EFI_IFR_FLAG_CALLBACK` to one of our form elements. For example le
 endnumeric;
 ```
 
-# `EFI_HII_CONFIG_ACCESS_PROTOCOL.CallBack()`
+# `EFI_HII_CONFIG_ACCESS_PROTOCOL.Callback()`
 
-Here is a description for the `EFI_HII_CONFIG_ACCESS_PROTOCOL.CallBack()` function from the UEFI specification:
+以下是 UEFI 規格對 `EFI_HII_CONFIG_ACCESS_PROTOCOL.Callback()` 函式的說明。
 ```
 EFI_HII_CONFIG_ACCESS_PROTOCOL.CallBack()
 
@@ -81,11 +81,11 @@ Action. Depending on the action, the browser may also pass the question value us
 Upon return, the callback function may specify the desired browser action.
 ```
 
-To better understand when and how this function is called let's add a debug statement that would print incoming arguments like we did with `RouteConfig()` and `ExtractConfig()`. But first let's try to understand what all these arguments mean.
+為了了解函式何時被呼叫、如何被呼叫，和先前處理 `RouteConfig()` 和 `ExtractConfig()` 時一樣，我們會加入除錯敘述，印出傳入的引數。先來了解這些引數的意義。
 
 ## `EFI_BROWSER_ACTION Action`
 
-This argument describes an operation that is currently performed by the browser. UEFI specification defines a list of possible browser operations with the `EFI_BROWSER_ACTION` type. The `EFI_BROWSER_ACTION` is `UINTN` with possible values described in the [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/HiiConfigAccess.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/HiiConfigAccess.h):
+這個引數描述瀏覽器目前正在執行的操作。UEFI 規格用 `EFI_BROWSER_ACTION` 型別定義瀏覽器可執行的操作。`EFI_BROWSER_ACTION` 的實際型別為 `UINTN`，可用值見 [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/HiiConfigAccess.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/HiiConfigAccess.h)。
 ```cpp
 typedef UINTN EFI_BROWSER_ACTION;
 
@@ -102,9 +102,9 @@ typedef UINTN EFI_BROWSER_ACTION;
 #define EFI_BROWSER_ACTION_DEFAULT_HARDWARE       0x3000	// Called on setting hardware defaults (default values in range 0x8000-0xbfff)
 #define EFI_BROWSER_ACTION_DEFAULT_FIRMWARE       0x4000	// Called on setting firmware defaults (default values in range 0xc000-0xffff)
 ```
-On each of these operations the Form Browser calls `Callback()` function for each of the form elements with the `EFI_IFR_FLAG_CALLBACK` flag.
+執行這些操作時，Form Browser 會針對受影響且設有回呼旗標的元素呼叫 `Callback()` 函式。對應的旗標就是 `EFI_IFR_FLAG_CALLBACK`。
 
-To print `EFI_BROWSER_ACTION` value as a string we'll define this simple function:
+為了將 `EFI_BROWSER_ACTION` 的值印成字串，先定義以下簡單的函式。
 ```cpp
 EFI_STRING ActionToStr(EFI_BROWSER_ACTION Action)
 {
@@ -141,19 +141,19 @@ EFI_STRING ActionToStr(EFI_BROWSER_ACTION Action)
 
 ## `EFI_QUESTION_ID QuestionId`
 
-The `EFI_QUESTION_ID` type is defined in the [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiInternalFormRepresentation.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiInternalFormRepresentation.h)
+`EFI_QUESTION_ID` 型別定義在 [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiInternalFormRepresentation.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiInternalFormRepresentation.h)。
 ```
 typedef UINT16  EFI_QUESTION_ID;
 ```
-It is just a `UINT16` value identificator to indicate for which of the form elements the `Callback()` function is called.
+這個識別碼的型別是 `UINT16`，用來指出這次呼叫 `Callback()` 是針對哪個表單元素。
 
-It is possible to explicitly set values for question id's of your form elements with the VFR `questionid` keyword. If you don't do it, the `VfrCompiler` will implicitly assign unique question identifiers to all the form elements without it. The numbering in this case starts from `0x0001`.
+可以用 VFR 的 `questionid` 關鍵字明確指定各表單元素的 Question ID。沒有指定時，`VfrCompiler` 會自動為這些元素分配唯一的識別碼，編號從 `0x0001` 開始。
 
-## `UINT8 Type` and `EFI_IFR_TYPE_VALUE *Value`
+## `UINT8 Type` 與 `EFI_IFR_TYPE_VALUE *Value`
 
-The Form Browser also sends an actual form element data to the `Callback()` function.
+Form Browser 也會把表單元素的實際資料傳給 `Callback()`。
 
-But each element store the data in it's own type. Therefore the Form Browser in one argument sends the type of value [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiInternalFormRepresentation.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiInternalFormRepresentation.h):
+每種元素儲存資料的型別不同，因此 Form Browser 會用一個引數傳遞值的型別，詳見 [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiInternalFormRepresentation.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiInternalFormRepresentation.h)。
 ```
 //
 // Types of the option's value.
@@ -172,7 +172,7 @@ But each element store the data in it's own type. Therefore the Form Browser in 
 #define EFI_IFR_TYPE_BUFFER       0x0B
 #define EFI_IFR_TYPE_REF          0x0C
 ```
-And in in another argument it sends the actual value as a union type:
+另一個引數則透過 union 傳遞實際的值。
 ```
 typedef union {
   UINT8            u8;
@@ -188,7 +188,7 @@ typedef union {
 } EFI_IFR_TYPE_VALUE;
 ```
 
-Therefore to get the actual value we first look at the `UINT8 Type` argument and then use the necessary type on the `EFI_IFR_TYPE_VALUE` union. Below I've written two functions: `TypeToStr` simply prints a type of the callback element, and `DebugCallbackValue` prints an element value based on it's type:
+要取得實際的值，先看 `UINT8 Type` 引數，再讀取 `EFI_IFR_TYPE_VALUE` 這個 union 中對應的成員。以下寫了兩個函式。`TypeToStr` 只印出觸發回呼的元素型別，`DebugCallbackValue` 則依型別印出元素的值。
 ```cpp
 EFI_STRING TypeToStr(UINT8 Type)
 {
@@ -261,9 +261,9 @@ VOID DebugCallbackValue(UINT8 Type, EFI_IFR_TYPE_VALUE *Value)
 }
 ```
 
-# Putting it all together
+# 整合與測試
 
-Let's get all of our helper functions and create a debug print statement for the `Callback()` code:
+整合這些輔助函式，為 `Callback()` 加入除錯輸出。
 ```cpp
 STATIC
 EFI_STATUS
@@ -284,7 +284,7 @@ Callback (
 }
 ```
 
-Besides the `Callback()` let's add the `DEBUG` statements to the `RouteConfig()` and `ExtractConfig()` functions as well. This way we will know the order of how the Form Browser calls our functions:
+除了 `Callback()`，也把 `DEBUG` 敘述加到 `RouteConfig()` 和 `ExtractConfig()`，這樣就能看出 Form Browser 呼叫各函式的順序。
 ```
 STATIC
 EFI_STATUS
@@ -316,68 +316,68 @@ ExtractConfig (
 }
 ```
 
-Now it is time to test our driver. Build our driver, copy it to the shared folder and run QEMU with debug log. For the last operation you can use the first stage of the `run_gdb_ovmf.sh` script:
+現在來測試 Driver。建置後將它複製到共用資料夾，啟動 QEMU 並開啟除錯紀錄。最後一步可以使用 `run_gdb_ovmf.sh` 腳本的第一階段。
 ```
 ./run_gdb_ovmf.sh -1
 ```
 
-Load our driver to the UEFI shell.
+在 UEFI Shell 載入 Driver。
 ```
 FS0:\> load HIIFormCallbackDebug.efi
 ```
 
-The `Callback()` code is run only by the Form Browser. Therefore if we would issue requests with our `HIIConfig.efi` application, the `Callback()` would never run. So let's type `exit` to run the Form Browser.
+這個範例中，只有 Form Browser 會執行 `Callback()`。使用 `HIIConfig.efi` 應用程式送出請求時，`Callback()` 不會執行。輸入 `exit` 進入 Form Browser。
 
-When we enter our form, the following strings would be printed to the debug log (by default the value for the numeric element is 8):
+開啟表單時，除錯紀錄會出現以下訊息（Numeric 元素的預設值為 8）。
 ```
 ExtractConfig: Request=GUID=927580373a731b4f9557f22af743e8c2&NAME=0046006f0072006d0044006100740061&PATH=01041400641982fbb4ac7b439fe666aa7ad7c5d87fff0400&OFFSET=0&WIDTH=0024
 Callback: Action=EFI_BROWSER_ACTION_FORM_OPEN, QuestionId=0x0002, Type=EFI_IFR_TYPE_NUM_SIZE_16, Value=0
 Callback: Action=EFI_BROWSER_ACTION_RETRIEVE, QuestionId=0x0002, Type=EFI_IFR_TYPE_NUM_SIZE_16, Value=8
 ```
-As you see here our element got `QuestionId=0x0002`. This is because we didn't explicitly set any questionId's for our form elements and the `numeric` element is second on the form (the first is the `checkbox` element). We've set `NUMERIC_SIZE_2` flag in the element VFR code, therefore the value is interpreted as `Value->u16`.
+這個元素取得的識別碼是 `QuestionId=0x0002`。因為我們沒有明確指定任何 Question ID，而 `numeric` 是表單中的第二個元素（第一個是 `checkbox`）。VFR 中設定了 `NUMERIC_SIZE_2` 旗標，因此使用 `Value->u16` 解讀它的值。
 
-Change the numeric element value to 3:
+把 Numeric 元素的值改成 3。
 ```
 Callback: Action=EFI_BROWSER_ACTION_CHANGING, QuestionId=0x0002, Type=EFI_IFR_TYPE_NUM_SIZE_16, Value=3
 Callback: Action=EFI_BROWSER_ACTION_CHANGED, QuestionId=0x0002, Type=EFI_IFR_TYPE_NUM_SIZE_16, Value=3
 ```
-As you know, in this case the Form Browser doesn't call `ExtractConfig`/`RouteConfig` functions. But as you see you still have control in that case since the `Callback()` code is called.
+如同先前所學，此時 Form Browser 不會呼叫 `ExtractConfig` 或 `RouteConfig`。不過，`Callback()` 仍會執行，所以我們還是能處理這次變更。
 
-Submit the form with updated value:
+送出更新後的表單。
 ```
 RouteConfig: Configuration=GUID=927580373a731b4f9557f22af743e8c2&NAME=0046006f0072006d0044006100740061&PATH=01041400641982fbb4ac7b439fe666aa7ad7c5d87fff0400&OFFSET=0000&WIDTH=0001&VALUE=00&OFFSET=0001&WIDTH=0002&VALUE=0003&OFFSET=0003&WIDTH=0014&VALUE=006f0072007000200067006e0069007200740053&OFFSET=0019&WIDTH=0004&VALUE=160507e5&OFFSET=001d&WIDTH=0003&VALUE=213717&OFFSET=0020&WIDTH=0001&VALUE=33&OFFSET=0021&WIDTH=0003&VALUE=0a0b0c
 Callback: Action=EFI_BROWSER_ACTION_SUBMITTED, QuestionId=0x0002, Type=EFI_IFR_TYPE_NUM_SIZE_16, Value=3
 ```
 
-Press reset to default button (this sets value to 7):
+按下還原預設值的按鈕（值會變成 7）。
 ```
 ExtractConfig: Request=GUID=927580373a731b4f9557f22af743e8c2&NAME=0046006f0072006d0044006100740061&PATH=01041400641982fbb4ac7b439fe666aa7ad7c5d87fff0400&OFFSET=0000&WIDTH=0001&OFFSET=0001&WIDTH=0002&OFFSET=0003&WIDTH=0014&OFFSET=0019&WIDTH=0004&OFFSET=001d&WIDTH=0003&OFFSET=0020&WIDTH=0001&OFFSET=0021&WIDTH=0003
 Callback: Action=EFI_BROWSER_ACTION_DEFAULT_STANDARD, QuestionId=0x0002, Type=EFI_IFR_TYPE_NUM_SIZE_16, Value=3
 ```
 
-Press reset to manufacture default button (this sets value to 8):
+按下還原 Manufacturing Default 的按鈕（值會變成 8）。
 ```
 ExtractConfig: Request=GUID=927580373a731b4f9557f22af743e8c2&NAME=0046006f0072006d0044006100740061&PATH=01041400641982fbb4ac7b439fe666aa7ad7c5d87fff0400&OFFSET=0000&WIDTH=0001&OFFSET=0001&WIDTH=0002&OFFSET=0003&WIDTH=0014&OFFSET=0019&WIDTH=0004&OFFSET=001d&WIDTH=0003&OFFSET=0020&WIDTH=0001&OFFSET=0021&WIDTH=0003
 Callback: Action=EFI_BROWSER_ACTION_DEFAULT_MANUFACTURING, QuestionId=0x0002, Type=EFI_IFR_TYPE_NUM_SIZE_16, Value=7
 ```
 
-Exit without submit
+不送出變更，直接離開。
 ```
 Callback: Action=EFI_BROWSER_ACTION_CHANGED, QuestionId=0x0002, Type=EFI_IFR_TYPE_NUM_SIZE_16, Value=3
 Callback: Action=EFI_BROWSER_ACTION_FORM_CLOSE, QuestionId=0x0002, Type=EFI_IFR_TYPE_NUM_SIZE_16, Value=3
 ```
-Here you see that 2 callbacks were executed: `EFI_BROWSER_ACTION_CHANGED` and `EFI_BROWSER_ACTION_FORM_CLOSE`. As another experiment enter the form again, set manufacture defaults and submit them. And only then exit our form. This way the exit action would print only the `EFI_BROWSER_ACTION_FORM_CLOSE` callback:
+這裡執行了兩次回呼，分別是 `EFI_BROWSER_ACTION_CHANGED` 和 `EFI_BROWSER_ACTION_FORM_CLOSE`。再做一次實驗，重新進入表單，套用 Manufacturing Default 並送出，然後才離開。這次離開時只會印出 `EFI_BROWSER_ACTION_FORM_CLOSE` 的回呼訊息。
 ```
 Callback: Action=EFI_BROWSER_ACTION_FORM_CLOSE, QuestionId=0x0002, Type=EFI_IFR_TYPE_NUM_SIZE_16, Value=8
 ```
-So the `EFI_BROWSER_ACTION_CHANGED` in this case is called only if an element has unsubmitted changes.
+因此在這個例子中，只有元素仍有未送出的變更時，才會觸發 `EFI_BROWSER_ACTION_CHANGED`。
 
 
-# `QuestionId` and the order of callbacks
+# `QuestionId` 與回呼順序
 
-In the last example the `QuestionId` for our element was set implicitly by the `VfrCompiler`. But as we've mentioned it earlier it is possible to set it yourself with a help of a `quiestionid` keyword.
+上一個例子中，元素的 `QuestionId` 由 `VfrCompiler` 自動分配。先前也提過，可以用 `questionid` 關鍵字自行指定。
 
-For another experiment let's add `INTERACTIVE` flag to the `checkbox` and `string` elements. But set the `quiestionid` explicitly only for the `checkbox` and `numeric` elements:
+再做個實驗，將 `INTERACTIVE` 旗標加到 `checkbox` 和 `string` 元素，但只明確指定 `questionid` 給 `checkbox` 和 `numeric` 元素。
 ```
 ...
 
@@ -420,7 +420,7 @@ endstring
 ...
 ```
 
-This would give us this output on the form open:
+開啟表單時會得到以下輸出。
 ```
 ExtractConfig: Request=GUID=927580373a731b4f9557f22af743e8c2&NAME=0046006f0072006d0044006100740061&PATH=01041400641982fbb4ac7b439fe666aa7ad7c5d87fff0400&OFFSET=0&WIDTH=0024
 Callback: Action=EFI_BROWSER_ACTION_FORM_OPEN, QuestionId=0x5555, Type=EFI_IFR_TYPE_BOOLEAN, Value=0
@@ -430,16 +430,16 @@ Callback: Action=EFI_BROWSER_ACTION_RETRIEVE, QuestionId=0x5555, Type=EFI_IFR_TY
 Callback: Action=EFI_BROWSER_ACTION_RETRIEVE, QuestionId=0x4444, Type=EFI_IFR_TYPE_NUM_SIZE_16, Value=8
 Callback: Action=EFI_BROWSER_ACTION_RETRIEVE, QuestionId=0x0001, Type=EFI_IFR_TYPE_STRING, Value=String pro
 ```
-As you see here each action is called on every interactive form element. This is true for all other cases when the action affects all the form elements. This includes all the actions except `EFI_BROWSER_ACTION_CHANGING` and `EFI_BROWSER_ACTION_CHANGED`.
+可以看到，每個操作都會對每個互動式表單元素觸發回呼。這適用於影響所有元素的操作。在這組測試中，例外是 `EFI_BROWSER_ACTION_CHANGING` 和 `EFI_BROWSER_ACTION_CHANGED`。
 
-Another thing to point out is that the calls in the output above are happening not by the order of `QuestionId`'s, but in the order of element placement in the VFR. Also as we've said it before, the `VfrCompiler` implicitly assigns `QuestionId`'s to all the form elements which don't have any explicit setting for that. Even to those which don't have any `INTERACTIVE` flag. The implicit assignment starts from the `0x0001` value, and this is the value that our `string` element got.
+還要注意，上面的呼叫順序依照元素在 VFR 中出現的位置排列，與 `QuestionId` 的大小無關。如前所述，`VfrCompiler` 會為沒有明確指定識別碼的所有表單元素自動分配 `QuestionId`，即使沒有 `INTERACTIVE` 旗標也一樣。自動編號從 `0x0001` 開始，這正是 `string` 元素取得的值。
 
-Now if we change the `numeric` element value to 3, only `numeric` callback will be executed:
+現在把 `numeric` 元素的值改為 3，就只會執行 `numeric` 的回呼。
 ```
 Callback: Action=EFI_BROWSER_ACTION_CHANGING, QuestionId=0x4444, Type=EFI_IFR_TYPE_NUM_SIZE_16, Value=3
 Callback: Action=EFI_BROWSER_ACTION_CHANGED, QuestionId=0x4444, Type=EFI_IFR_TYPE_NUM_SIZE_16, Value=3
 ```
-And if we exit the form without any submit, the following callbacks will be called:
+如果不送出變更就離開表單，會觸發以下回呼。
 ```
 Callback: Action=EFI_BROWSER_ACTION_CHANGED, QuestionId=0x4444, Type=EFI_IFR_TYPE_NUM_SIZE_16, Value=8
 Callback: Action=EFI_BROWSER_ACTION_FORM_CLOSE, QuestionId=0x5555, Type=EFI_IFR_TYPE_BOOLEAN, Value=0
@@ -447,9 +447,9 @@ Callback: Action=EFI_BROWSER_ACTION_FORM_CLOSE, QuestionId=0x4444, Type=EFI_IFR_
 Callback: Action=EFI_BROWSER_ACTION_FORM_CLOSE, QuestionId=0x0001, Type=EFI_IFR_TYPE_STRING, Value=String pro
 ```
 
-I hope all of these experiments have got you some understanding about when and how the `Callback()` function is executed.
+透過這些實驗，應該更容易理解 `Callback()` 的執行時機和方式了。
 
-To finish this lesson here is a logic diagram for an individual numeric element with the current value of 8:
+最後用一張流程圖整理目前值為 8 的單一 Numeric 元素會經歷哪些操作。
 ```
   Open form (even before the form is displayed)
 EFI_BROWSER_ACTION_FORM_OPEN (Value=0)
