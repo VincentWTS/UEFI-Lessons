@@ -1,22 +1,22 @@
-We've investigated many methods how we can store data in flash. Now let's look at how we can access this data in our applications.
+我們已研究過許多在 Flash 中儲存資料的方法。現在來看應用程式如何存取這些資料。
 
-First we try to do it in a most simple way. The flash image is mapped to the processor memory. So let's just try to work with this memory region via pointers.
+先試最簡單的做法。Flash 映像檔會對應至處理器的記憶體空間，因此可以嘗試用指標存取這個區域。
 
-# Base address of the flash in memory
+# Flash 在記憶體中的基底位址
 
-Final OVMF image has a size of 4MB:
+建置完成的 OVMF 映像檔大小為 4 MB。
 ```
 $ du -sh Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd
 4.0M    Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd
 ```
-In case of `qemu-system-x86_64` it is mapped to the end of 32-bit address space. In this case it means that is mapped to the `0xFFC00000` address:
+在 `qemu-system-x86_64` 中，它會對應到 32 位元位址空間的尾端。本例的起始位址為 `0xFFC00000`。
 ```
 2^32 = 4Gb = 0x100000000
 4MB = 4*1024*1024 = 0x400000
 
 0x100000000 - 0x400000 = 0xFFC00000
 ```
-If you look in the `OvmfPkg/OvmfPkgDefines.fdf.inc` file, you'll see:
+查看 `OvmfPkg/OvmfPkgDefines.fdf.inc` 可以找到以下定義。
 ```
 !if $(FD_SIZE_IN_KB) == 4096
 ...
@@ -24,14 +24,14 @@ DEFINE FW_BASE_ADDRESS   = 0xFFC00000
 ...
 !endif
 ```
-This is the value that is used for the FD `BaseAddress` in the `OvmfPkg/OvmfPkgX64.fdf`:
+這就是 FD 的 `BaseAddress` 所用的值，定義在 `OvmfPkg/OvmfPkgX64.fdf` 中。
 ```
 [FD.OVMF]
 BaseAddress   = $(FW_BASE_ADDRESS)
 ...
 ```
 
-You can check `dmem` output at this address in UEFI shell:
+在 UEFI Shell 中使用 `dmem` 查看這個位址的內容。
 ```
 Shell> dmem 0xFFC00000 0x100
 Memory Address 00000000FFC00000 100 Bytes
@@ -53,7 +53,7 @@ Memory Address 00000000FFC00000 100 Bytes
   FFC000F0: 69 00 61 00 6C 00 41 00-74 00 74 00 65 00 6D 00  *i.a.l.A.t.t.e.m.*
 ```
 
-And verify that it is indeed `OVMF.fd` image:
+比對後確認這裡確實是 `OVMF.fd` 映像檔。
 ```
 $ hexdump -n 256 Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd -C
 00000000  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  |................|
@@ -75,9 +75,9 @@ $ hexdump -n 256 Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd -C
 00000100
 ```
 
-# `OVMF` image structure
+# `OVMF` 映像檔結構
 
-Let's investigate OVMF image structure. We've already know that is basically consists of `OVMF_VARS` and `OVMF_CODE` images concatenated together:
+先來研究 OVMF 的映像檔結構。我們已知道它是由 `OVMF_VARS` 和 `OVMF_CODE` 兩個映像檔串接而成。
 ```
 [FD.OVMF]
 BaseAddress   = $(FW_BASE_ADDRESS)
@@ -95,7 +95,7 @@ $(SECFV_OFFSET)|$(SECFV_SIZE)      #
 FV = SECFV                         #
 ```
 
-`OVMF_CODE` part consists of two Firmware Volumes: `SECFV` and `FVMAIN_COMPACT`. `SECFV` FV is pretty simple and consists only of two modules:
+`OVMF_CODE` 包含兩個 Firmware Volume，分別是 `SECFV` 和 `FVMAIN_COMPACT`。其中 `SECFV` 很單純，只包含兩個 Module。
 ```
 [FV.SECFV]
 ...
@@ -108,7 +108,7 @@ FV = SECFV                         #
 INF  OvmfPkg/Sec/SecMain.inf
 INF  RuleOverride=RESET_VECTOR OvmfPkg/ResetVector/ResetVector.in
 ```
-While the `FVMAIN_COMPACT` volume is a Firmware Volume file, that has one Lzma compressed section (`*_*_*_LZMA_GUID = EE4E5898-3914-4259-9D6E-DC7BD79403CF`), which has 2 Firmware Volume subsections - images for PEI and DXE stages:
+`FVMAIN_COMPACT` 中的 Firmware Volume 檔案有一個經 LZMA 壓縮的 Section（`*_*_*_LZMA_GUID = EE4E5898-3914-4259-9D6E-DC7BD79403CF`），內含兩個 Firmware Volume 子 Section，分別是 PEI 和 DXE 階段的映像檔。
 ```
 [FV.FVMAIN_COMPACT]
 ...
@@ -125,7 +125,7 @@ FILE FV_IMAGE = 9E21FD93-9C72-4c15-8C4B-E77F1DB2D792 {
  }
 ```
 
-Here is a picture of an image structure from the OVMF package [README.md](https://github.com/tianocore/edk2/blob/master/OvmfPkg/OvmfPkgX64.fdf):
+下圖出自 OVMF Package 的 [README.md](https://github.com/tianocore/edk2/blob/master/OvmfPkg/OvmfPkgX64.fdf)，說明映像檔結構。
 ```
 +--------------------------------------- base + 0x400000 (4GB/0x100000000)
 | VTF0 (16-bit reset code) and OVMF SEC
@@ -148,7 +148,7 @@ Here is a picture of an image structure from the OVMF package [README.md](https:
 +--------------------------------------- base address (0xffc00000)
 ```
 
-In case you wonder how the OVMF firmware works with the Lzma compressed FV: the code in `SECFV` locates `FVMAIN_COMPACT` Firmware Volume, and decompresses its content into RAM memory. The addresses of `PEIFV` and `DXEFV` Firmware Volumes after the decompression are defined by the following PCDs:
+OVMF 如何處理經 LZMA 壓縮的 FV？`SECFV` 的程式碼會找到 `FVMAIN_COMPACT`，將內容解壓縮到 RAM。解壓縮後，`PEIFV` 與 `DXEFV` 的位址由以下 PCD 定義。
 ```
 [FD.MEMFD]
 BaseAddress   = $(MEMFD_BASE_ADDRESS)		# =0x800000 (OvmfPkg/OvmfPkgDefines.fdf.inc)
@@ -163,9 +163,9 @@ gUefiOvmfPkgTokenSpaceGuid.PcdOvmfDxeMemFvBase|gUefiOvmfPkgTokenSpaceGuid.PcdOvm
 FV = DXEFV
 ```
 
-If you'll calculate PCD values, you'll get that `PEIFV` would be placed at addresses `0x820000..0x900000` and `DXEFV` would be placed at addresses `0x900000..0x1500000`.
+算出 PCD 的值後，可得知 `PEIFV` 會放在 `0x820000..0x900000`，`DXEFV` 會放在 `0x900000..0x1500000`。
 
-To verify this, check FV headers with `hexdump`:
+要驗證結果，先用 `hexdump` 查看 FV 標頭。
 ```
 $ hexdump Build/OvmfX64/RELEASE_GCC5/FV/PEIFV.Fv -C | head
 00000000  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  |................|
@@ -190,7 +190,7 @@ $ hexdump Build/OvmfX64/RELEASE_GCC5/FV/DXEFV.Fv -C | head
 00000080  bd 41 00 80 c7 3c 88 81  16 aa 02 00 5c 00 00 f8  |.A...<......\...|
 00000090  44 00 00 19 ce 0f 68 9b  6b ad 3a 4f b6 0b f5 98  |D.....h.k.:O....|
 ```
-And dump OVMF memory with `dmem` from the UEFI shell:
+再從 UEFI Shell 用 `dmem` 查看 OVMF 的記憶體內容。
 ```
 Shell> dmem 820000 a0
 Memory Address 0000000000820000 A0 Bytes
@@ -217,11 +217,11 @@ Shell> Address 0000000000900000 A0 Bytes
   00900090: 44 00 00 19 CE 0F 68 9B-6B AD 3A 4F B6 0B F5 98  *D.....h.k.:O....*
 ```
 
-# Create a custom region in OVMF image
+# 在 OVMF 映像檔建立自訂 Region
 
-Now let's try to add a custom region to the OVMF flash image and manipuate it with our custom application.
+試著在 OVMF Flash 映像檔中加入自訂 Region，再用自己寫的應用程式存取它。
 
-The biggest part in the OVMF image is `FVMAIN_COMPACT` Firmware Volume. In case you forgot the overall structure of the `OVMF.fd` image is this:
+OVMF 映像檔中占用空間最大的是 `FVMAIN_COMPACT`。先回顧 `OVMF.fd` 的整體結構。
 ```
 [FD.OVMF]
 BaseAddress   = $(FW_BASE_ADDRESS)
@@ -239,7 +239,7 @@ $(SECFV_OFFSET)|$(SECFV_SIZE)
 FV = SECFV
 ```
 
-Let's create a DATA region of size 0x1000 with a predefined array. We move the start of `FVMAIN_COMPACT` a 0x1000 further and put our region in this place:
+用預先定義的陣列建立大小為 0x1000 的 DATA Region。將 `FVMAIN_COMPACT` 的起點往後移 0x1000，把新 Region 放在空出的位置。
 ```
 [FD.OVMF]
 BaseAddress   = $(FW_BASE_ADDRESS)
@@ -262,19 +262,19 @@ FV = FVMAIN_COMPACT
 $(SECFV_OFFSET)|$(SECFV_SIZE)
 FV = SECFV
 ```
-Here I've also added a PCD for the base of our region. It would be equal to `$(FW_BASE_ADDRESS)+$(VARS_SIZE)`. I didn't define a PCD for the region size, as we wouldn't need it. Also you can see that it is possible to use mathematical expressions in region parameters definition.
+這裡也為新 Region 的基底位址加了一個 PCD，值為 `$(FW_BASE_ADDRESS)+$(VARS_SIZE)`。由於不會用到 Region 大小，就不另外定義 PCD。從這裡也可以看到，定義 Region 參數時可以使用數學運算式。
 
-Don't forget to add this new PCD to the `OvmfPkg/OvmfPkg.dec` file:
+別忘了將新 PCD 加入 `OvmfPkg/OvmfPkg.dec`。
 ```
 [PcdsFixedAtBuild]
 ...
 gUefiOvmfPkgTokenSpaceGuid.PcdMyRegionBase|0x55|UINT32|0xa5a5a5a5
 ```
-Here I've used a random token `0xa5a5a5a5` and `0x55` as a default value for the PCD.
+本例任選 `0xa5a5a5a5` 作為 Token，並將 PCD 預設值設為 `0x55`。
 
-# Create application to manipulate custom region data
+# 建立存取自訂 Region 資料的應用程式
 
-Now let's construct our application. It would try to read and write a value at the `PcdMyRegionBase` address.
+現在建立應用程式，嘗試讀寫 `PcdMyRegionBase` 指定位址的值。
 
 `UefiLessonsPkg/FlashAccessRaw/FlashAccessRaw.c`:
 ```
@@ -321,43 +321,43 @@ UefiMain (
   gUefiOvmfPkgTokenSpaceGuid.PcdMyRegionBase   # necessary PCD
 ```
 
-The important thing is that you should't build this app as a part of `UefiLessonsPkg/UefiLessonsPkg.dsc` via standard `build` command like we've used to:
+請注意，這次不能像以往一樣，把應用程式當作 `UefiLessonsPkg/UefiLessonsPkg.dsc` 的一部分，直接用一般的 `build` 指令建置。
 ```
 [Components]
 ...
 UefiLessonsPkg/FlashAccessRaw/FlashAccessRaw.inf
 ```
-If you do it, the `gUefiOvmfPkgTokenSpaceGuid.PcdMyRegionBase` wouldn't get its value from the FDF file. You can verify this if you look at the created AutoGen file (`Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/FlashAccessRaw/FlashAccessRaw/DEBUG/AutoGen.h`). The PCD value in this case is getting assigned to its default value:
+這麼做會讓 `gUefiOvmfPkgTokenSpaceGuid.PcdMyRegionBase` 無法取得 FDF 中的值。查看產生的 AutoGen 檔（`Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/FlashAccessRaw/FlashAccessRaw/DEBUG/AutoGen.h`），就會發現 PCD 採用了預設值。
 ```
 #define _PCD_VALUE_PcdMyRegionBase  0x55U
 ```
-This is why the `FlashAccessRaw` application should be compiled as a part of `OvmfPkg/OvmfPkgX64.dsc`:
+因此應將 `FlashAccessRaw` 應用程式加入 `OvmfPkg/OvmfPkgX64.dsc`。
 ```
 [Components]
   ...
   UefiLessonsPkg/FlashAccessRaw/FlashAccessRaw.inf
 ```
-via OVMF build command:
+使用 OVMF 的建置指令。
 ```
 build --platform=OvmfPkg/OvmfPkgX64.dsc --arch=X64 --buildtarget=RELEASE --tagname=GCC5
 ```
-In this case PCD would get correct value `Build/OvmfX64/RELEASE_GCC5/X64/UefiLessonsPkg/FlashAccessRaw/FlashAccessRaw/DEBUG/AutoGen.h`:
+這次 PCD 就能取得正確的值，請查看 `Build/OvmfX64/RELEASE_GCC5/X64/UefiLessonsPkg/FlashAccessRaw/FlashAccessRaw/DEBUG/AutoGen.h`。
 ```
 #define _PCD_VALUE_PcdMyRegionBase  0xFFC84000U
 ```
 
-Now copy correct version to the shared folder:
+將正確版本複製到共用目錄。
 ```
 cp Build/OvmfX64/RELEASE_GCC5/X64/FlashAccessRaw.efi ~/UEFI_disk/
 ```
-And check it's output:
+查看執行結果。
 ```
 FS0:\> FlashAccessRaw.efi
 Val = 0xEFBEADDE
 Val = 0xEFBEADDE
 ```
 
-You can see that we've correctly read our value from the flash. The `0xEFBEADDE` is just the `0xDEADBEEF` backwards. This is just how little-endian architecture interprets UINT32 numbers in memory.
+我們確實從 Flash 讀到了預期的值。`0xEFBEADDE` 的位元組順序與 `0xDEADBEEF` 相反，這是因為 Little Endian 架構會以這種順序解讀記憶體中的 UINT32。
 
-The second important observation from the output it that the memory-mapped flash region is read-only. It is not possible to rewrite it via pointers.
+從輸出還可以發現，本例對應到記憶體的 Flash 區域是唯讀的，無法透過指標改寫。
 

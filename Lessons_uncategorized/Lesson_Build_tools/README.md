@@ -1,16 +1,16 @@
-In this lesson we are going to look how EDKII configures its build tools.
+本課介紹 EDK II 如何設定建置工具。
 
-As you might remember when you source `edksetup.sh` script for the first time, this script creates `Conf` folder from the contents inside the [https://github.com/tianocore/edk2/tree/master/BaseTools/Conf](https://github.com/tianocore/edk2/tree/master/BaseTools/Conf) directory.
+還記得第一次用 source 執行 `edksetup.sh` 時，指令稿會根據 [BaseTools/Conf](https://github.com/tianocore/edk2/tree/master/BaseTools/Conf) 目錄的內容建立 `Conf` 嗎？
 
-In this lesson we are going to look at the content of the `Conf/tools_def.txt` file which is created from the [https://github.com/tianocore/edk2/blob/master/BaseTools/Conf/tools_def.template](https://github.com/tianocore/edk2/blob/master/BaseTools/Conf/tools_def.template).
+本課要看的是 `Conf/tools_def.txt`，這個檔案由 [https://github.com/tianocore/edk2/blob/master/BaseTools/Conf/tools_def.template](https://github.com/tianocore/edk2/blob/master/BaseTools/Conf/tools_def.template) 產生。
 
-This file defines configurations for the edk2 build tools.
+這個檔案定義了 EDK II 的建置工具設定。
 
-Every configuration is representent in a format `TARGET_TOOLCHAIN_ARCH_COMMANDTYPE_ATTRIBUTE`, for example:
+每筆設定都採用 `TARGET_TOOLCHAIN_ARCH_COMMANDTYPE_ATTRIBUTE` 格式，例如以下設定。
 ```
 RELEASE_VS2013x86_X64_CC_FLAGS     = /nologo /c /WX /GS- /W4 /Gs32768 /D UNICODE /O1b2s /GL /Gy /FIAutoGen.h /EHs-c- /GR- /GF /Gw
 ```
-In this example:
+各欄位的意義如下。
 ```
 TARGET = RELEASE
 TOOLCHAIN = VS2013x86
@@ -18,37 +18,37 @@ ARCH = X64
 COMMANDTYPE = CC
 ATTRIBUTE = FLAGS
 ```
-This means, when the project is build in `RELEASE` mode with a `VS2013x86` toolchain for `X64` architecture use the `FLAGS` flags for the compiler `CC`.
+這表示以 `RELEASE` 模式搭配 `VS2013x86` 工具鏈建置 `X64` 版本時，將 `FLAGS` 指定的選項傳給編譯器 `CC`。
 
-If we use `*` in place of some part of the format string, it means `for every`. For example:
+格式中的欄位若填入 `*`，就表示 `for every`。例如以下設定。
 ```
 *_GCC5_X64_NASM_FLAGS            = -f elf64
 ```
-This means, when the project is build with a `GCC5` toolchain for the `X64` architecture use the `FLAGS` flags for the nasm assembler `NASM`. And this configuration would be active for every build mode (RELEASE/DEBUG/NOOPT).
+這表示使用 `GCC5` 工具鏈建置 `X64` 版本時，將 `FLAGS` 指定的選項傳給 NASM 組譯器 `NASM`。所有建置模式（RELEASE、DEBUG、NOOPT）都適用。
 
-There can be many `*` in the configuration string. For example:
+同一筆設定可以有多個 `*`，例如以下寫法。
 ```
 *_*_*_BROTLI_PATH        = BrotliCompress
 ```
-This means that the `PATH` attribute for the `BROTLI` command is `BrotliCompress`. And this is true for builds for any arch, toolchain or build mode.
+這表示 `PATH` 屬性對應的指令是 `BROTLI`，其值為 `BrotliCompress`。無論架構、工具鏈或建置模式為何，都套用這項設定。
 
-Another example:
+再看一個例子。
 ```
 *_CLANG38_*_MAKE_PATH               = make
 ```
-I guess no explanation is needed at this point. I just wanted to point out, that the `*` could be in any part of the format string.
+現在應該看得懂了。這裡要強調的是，`*` 可以出現在任一欄位。
 
-# `DEF` and `ENV`
+# `DEF` 與 `ENV`
 
-The `tools_def.txt` file has several syntactic constructions to help format strings definition.
+`tools_def.txt` 提供幾種語法，方便定義設定字串。
 
-`DEFINE` statement is used to create a named data that can be later expanded via `DEF` statement. This is similar to the C language define statemnt. For example:
+用 `DEFINE` 為資料命名，之後就能用 `DEF` 展開，類似 C 的 define。以下是範例。
 ```
 DEFINE IASL_OUTFLAGS           = -p
 ...
 *_GCC49_*_ASL_OUTFLAGS         = DEF(IASL_OUTFLAGS)
 ```
-There can be chains of defines:
+定義也可以一層層引用。
 ```
 DEFINE GCC_ASM_FLAGS             = -c -x assembler -imacros AutoGen.h
 DEFINE GCC48_ASM_FLAGS           = DEF(GCC_ASM_FLAGS)
@@ -57,18 +57,18 @@ DEFINE GCC5_ASM_FLAGS            = DEF(GCC49_ASM_FLAGS)
 *_GCC5_X64_ASM_FLAGS             = DEF(GCC5_ASM_FLAGS) -m64
 ```
 
-Another syntactic construction is `ENV`. It is used when the value should be obtained from the environment:
+另一種語法是 `ENV`，用來讀取環境變數的值。
 ```
 *_GCC5_ARM_CC_PATH               = ENV(GCC5_ARM_PREFIX)gcc
 ```
-This way if we cross compile EDKII for the ARM architecture we can set gcc prefix:
+這樣一來，交叉編譯 ARM 版 EDK II 時就能設定 gcc 的前綴。
 ```
 export GCC5_ARM_PREFIX=<...>
 ```
 
-# Precedence rules
+# 優先順序
 
-The more defined statements override the more common ones. The `tools_def.txt` has a comment about the override rules:
+較具體的設定會覆寫較通用的設定。`tools_def.txt` 中有一段註解說明覆寫規則。
 
 ```
 TARGET_TOOLCHAIN_ARCH_COMMANDTYPE_ATTRIBUTE (Highest)
@@ -89,9 +89,9 @@ TARGET_*********_****_***********_ATTRIBUTE
 ******_*********_****_***********_ATTRIBUTE (Lowest)
 ```
 
-# Tools and flags review
+# 工具與選項
 
-Here is some peak on the parameters that currently can be defined for the commands:
+以下列出目前可為指令設定的部分參數。
 
 ```
 TARGET = 
@@ -117,7 +117,7 @@ ATTRIBUTE =
   PATH | FLAGS | OUTFLAGS | XIPFLAGS | GUID | DLL | FAMILY | BUILDRULEFAMILY
 ```
 
-And here are descriptions for some of the common commands:
+以下是幾個常用指令的說明。
 ```
 COMMANDTYPE =
   APP			# C compiler for applications
@@ -138,11 +138,11 @@ COMMANDTYPE =
   VFRPP			# The C pre-processor used to process VFR files
 ```
 
-# Setting  `TARGET`/`TOOLCHAIN`/`ARCH` for the project
+# 設定專案的 `TARGET`、`TOOLCHAIN` 與 `ARCH`
 
-Configuration strings are represented in the form `TARGET_TOOLCHAIN_ARCH_COMMANDTYPE_ATTRIBUTE`.
+設定字串採用 `TARGET_TOOLCHAIN_ARCH_COMMANDTYPE_ATTRIBUTE` 格式。
 
-The first three parameters `TARGET`/`TOOLCHAIN`/`ARCH` are usually constant for the build environment, so we've even fixed them in our `Conf/target.txt` file:
+前三個參數 `TARGET`、`TOOLCHAIN`、`ARCH` 在同一個建置環境中通常固定不變，因此我們已將它們寫入 `Conf/target.txt`。
 ```
 ...
 TARGET                = RELEASE
@@ -150,27 +150,27 @@ TARGET_ARCH           = X64
 TOOL_CHAIN_TAG        = GCC5
 ...
 ```
-But as you remember we can always override them from command prompt to build different configurations:
+需要建置不同版本時，隨時可以用命令列參數覆寫。
 ```
 build <...> --arch=X64 --buildtarget=RELEASE --tagname=GCC5
 ```
 
-# Modify build tools attributes via INF files
+# 透過 INF 檔修改建置工具屬性
 
-It is possible to modify build tools options in the INF files.
+INF 檔也能調整建置工具的選項。
 
-Let's create new app:
+先建立新的應用程式。
 ```
 ./createNewApp.sh BuildOptionsApp
 ```
-And add it to our package DSC file `UefiLessonsPkg/UefiLessonsPkg.dsc`:
+將它加入 Package 的 DSC 檔 `UefiLessonsPkg/UefiLessonsPkg.dsc`。
 ```
 [Components]
   ...
   UefiLessonsPkg/BuildOptionsApp/BuildOptionsApp.inf
 ```
 
-Add this code to the `UefiLessonsPkg/BuildOptionsApp/BuildOptionsApp.c`:
+在 `UefiLessonsPkg/BuildOptionsApp/BuildOptionsApp.c` 加入以下程式碼。
 ```cpp
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
@@ -196,17 +196,17 @@ UefiMain (
 }
 ```
 
-Build our application:
+建置應用程式。
 ```
 $ build --buildtarget=RELEASE
 ```
-And copy result to the QEMU shared folder
+將結果複製到 QEMU 共用目錄。
 ```
 $ cp Build/UefiLessonsPkg/RELEASE_GCC5/X64/BuildOptionsApp.efi ~/UEFI_disk/
 ```
-If you execute our app under UEFI shell now, it wouldn't produce any output as we didn't define any of the defines.
+現在於 UEFI Shell 執行程式不會看到任何輸出，因為尚未定義任何範例中的巨集。
 
-Now let's add this `[BuildOptions]` section to the application INF file:
+接著在應用程式的 INF 檔加入以下 `[BuildOptions]` 區段。
 ```
 [BuildOptions]
   RELEASE_GCC5_X64_CC_FLAGS = "-DMY_RELEASE"
@@ -214,74 +214,74 @@ Now let's add this `[BuildOptions]` section to the application INF file:
   *_GCC5_CC_X64_FLAGS = "-DMY_ALL_TARGETS"
 ```
 
-Now build and test our application in the RELEASE mode:
+以 RELEASE 模式建置並測試。
 ```
 $ build --buildtarget=RELEASE
 $ cp Build/UefiLessonsPkg/RELEASE_GCC5/X64/BuildOptionsApp.efi ~/UEFI_disk/
 ```
-This version would give you this output:
+這個版本會印出以下內容。
 ```
 FS0:\> BuildOptionsApp.efi
 MY_RELEASE is defined
 MY_ALL_TARGETS is defined
 ```
-And if you build with the DEBUG mode:
+改用 DEBUG 模式建置。
 ```
 $ build --buildtarget=DEBUG
 $ cp Build/UefiLessonsPkg/DEBUG_GCC5/X64/BuildOptionsApp.efi ~/UEFI_disk/
 ```
-You would get:
+結果如下。
 ```
 FS0:\> BuildOptionsApp.efi
 MY_DEBUG is defined
 MY_ALL_TARGETS is defined
 ```
 
-If you look closely to the build log you could even see our defines in the EDK2 build output. For example this is a sample from the RELEASE build:
+仔細查看建置紀錄，還能找到我們定義的巨集。以下摘自 RELEASE 的建置紀錄。
 ```
 ...
 "gcc" -MMD -MF /<...>/Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/BuildOptionsApp/BuildOptionsApp/OUTPUT/AutoGen.obj.deps -g -Os -fshort-wchar -fno-builtin -fno-strict-aliasing -Wall -Werror -Wno-array-bounds -include AutoGen.h -fno-common -ffunction-sections -fdata-sections -DSTRING_ARRAY_NAME=BuildOptionsAppStrings -m64 -fno-stack-protector "-DEFIAPI=__attribute__((ms_abi))" -maccumulate-outgoing-args -mno-red-zone -Wno-address -mcmodel=small -fpie -fno-asynchronous-unwind-tables -Wno-address -flto -DUSING_LTO -Os -Wno-unused-but-set-variable -Wno-unused-const-variable "-DMY_RELEASE" "-DMY_ALL_TARGETS" -c -o /<...>/Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/BuildOptionsApp/BuildOptionsApp/OUTPUT/./AutoGen.obj -I/<...>/UefiLessonsPkg/BuildOptionsApp -I/<...>/Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/BuildOptionsApp/BuildOptionsApp/DEBUG -I/<...>/MdePkg -I/<...>/MdePkg/Include -I/<...>/MdePkg/Test/UnitTest/Include -I/<...>/MdePkg/Include/X64 /<...>/Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/BuildOptionsApp/BuildOptionsApp/DEBUG/AutoGen.c
 ...
 ```
 
-The `=` sign in the our statements actually means "append". This is why we have both defines in the end.
-If you want to completely override some attribute, you should use "==" syntax. EDK2 has many necessary options for the `CC_FLAGS`, so you probably shouldn't override this variable, but you might need this functionality for some other attributes.
+這裡的 `=` 代表「附加」，因此最後兩個巨集都會保留。
+若要完全覆寫某項屬性，請使用「==」。EDK II 在 `CC_FLAGS` 中設定了許多必要選項，建議保留。其他屬性則可能需要完全覆寫。
 
-# `FAMILY` attribute
+# `FAMILY` 屬性
 
-With the help of a `FAMILY` attribute, it is possible to define rules for several toolchains. For example if we have these strings in the `tools_def.txt` file:
+透過 `FAMILY` 屬性，可以為多個工具鏈定義共用規則。例如，假設 `tools_def.txt` 中有以下設定。
 ```
 *_GCC48_*_*_FAMILY               = GCC
 *_GCC49_*_*_FAMILY               = GCC
 *_GCC5_*_*_FAMILY                = GCC
 ```
 
-Then we can add append like this:
+接著就能用這種方式附加選項。
 ```
 [BuildOptions]
   GCC:*_*_*_CC_FLAGS = "-DMY_FAMILY"
 ```
 
-And it would be active if our toolchain one of the GCC48/GCC49/GCC5
+選用 GCC48、GCC49 或 GCC5 時都會生效。
 
-# Command substitution in the tools options
+# 在工具選項中使用指令替換
 
-As we were adding defines to the gcc in our example, I want to point out one interesting usage of this feature.
+剛才的範例為 gcc 加入巨集定義。這裡再介紹一個有趣的用法。
 
-Look at the [https://github.com/tianocore/edk2/blob/master/EmbeddedPkg/Library/VirtualRealTimeClockLib/VirtualRealTimeClockLib.inf](https://github.com/tianocore/edk2/blob/master/EmbeddedPkg/Library/VirtualRealTimeClockLib/VirtualRealTimeClockLib.inf) `BuildOptions` section:
+請看 [https://github.com/tianocore/edk2/blob/master/EmbeddedPkg/Library/VirtualRealTimeClockLib/VirtualRealTimeClockLib.inf](https://github.com/tianocore/edk2/blob/master/EmbeddedPkg/Library/VirtualRealTimeClockLib/VirtualRealTimeClockLib.inf) 的 `BuildOptions` 區段。
 ```
 [BuildOptions]
   GCC:*_*_*_CC_FLAGS = -DBUILD_EPOCH=`date +%s`
 ```
-Here you can see that it is even possible to use command substitution in the `BuildOptions`. Fun, right?
+原來 `BuildOptions` 也能使用指令替換！
 
-In case you don't know this command gives current date as Unix time (which is the number of (non-leap) seconds since 1970-01-01). Try to execute it in you Linux shell:
+這個指令會以 Unix time 表示目前時間，也就是自 1970-01-01 起經過的秒數，不計閏秒。可以在 Linux Shell 試試看。
 ```
 $ date +%s
 1657034765
 ```
 
-In the code [https://github.com/tianocore/edk2/blob/master/EmbeddedPkg/Library/VirtualRealTimeClockLib/VirtualRealTimeClockLib.c] this define is used like this:
+[VirtualRealTimeClockLib.c](https://github.com/tianocore/edk2/blob/master/EmbeddedPkg/Library/VirtualRealTimeClockLib/VirtualRealTimeClockLib.c) 中的程式碼這樣使用這個巨集。
 ```cpp
 EFI_STATUS
 EFIAPI
@@ -297,17 +297,17 @@ LibGetTime (
 }
 ```
 
-# Modify build tools attributes via DSC files
+# 透過 DSC 檔修改建置工具屬性
 
-Besides the INF files it is also possible to modify build tool attributes via the DSC file.
+除了 INF，也可以透過 DSC 修改建置工具屬性。
 
-You can do it globally for all the package modules via the `[BuildOptions]` section like we did in the INF file:
+如同 INF 的做法，在 `[BuildOptions]` 區段設定即可套用至 Package 中的所有 Module。
 ```
 [BuildOptions]
   RELEASE_GCC5_X64_CC_FLAGS = "-DMY_RELEASE_DSC"
 ```
 
-Or only for individual modules:
+也可以只針對個別 Module 設定。
 ```
 [Components]
   ...
@@ -318,31 +318,31 @@ Or only for individual modules:
   }
 ```
 
-In the first case this would lead to recompilation of all the modules listed in the DSC. And in the second case build system will recompile only one module.
+第一種做法會重新編譯 DSC 中列出的所有 Module，第二種只會重新編譯指定的 Module。
 
-# Section tag
+# 區段標籤
 
-In the examples above we've always used `[BuildOptions]` name for our section. But this is just a short form. The most full form for the section is `[BuildOptions.$(arch).CodeBase.ModuleType]`.
-Here are:
-- `$(arch)` - target architecture. You can use `common` for any architecture or define particular rules just for particalar one like `X64`, `AARCH64`, ...
-- `CodeBase` - this is equal to the `EDKII`
-- `ModuleType` - with this option we can define options for different classes of modules, e.g. `DXE_RUNTIME_DRIVER`, `SMM_CORE`. This value corresponds to the `MODULE_TYPE` value in the INF files
+前面使用的 `[BuildOptions]` 是簡寫，完整格式為 `[BuildOptions.$(arch).CodeBase.ModuleType]`。
+各欄位的意義如下。
+- `$(arch)` 代表目標架構。`common` 適用於所有架構，也可以指定 `X64`、`AARCH64` 等個別架構。
+- `CodeBase` 的值為 `EDKII`。
+- `ModuleType` 可依 Module 類型設定選項，例如 `DXE_RUNTIME_DRIVER`、`SMM_CORE`，對應 INF 中的 `MODULE_TYPE`。
 
-So the section `[BuildOptions.X64.EDKII.DXE_RUNTIME_DRIVER]` would change build options for the modules of type `DXE_RUNTIME_DRIVER` if they are compiled for the `X64` arch.
+因此，`[BuildOptions.X64.EDKII.DXE_RUNTIME_DRIVER]` 區段只會變更類型為 `DXE_RUNTIME_DRIVER` 且目標架構為 `X64` 的 Module 的建置選項。
 
-The `[BuildOptions]` is the shortest form, but it is possible to have all intermidiate forms. For example `[BuildOptions.X64]` section name is allowed.
+`[BuildOptions]` 是最短的寫法，也可以只寫部分限定詞，例如 `[BuildOptions.X64]`。
 
-Also it is possible to list several names as a section name. Look at this as an example:
+同一個區段也可以列出多個名稱，例如以下寫法。
 ```
 [BuildOptions.common.EDKII.DXE_RUNTIME_DRIVER, BuildOptions.common.EDKII.COMBINED_SMM_DXE, BuildOptions.common.EDKII.DXE_SMM_DRIVER, BuildOptions.common.EDKII.SMM_CORE, BuildOptions.Common.EDK.DXE_RUNTIME_DRIVER]
 ```
-With this you could define the same modifiers for different situations.
+如此便能讓多種情況共用同一組調整值。
 
-# Override priority
+# 覆寫優先順序
 
-Generally if we use override `==` syntax, the DSC override would take the precedence over the INF override. But if we use `[BuildOptions.$(arch).CodeBase.ModuleType]` section names, things get a little bit more complicated.
+使用 `==` 覆寫時，通常 DSC 優先於 INF。不過，一旦在 `[BuildOptions.$(arch).CodeBase.ModuleType]` 區段名稱中指定條件，規則就比較複雜。
 
-Here is complete override sequence from the EDKII docs:
+以下是 EDK II 規格列出的完整覆寫順序。
 ```
 HIGHEST PRIORITY
 - DSC file's component scoped <BuildOptions> for individual INF files
@@ -357,9 +357,9 @@ HIGHEST PRIORITY
 LOWEST PRIORITY
 ```
 
-# Links
+# 參考連結
 
-Here are links to the EDKII docs about `BuildOptions` section:
-- in the INF file: [https://edk2-docs.gitbook.io/edk-ii-inf-specification/3_edk_ii_inf_file_format/35_-buildoptions-_sections](https://edk2-docs.gitbook.io/edk-ii-inf-specification/3_edk_ii_inf_file_format/35_-buildoptions-_sections) and [https://github.com/tianocore-docs/edk2-InfSpecification/blob/master/2_inf_overview/26_%5Bbuildoptions%5D_section.md](https://github.com/tianocore-docs/edk2-InfSpecification/blob/master/2_inf_overview/26_%5Bbuildoptions%5D_section.md)
-- in the DSC file: [https://edk2-docs.gitbook.io/edk-ii-dsc-specification/3_edk_ii_dsc_file_format/36_-buildoptions-_sections](https://edk2-docs.gitbook.io/edk-ii-dsc-specification/3_edk_ii_dsc_file_format/36_-buildoptions-_sections) and [https://github.com/tianocore-docs/edk2-DscSpecification/blob/master/2_dsc_overview/24_%5Bbuildoptions%5D_section.md](https://github.com/tianocore-docs/edk2-DscSpecification/blob/master/2_dsc_overview/24_%5Bbuildoptions%5D_section.md)
+以下是 EDK II 規格對 `BuildOptions` 區段的說明。
+- INF 檔請參閱 [https://edk2-docs.gitbook.io/edk-ii-inf-specification/3_edk_ii_inf_file_format/35_-buildoptions-_sections](https://edk2-docs.gitbook.io/edk-ii-inf-specification/3_edk_ii_inf_file_format/35_-buildoptions-_sections) 與 [https://github.com/tianocore-docs/edk2-InfSpecification/blob/master/2_inf_overview/26_%5Bbuildoptions%5D_section.md](https://github.com/tianocore-docs/edk2-InfSpecification/blob/master/2_inf_overview/26_%5Bbuildoptions%5D_section.md)。
+- DSC 檔請參閱 [https://edk2-docs.gitbook.io/edk-ii-dsc-specification/3_edk_ii_dsc_file_format/36_-buildoptions-_sections](https://edk2-docs.gitbook.io/edk-ii-dsc-specification/3_edk_ii_dsc_file_format/36_-buildoptions-_sections) 與 [https://github.com/tianocore-docs/edk2-DscSpecification/blob/master/2_dsc_overview/24_%5Bbuildoptions%5D_section.md](https://github.com/tianocore-docs/edk2-DscSpecification/blob/master/2_dsc_overview/24_%5Bbuildoptions%5D_section.md)。
 

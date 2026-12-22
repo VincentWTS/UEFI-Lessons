@@ -1,8 +1,8 @@
-When we put file in the `FD` directly we set file address/size explicitly. We can assign PCDs to these values and use them in the code to access data.
+直接將檔案放入 `FD` 時，我們會明確指定檔案位址與大小。可以將這些值指定給 PCD，供程式存取資料。
 
-But when you put files in the `FV`, you don't have anything like that. Files are placed one after another in the FFS. But lukily UEFI offers us a protocol to access files from the `FV` - `EFI_FIRMWARE_VOLUME2_PROTOCOL`.
+將檔案放入 `FV` 時就沒有這些設定，檔案會依序排入 FFS。好在 UEFI 提供了存取 `FV` 內檔案的 Protocol，也就是 `EFI_FIRMWARE_VOLUME2_PROTOCOL`。
 
-In this definition from the specification you can see what capabilities it offers:
+從規格中的定義可以看出它提供哪些功能。
 ```
 EFI_FIRMWARE_VOLUME2_PROTOCOL
 
@@ -45,9 +45,9 @@ The Firmware Volume Protocol contains the file-level abstraction to the firmware
 some firmware volume attribute reporting and configuration services.
 ```
 
-Let's write an application that would utilize this protocol to read files from the current FV.
+來寫一個應用程式，透過這個 Protocol 讀取目前 FV 中的檔案。
 
-We name our application `FfsFile`. Here is its help message:
+應用程式命名為 `FfsFile`，使用說明如下。
 ```
 VOID Usage()
 {
@@ -64,12 +64,12 @@ VOID Usage()
   Print(L"<SectionInstance>: section instance number in a target file\n");
 }
 ```
-Our application allows 3 methods of launching:
-- `FfsFile` - list all available files,
-- `FfsFile <FileGUID>` - output information about specific file,
-- `FfsFile <FileGUID> <SectionType> <SectionInstance>` - output information about specific section in the specific file.
+共有三種執行方式。
+- `FfsFile` 列出所有可用的檔案。
+- `FfsFile <FileGUID>` 顯示指定檔案的資訊。
+- `FfsFile <FileGUID> <SectionType> <SectionInstance>` 顯示指定檔案中特定 Section 的資訊。
 
-As you see, we need to parse incoming arguments, therefore it is better to construct our application with `ShellCEntryLib`. Also we would use the aforementioned `EFI_FIRMWARE_VOLUME_PROTOCOL`, so we need to include this as a protocol to the INF file `UefiLessonsPkg/FfsFile/FfsFile.inf`:
+由於需要解析參數，適合使用 `ShellCEntryLib` 建立應用程式。我們還會用到前面提過的 `EFI_FIRMWARE_VOLUME_PROTOCOL`，因此要把這個 Protocol 加入 INF 檔 `UefiLessonsPkg/FfsFile/FfsFile.inf`。
 ```
 [Defines]
   INF_VERSION                    = 1.25
@@ -93,7 +93,7 @@ As you see, we need to parse incoming arguments, therefore it is better to const
   gEfiFirmwareVolume2ProtocolGuid
 ```
 
-Now the C code. First we need to parse input arguments:
+接著撰寫 C 程式碼。先解析輸入參數。
 ```cpp
 INTN
 EFIAPI
@@ -167,7 +167,7 @@ ShellAppMain (
 }
 ```
 
-Right after the argument parsing we need to get the protocol:
+解析完參數後，立即取得 Protocol。
 ```cpp
 EFI_FIRMWARE_VOLUME2_PROTOCOL* FV2Protocol;
 Status = gBS->LocateProtocol(
@@ -181,14 +181,14 @@ if (EFI_ERROR(Status)) {
 }
 ```
 
-Don't forget to add these headers for the protocol:
+別忘了加入這個 Protocol 需要的標頭檔。
 ```cpp
 #include <Pi/PiFirmwareFile.h>
 #include <Pi/PiFirmwareVolume.h>
 #include <Protocol/FirmwareVolume2.h>
 ```
 
-Next we split the program functionality to three functions:
+將程式功能分成三個函式。
 ```cpp
 if (Argc == 1)
   return PrintFiles(FV2Protocol);
@@ -202,7 +202,7 @@ if (Argc == 4)
 
 # `FfsFile`
 
-Let's start with a first one:
+先看第一個函式。
 ```cpp
 EFI_STATUS
 PrintFiles(
@@ -234,7 +234,7 @@ PrintFiles(
 }
 ```
 
-Here the function utilizes `GetNextFile()` function from the protocol. Simplified description from the specification:
+這裡呼叫 Protocol 的 `GetNextFile()` 函式。以下是規格說明的簡化版。
 ```
 EFI_FIRMWARE_VOLUME2_PROTOCOL.GetNextFile()
 
@@ -265,9 +265,9 @@ Size		Pointer to a caller-allocated UINTN. If a matching file is found, the file
 Description:
 GetNextFile() is the interface that is used to search a firmware volume for a particular file. It is called successively until the desired file is located or the function returns EFI_NOT_FOUND.
 ```
-To enumerate all the files in the FFS we just need to use this function continiously until it would return an error.
+要列舉 FFS 中的所有檔案，只要反覆呼叫這個函式，直到它回傳錯誤。
 
-`FileTypeString` that we've here returns a description string for the `EFI_FV_FILETYPE` value:
+這裡的 `FileTypeString` 會傳回 `EFI_FV_FILETYPE` 值對應的說明字串。
 ```cpp
 CHAR16* FileTypeString(EFI_FV_FILETYPE FileType)
 {
@@ -314,7 +314,7 @@ CHAR16* FileTypeString(EFI_FV_FILETYPE FileType)
 }
 ```
 
-This is the output that I've recieved in OVMF with our application:
+以下是我在 OVMF 中執行程式得到的輸出。
 ```
 FS0:\> FfsFile.efi
 FC510EE7-FFDC-11D4-BD41-0080C73C8881 - FREEFORM - 68 bytes
@@ -419,7 +419,7 @@ FE5CEA76-4F72-49E8-986F-2CD899DFFE5D - DRIVER - 10190 bytes
 CBD2E4D5-7068-4FF5-B462-9822B4AD8D60 - DRIVER - 41062 bytes
 ```
 
-The most of the files are DXE DRIVERs except these ones:
+除了以下幾個檔案，其餘都是 DXE Driver。
 ```
 FC510EE7-FFDC-11D4-BD41-0080C73C8881 - FREEFORM - 68 bytes		# DXE APRIORI file
 D6A2CB7F-6A18-4E2F-B43B-9920A733700A - DXE_CORE - 103590 bytes          # DXE CORE (MdeModulePkg/Core/Dxe/DxeMain.inf)
@@ -433,9 +433,9 @@ D6A2CB7F-6A18-4E2F-B43B-9920A733700A - DXE_CORE - 103590 bytes          # DXE CO
 
 # `FfsFile <FileGUID>`
 
-Now to the second part - outputing file information by its GUID name.
+第二部分是依檔案名稱（GUID）顯示檔案資訊。
 
-For this functionality we would need `ReadFile` function from the protocol:
+這項功能需要 Protocol 的 `ReadFile` 函式。
 ```
 EFI_FIRMWARE_VOLUME2_PROTOCOL.ReadFile()
 
@@ -468,7 +468,7 @@ Description:
 ReadFile() is used to retrieve any file from a firmware volume during the DXE phase.
 ```
 
-Here is how we can use it:
+用法如下。
 ```cpp
 EFI_STATUS
 ReadFile(
@@ -511,9 +511,9 @@ ReadFile(
 }
 ```
 
-We use custom `VOID PrintBuffer(UINT8* Buffer, UINTN BufferSize)` function to output retrieved buffer data similar to `hexdump`. You can look at the sources for the actual code.
+我們用自訂的 `VOID PrintBuffer(UINT8* Buffer, UINTN BufferSize)` 函式印出取得的緩衝區資料，格式類似 `hexdump`。實作細節請參閱原始碼。
 
-Besides printing raw buffer let's try to manually parse it. If the file has RAW type, it wouldn't have any sections but in other cases we can try to parse `EFI_COMMON_SECTION_HEADER` data at the start and walk sections one by one. Don't forget that every section would be aligned to 4-byte boundary:
+除了印出原始資料，也試著手動解析。RAW 檔案不含 Section，其他檔案則可以先解析開頭的 `EFI_COMMON_SECTION_HEADER`，再逐一走訪 Section。記得每個 Section 都要對齊 4 位元組邊界。
 ```cpp
   Print(L"-------------------------------------\n");
   if (FileType == EFI_FV_FILETYPE_RAW)
@@ -532,7 +532,7 @@ Besides printing raw buffer let's try to manually parse it. If the file has RAW 
   }
 ```
 
-The `SectionTypeString` here is a helper to transform `EFI_SECTION_TYPE` value to the text representation similar to `FileTypeString`:
+輔助函式 `SectionTypeString` 會將 `EFI_SECTION_TYPE` 的值轉成文字，做法類似 `FileTypeString`。
 ```cpp
 CHAR16* SectionTypeString(EFI_SECTION_TYPE SectionType)
 {
@@ -573,14 +573,14 @@ CHAR16* SectionTypeString(EFI_SECTION_TYPE SectionType)
 }
 ```
 
-For the test create 3 text files:
+建立三個文字檔來測試。
 ```
 $ echo "hello" > "hello.txt"
 $ echo "my" > "my.txt"
 $ echo "world!" > "world.txt"
 ```
 
-And add such complicated file to the `FV.DXEFV`:
+在 `FV.DXEFV` 中加入以下結構較複雜的檔案。
 ```
 [FV.DXEFV]
 ...
@@ -596,12 +596,12 @@ FILE FREEFORM = 9ccae251-a1e0-4999-af44-780bacaf9a3a {
 }
 ```
 
-Rebuild OVMF image:
+重新建置 OVMF 映像檔。
 ```
 build --platform=OvmfPkg/OvmfPkgX64.dsc --arch=X64 --buildtarget=RELEASE --tagname=GCC5
 ```
 
-Verify that our file indeed is added to the FFS:
+確認檔案已加入 FFS。
 ```
 FS0:\> FfsFile.efi
 ...
@@ -609,7 +609,7 @@ FS0:\> FfsFile.efi
 ...
 ```
 
-Now output information about our file:
+接著顯示檔案資訊。
 ```
 FS0:\> FfsFile.efi 9ccae251-a1e0-4999-af44-780bacaf9a3a
 FileType=FREEFORM
@@ -642,11 +642,11 @@ Data:
 0x00000050: 23 E0 DD 04 03 2C 03 74 2A E3 C4 00 00           |#....,.t*....|
 ```
 
-As you can see here lies a problem with our manual section parsing. We need to decode all the complicated sections like `COMPRESS/GUIDED/FV_IMAGE`. It is possible, but if you just want to read specific section like `UI` in the center of our file there is a better way.
+這裡就看出手動解析 Section 的困難了。我們得自行解碼 `COMPRESS/GUIDED/FV_IMAGE` 等複雜的 Section。雖然做得到，但若只想讀取檔案中間的 `UI` 等特定 Section，還有更簡單的方法。
 
 # `FfsFile <FileGUID> <SectionType> <SectionInstance>`
 
-Now the final part - reading file sections. For this part we would use `ReadSection` API from the protocol:
+最後一部分是讀取檔案中的 Section。這裡會用到 Protocol 的 `ReadSection` API。
 ```
 EFI_FIRMWARE_VOLUME2_PROTOCOL.ReadSection()
 
@@ -679,7 +679,7 @@ Description:
 ReadSection() is used to retrieve a specific section from a file within a firmware volume. The section returned is determined using a depth-first, left-to-right search algorithm through all sections found in the specified file.
 ```
 
-The usage is very simple:
+用法很簡單。
 ```cpp
 EFI_STATUS
 ReadSection(
@@ -713,14 +713,14 @@ ReadSection(
 }
 ```
 
-The `ReadSection` API can easily read section inside the complicated stuctures:
+`ReadSection` API 可以直接讀出巢狀結構中的 Section。
 ```
 FS0:\> FfsFile.efi 9ccae251-a1e0-4999-af44-780bacaf9a3a UI 0
 Section USER_INTERFACE 0
 0x00000000: 4D 00 79 00 55 00 49 00 00 00                    |M.y.U.I...|
 ```
 
-If there are several sections of the same type, you just need to provide correct index:
+若有多個相同類型的 Section，只要指定正確的索引即可。
 ```
 FS0:\> FfsFile.efi 9ccae251-a1e0-4999-af44-780bacaf9a3a RAW 0
 Section RAW 0
@@ -733,7 +733,7 @@ Section RAW 2
 0x00000000: 77 6F 72 6C 64 21 0A                             |world!.|
 ```
 
-If you use `ALL` section type it is even possible to output file data content completely:
+將 Section 類型指定為 `ALL`，甚至可以印出完整的檔案資料。
 ```
 FS0:\> FfsFile.efi 9ccae251-a1e0-4999-af44-780bacaf9a3a ALL 9
 Section ALL 9

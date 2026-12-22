@@ -1,4 +1,4 @@
-In our DEC file we have Dynamic and DynamicEx PCDs:
+我們的 DEC 檔中有 Dynamic 和 DynamicEx PCD。
 ```
 [PcdsDynamic]
   gUefiLessonsPkgTokenSpaceGuid.PcdDynamicInt32|0xCAFECAFE|UINT32|0x4F9259A3
@@ -6,7 +6,7 @@ In our DEC file we have Dynamic and DynamicEx PCDs:
 [PcdsDynamicEx]
   gUefiLessonsPkgTokenSpaceGuid.PcdDynamicExInt32|0xBABEBABE|UINT32|0xAF35F3B2
 ```
-When we were investigating PCD override via DSC file we've used `PcdsDynamicDefault` and `PcdsDynamicExDefault` section names:
+先前研究如何透過 DSC 覆寫 PCD 時，我們用過 `PcdsDynamicDefault` 和 `PcdsDynamicExDefault` 兩種區段名稱。
 ```
 [PcdsDynamicDefault]
   gUefiLessonsPkgTokenSpaceGuid.PcdDynamicInt32|0x11111111
@@ -14,21 +14,21 @@ When we were investigating PCD override via DSC file we've used `PcdsDynamicDefa
 [PcdsDynamicExDefault]
   gUefiLessonsPkgTokenSpaceGuid.PcdDynamicExInt32|0x22222222
 ```
-The section name in this case plays important role. It sets the PCD storage method. The EDKII supports 3 storage methods for Dynamic/DynamicEx PCDs:
-- `Default` - PCDs of this kind are stored in temporary memory (`[PcdsDynamicDefault]/[PcdsDynamicExDefault]`)
-- `Hii` - PCDs of this kind are stored in EFI variables (`[PcdsDynamicHii]/[PcdsDynamicExHii]`)
-- `Vpd` - PCDs of this kind are stored in read-only VPD data (`[PcdsDynamicVpd]/[PcdsDynamicExVpd]`)
+區段名稱很重要，它決定 PCD 的儲存方式。EDK II 支援三種 Dynamic／DynamicEx PCD 儲存方式。
+- `Default` 存放在暫存記憶體中（`[PcdsDynamicDefault]/[PcdsDynamicExDefault]`）。
+- `Hii` 存放在 EFI 變數中（`[PcdsDynamicHii]/[PcdsDynamicExHii]`）。
+- `Vpd` 存放在唯讀的 VPD 資料中（`[PcdsDynamicVpd]/[PcdsDynamicExVpd]`）。
 
-So far we've worked only with `Default` PCDs. Initial values for these PCDs are always the same on each boot, it is the values encoded in the PCD database. All the PCD value changes happen in the temporary memory, so on the next boot you start from defaults.
+目前為止我們只用過 `Default` PCD。每次開機的初始值都相同，來自 PCD Database。所有變更都只保留在暫存記憶體中，下次開機又會從預設值開始。
 
-Now let's try to investigate `Hii` PCDs.
+接著研究 `Hii` PCD。
 
-For this storage method PCDs are declared this way:
+使用這種儲存方式時，PCD 的宣告格式如下。
 ```
 <TokenGuid>.<TokenName>|<EFI Var Name>|<EFI Var GUID>|<Offset in EFI Var>[|<Override value>[|<EFI Var attributes>]]
 ```
 
-For example let's use this code in the DSC file:
+例如，在 DSC 中加入以下設定。
 ```
 [PcdsDynamicHii]
   gUefiLessonsPkgTokenSpaceGuid.PcdDynamicInt32|L"MyHiiVar"|gUefiLessonsPkgTokenSpaceGuid|0x5|0x11111111|BS,RT
@@ -36,9 +36,9 @@ For example let's use this code in the DSC file:
 [PcdsDynamicExHii]
   gUefiLessonsPkgTokenSpaceGuid.PcdDynamicExInt32|L"MyExHiiVar"|gUefiLessonsPkgTokenSpaceGuid|0x7|0x22222222|BS
 ```
-Here we've used the same GUID for the EFI var that we use for the PCD token space, but you should know that it is not mandatory.
+這裡的 EFI 變數和 PCD Token Space 使用相同的 GUID，兩者也可以不同。
 
-Now additionaly correct `PCDLesson` application, so it would only get these PCDs, without any modifications:
+再修改 `PCDLesson` 應用程式，讓它只讀取這些 PCD，略過修改的步驟。
 ```cpp
 if (PcdToken(PcdDynamicInt32)) {
   Print(L"PcdDynamicInt32=0x%x\n", PcdGet32(PcdDynamicInt32));
@@ -48,14 +48,14 @@ if (PcdToken(PcdDynamicInt32)) {
 Print(L"PcdDynamicExInt32=0x%x\n", PcdGetEx32(&gUefiLessonsPkgTokenSpaceGuid, PcdDynamicExInt32));
 ```
 
-Rebuild OVMF and copy updated `PCDLesson.efi` application to the shared folder:
+重新建置 OVMF，將更新後的 `PCDLesson.efi` 複製到共用目錄。
 ```
 build --platform=OvmfPkg/OvmfPkgX64.dsc --arch=X64 --buildtarget=RELEASE --tagname=GCC5
 
 $ cp Build/OvmfX64/RELEASE_GCC5/X64/PCDLesson.efi ~/UEFI_disk/
 ```
 
-Check the `parse_pcd_db` output:
+查看 `parse_pcd_db` 的輸出。
 ```
 $ parse_pcd_db \
 --peidb "Build/OvmfX64/RELEASE_GCC5/X64/MdeModulePkg/Universal/PCD/Pei/Pcd/OUTPUT/PEIPcdDataBase.raw" \
@@ -100,9 +100,9 @@ Value:
 0x22222222 (=572662306)
 ```
 
-You can see that now our PCDs are encoded completely differently in the PCD database.
+現在這些 PCD 在 PCD Database 中的編碼方式完全不同了。
 
-Now launch OVMF. You can check `DumpDynPcd.efi` output, but it doesn't show anything specific about the PCD storage methood:
+啟動 OVMF。可以查看 `DumpDynPcd.efi` 的輸出，不過它沒有特別顯示 PCD 的儲存方式。
 ```
 FS0:\> DumpDynPcd.efi
 ...
@@ -113,15 +113,15 @@ Default Token Space
   Token = 0xAF35F3B2 - Type = UINT32:DYNAMICEX  - Size = 0x4 - Value = 0x22222222
 ```
 
-Check the EFI Variables under the `gUefiLessonsPkgTokenSpaceGuid`:
+查看 `gUefiLessonsPkgTokenSpaceGuid` 底下的 EFI 變數。
 ```
 FS0:\> dmpstore -guid 150cab53-ad47-4385-b5dd-bcfc76bacaf0
 dmpstore: No matching variables found. Guid 150CAB53-AD47-4385-B5DD-BCFC76BACAF0
 ```
 
-So our PCDs didn't create any EFI variables.
+目前這些 PCD 還沒有建立任何 EFI 變數。
 
-Let's execute our `PCDLesson.efi` application that right now only use `PcdGet*` functions:
+執行 `PCDLesson.efi`。這個版本只呼叫 `PcdGet*` 函式。
 ```
 FS0:\> PCDLesson.efi
 ...
@@ -129,15 +129,15 @@ PcdDynamicInt32=0x11111111
 PcdDynamicExInt32=0x22222222
 ```
 
-And check the EFI variables again:
+再次查看 EFI 變數。
 ```
 FS0:\> dmpstore -guid 150cab53-ad47-4385-b5dd-bcfc76bacaf0
 dmpstore: No matching variables found. Guid 150CAB53-AD47-4385-B5DD-BCFC76BACAF0
 ```
 
-The point of this is that `PcdGet*` doesn't work with the EFI variable interface if there is no EFI variable beforehand. In this case `PcdGet*` simply returns default value from the PCD Database.
+重點是，若對應的 EFI 變數尚不存在，`PcdGet*` 不會建立變數。這時 `PcdGet*` 直接回傳 PCD Database 中的預設值。
 
-Now let's return the `PcdSet*` code to our `PCDLesson.efi` application:
+現在把 `PcdSet*` 的程式碼加回 `PCDLesson.efi`。
 ```cpp
 if (PcdToken(PcdDynamicInt32)) {
   Print(L"PcdDynamicInt32=0x%x\n", PcdGet32(PcdDynamicInt32));
@@ -155,14 +155,14 @@ Print(L"Status=%r\n", Status);
 Print(L"PcdDynamicExInt32=0x%x\n", PcdGetEx32(&gUefiLessonsPkgTokenSpaceGuid, PcdDynamicExInt32));
 ```
 
-Again rebuild OVMF and copy updated `PCDLesson.efi` application to the shared folder:
+再次建置 OVMF，將更新後的 `PCDLesson.efi` 複製到共用目錄。
 ```
 build --platform=OvmfPkg/OvmfPkgX64.dsc --arch=X64 --buildtarget=RELEASE --tagname=GCC5
 
 $ cp Build/OvmfX64/RELEASE_GCC5/X64/PCDLesson.efi ~/UEFI_disk/
 ```
 
-Repeat our experiment:
+重複剛才的實驗。
 ```
 FS0:\> dmpstore -guid 150cab53-ad47-4385-b5dd-bcfc76bacaf0
 dmpstore: No matching variables found. Guid 150CAB53-AD47-4385-B5DD-BCFC76BACAF0
@@ -183,18 +183,18 @@ Variable RT+BS '150CAB53-AD47-4385-B5DD-BCFC76BACAF0:MyHiiVar' DataSize = 0x09
   00000000: 00 00 00 00 00 EF BE EF-BE                       *.........*
 ```
 
-As you can see the `PcdSet*` statements have created EFI variables that were not present before. The variables were created with a minimal possible size = `Offset in EFI Var` + `sizeof(value)`.
-In our case it is `5 + 4 = 9 = 0x09` and `7 + 4 = 11 = 0x0B`.
-You can see how all the fields from the PCD statement in the DSC are transformed to the EFI variable settings.
+這次 `PcdSet*` 建立了原本不存在的 EFI 變數。變數大小取所需的最小值，等於 `Offset in EFI Var` 加上 `sizeof(value)`。
+本例分別是 `5 + 4 = 9 = 0x09` 和 `7 + 4 = 11 = 0x0B`。
+從中可以看出 DSC 內 PCD 宣告的各欄位如何對應到 EFI 變數設定。
 
-# `Non-volatile` variables
+# `Non-volatile` 變數
 
-As we didn't give our variables the `NV` attributes they wouldn't be present on the next OVMF reboot from the start.
+先前沒有為變數指定 `NV` 屬性，因此下次重新啟動 OVMF 時，這些變數一開始並不存在。
 ```
 FS0:\> dmpstore -guid 150cab53-ad47-4385-b5dd-bcfc76bacaf0
 dmpstore: No matching variables found. Guid 150CAB53-AD47-4385-B5DD-BCFC76BACAF0
 ```
-So let's add `NV` attribute to our PCDs:
+為 PCD 加上 `NV` 屬性。
 ```
 [PcdsDynamicHii]
   gUefiLessonsPkgTokenSpaceGuid.PcdDynamicInt32|L"MyHiiVar"|gUefiLessonsPkgTokenSpaceGuid|0x5|0x11111111|BS,RT,NV
@@ -203,7 +203,7 @@ So let's add `NV` attribute to our PCDs:
   gUefiLessonsPkgTokenSpaceGuid.PcdDynamicExInt32|L"MyExHiiVar"|gUefiLessonsPkgTokenSpaceGuid|0x7|0x22222222|BS,NV
 ```
 
-Rebuild OVMF and repeat our test:
+重新建置 OVMF 並重做測試。
 ```
 FS0:\> dmpstore -guid 150cab53-ad47-4385-b5dd-bcfc76bacaf0
 dmpstore: No matching variables found. Guid 150CAB53-AD47-4385-B5DD-BCFC76BACAF0
@@ -223,7 +223,7 @@ Variable NV+RT+BS '150CAB53-AD47-4385-B5DD-BCFC76BACAF0:MyHiiVar' DataSize = 0x0
   00000000: 00 00 00 00 00 EF BE EF-BE                       *.........*
 ```
 
-Now restart OVMF and check EFI variables content:
+重新啟動 OVMF，查看 EFI 變數內容。
 ```
 FS0:\> dmpstore -guid 150cab53-ad47-4385-b5dd-bcfc76bacaf0
 Variable NV+BS '150CAB53-AD47-4385-B5DD-BCFC76BACAF0:MyExHiiVar' DataSize = 0x0B
@@ -232,7 +232,7 @@ Variable NV+RT+BS '150CAB53-AD47-4385-B5DD-BCFC76BACAF0:MyHiiVar' DataSize = 0x0
   00000000: 00 00 00 00 00 EF BE EF-BE                       *.........*
 ```
 
-As you can see now the EFI variables are present from the start. And `PcdGet*`/`PcdSet*` functions successfully use their content:
+現在開機時就能看到這些 EFI 變數。`PcdGet*` 和 `PcdSet*` 也都能正常存取它們的內容。
 ```
 FS0:\> PCDLesson.efi
 ...
@@ -244,12 +244,12 @@ Status=Success
 PcdDynamicExInt32=0x77777777
 ```
 
-So the PCD default values are used only if there is no EFI variable. If the according EFI variable is present in the system the `PcdGet*` functions just read its content.
+因此，本例中只有在 EFI 變數不存在時才會採用 PCD 預設值。若系統中已有對應的 EFI 變數，`PcdGet*` 就直接讀取它的內容。
 
 
-# Simplified override
+# 簡化覆寫設定
 
-It is possible to omit EFI variable attributes or value override in the PCD declaration. For example:
+宣告 PCD 時，可以省略 EFI 變數屬性或覆寫值。例如以下設定。
 ```
 [PcdsDynamicHii]
   gUefiLessonsPkgTokenSpaceGuid.PcdDynamicInt32|L"MyHiiVar"|gUefiLessonsPkgTokenSpaceGuid|0x5
@@ -258,7 +258,7 @@ It is possible to omit EFI variable attributes or value override in the PCD decl
   gUefiLessonsPkgTokenSpaceGuid.PcdDynamicExInt32|L"MyExHiiVar"|gUefiLessonsPkgTokenSpaceGuid|0x7|0x22222222
 ```
 
-Rebuild OVMF and check the `parse_pcd_db` output:
+重新建置 OVMF，查看 `parse_pcd_db` 的輸出。
 ```
 $ parse_pcd_db \
 --peidb "Build/OvmfX64/RELEASE_GCC5/X64/MdeModulePkg/Universal/PCD/Pei/Pcd/OUTPUT/PEIPcdDataBase.raw" \
@@ -303,15 +303,15 @@ Value:
 0x22222222 (=572662306)
 ```
 
-As you can see from this example:
-- by default EFI Variable gets attributes `NV+RT+BS`
-- if the override value is not provided, the EDK2 just uses the value from the INF/DEC
+從這個例子可以得到兩個結論。
+- EFI 變數的預設屬性為 `NV+RT+BS`。
+- 若省略覆寫值，EDK II 會沿用 INF／DEC 中的值。
 
-# `Hii` PCDs in PEI and DXE stages
+# `Hii` PCD 在 PEI 和 DXE 階段的行為
 
-It is important to note that it is forbidden to use `PcdSet*` for `Hii` PCDs in PEI stage. It would cause assert and `EFI_INVALID_PARAMETER` error [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Pei/Service.c](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Pei/Service.c)
+請注意，PEI 階段禁止使用 `PcdSet*` 設定 `Hii` PCD，否則會觸發 ASSERT 並回傳 `EFI_INVALID_PARAMETER`。請參閱 [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Pei/Service.c](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Pei/Service.c)。
 
-Generally the `Hii` PCD rules can be simplified to this table:
+`Hii` PCD 的一般規則可整理成下表。
 ```
 -------------------------------------------------------------------------------------------------------------------------------
 |          |                  PEI                                  |                     DXE                                  |

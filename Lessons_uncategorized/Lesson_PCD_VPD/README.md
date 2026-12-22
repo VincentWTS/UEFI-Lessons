@@ -1,13 +1,13 @@
-In this lesson we are going to look at the last Dynamic PCD storage method - `VPD`.
+本課介紹 Dynamic PCD 的最後一種儲存方式 `VPD`。
 
-VPD stands for "Vital Product Data". In this context it is a read-only file in the firmware image which contains VPD PCDs.
+VPD 是 Vital Product Data 的縮寫。這裡指韌體映像檔內用來存放 VPD PCD 的唯讀檔案。
 
-To mark dynamic PCDs as VPD PCDs, you have to list them under `[PcdsDynamicVpd]`/`[PcdsDynamicExVpd]` sections in the DSC file. The format of the PCDs of this kind looks like this:
+要將 Dynamic PCD 指定為 VPD PCD，必須在 DSC 的 `[PcdsDynamicVpd]` 或 `[PcdsDynamicExVpd]` 區段中列出它們。格式如下。
 ```
 <TokenGuid>.<TokenName>|<VPD offset>[|<Override value>]
 ```
 
-For example add this override for the PCDs from the `PCDLesson` application to the `OvmfPkg/OvmfPkgX64.dsc` file:
+例如，為 `PCDLesson` 應用程式使用的 PCD 加入以下覆寫設定，位置在 `OvmfPkg/OvmfPkgX64.dsc`。
 ```
 [PcdsDynamicVpd]
   gUefiLessonsPkgTokenSpaceGuid.PcdDynamicInt32|7|0x44444444
@@ -16,7 +16,7 @@ For example add this override for the PCDs from the `PCDLesson` application to t
   gUefiLessonsPkgTokenSpaceGuid.PcdDynamicExInt32|16|0x55555555
 ```
 
-If you'll try to build OVMF as-is, you would encounter build failure:
+現在直接建置 OVMF 會失敗。
 ```
 $ build --platform=OvmfPkg/OvmfPkgX64.dsc --arch=X64 --buildtarget=RELEASE --tagname=GCC5
 
@@ -26,7 +26,7 @@ build.py...
  : error 000E: Fail to find third-party BPDG tool to process VPD PCDs. BPDG Guid tool need to be defined in tools_def.txt and VPD_TOOL_GUID need to be provided in DSC file.
 ```
 
-This is happening because the tool for read-only VPD file creation is not set. The EDKII has one such tool included in itself - it is BPDG tool. It is already defined in the `Conf/tools_def.txt` file:
+原因是尚未指定用來建立唯讀 VPD 檔的工具。EDK II 內建 BPDG 工具，已在 `Conf/tools_def.txt` 中定義。
 ```
 ##################
 # BPDG tool definitions
@@ -34,7 +34,7 @@ This is happening because the tool for read-only VPD file creation is not set. T
 *_*_*_VPDTOOL_PATH         = BPDG
 *_*_*_VPDTOOL_GUID         = 8C3D856A-9BE6-468E-850A-24F7A8D38E08
 ```
-The tool `VPDTOOL` is a Python module from the folder [`BaseTools/Source/Python/BPDG/`](https://github.com/tianocore/edk2/blob/master/BaseTools/Source/Python/BPDG/) which is used via [`BaseTools/BinWrappers/PosixLike/BPDG`](https://github.com/tianocore/edk2/blob/master/BaseTools/BinWrappers/PosixLike/BPDG) wrapper on Linux. As a wrapper folder `BaseTools/BinWrappers/PosixLike` gets added to the environment `PATH` variable after the `. edksetup.sh` command, we can simply declare path for `VPDTOOL` as `BPDG`. You can check this application in your build environment:
+`VPDTOOL` 是位於 [`BaseTools/Source/Python/BPDG/`](https://github.com/tianocore/edk2/blob/master/BaseTools/Source/Python/BPDG/) 的 Python Module，在 Linux 上透過 [`BaseTools/BinWrappers/PosixLike/BPDG`](https://github.com/tianocore/edk2/blob/master/BaseTools/BinWrappers/PosixLike/BPDG) 包裝指令稿執行。由於包裝指令稿的目錄 `BaseTools/BinWrappers/PosixLike` 會加入環境變數 `PATH`（執行 `. edksetup.sh` 後生效），所以 `VPDTOOL` 的路徑只要填 `BPDG`。可以在自己的建置環境中確認。
 ```
 $ BPDG
 Please specify the filename.txt file which contain the VPD pcd info!
@@ -52,18 +52,18 @@ Required Flags:
             from the input file and any automatic calculations.
 ```
 
-If we want to create VPD file we need to add a special define `VPD_TOOL_GUID` to the DSC `[Defines]` section. This define determines a tool which would be used for the VPD generation. Let's use the aforemetioned `BPDG` tool for this. Add this code to the `OvmfPkg/OvmfPkgX64.dsc` file:
+要建立 VPD 檔，必須將 `VPD_TOOL_GUID` 加入 DSC 的 `[Defines]` 區段，指定產生 VPD 的工具。這裡使用前面提過的 `BPDG`。請將以下設定加入 `OvmfPkg/OvmfPkgX64.dsc`。
 ```
 [Defines]
   ...
   VPD_TOOL_GUID                  = 8C3D856A-9BE6-468E-850A-24F7A8D38E08
 ```
 
-The used GUID corresponds to the GUID of the tool `VPDTOOL` defined in the `Conf/tools_def.txt`
+這個 GUID 對應到 `VPDTOOL` 的 GUID，定義在 `Conf/tools_def.txt`。
 
-Now the OVMF build should succeed.
+現在應該就能成功建置 OVMF。
 
-Check out PCD Database files with the `parse_pcd_db` application:
+用 `parse_pcd_db` 檢查 PCD Database 檔案。
 ```
 $ parse_pcd_db \
   --peidb "Build/OvmfX64/RELEASE_GCC5/X64/MdeModulePkg/Universal/PCD/Pei/Pcd/OUTPUT/PEIPcdDataBase.raw" \
@@ -90,9 +90,9 @@ Size = 4
 Provide VPD file to print actual data
 ```
 
-As you can see the actual PCD values are not encoded in the PCD Database itself. The database PCD records contain only the offsets inside the VPD file.
+PCD Database 沒有直接儲存 PCD 的實際值，紀錄中只有各個值在 VPD 檔內的偏移量。
 
-The VPD itself created as a separate binary in a build folder. You can check it with the `hexdump` and see that it contains our PCD values:
+VPD 會在建置目錄中另外產生一個二進位檔。用 `hexdump` 查看就能找到 PCD 的值。
 ```
 $ hexdump -C Build/OvmfX64/RELEASE_GCC5/FV/8C3D856A-9BE6-468E-850A-24F7A8D38E08.bin
 00000000  00 00 00 00 00 00 00 44  44 44 44 00 00 00 00 00  |.......DDDD.....|
@@ -100,7 +100,7 @@ $ hexdump -C Build/OvmfX64/RELEASE_GCC5/FV/8C3D856A-9BE6-468E-850A-24F7A8D38E08.
 00000014
 ```
 
-`parse_pcd_db` application supports setting the VPD file via the command line, so you could see the actual PCD values:
+`parse_pcd_db` 也支援在命令列指定 VPD 檔，以便顯示 PCD 實際值。
 ```
 $ parse_pcd_db \
   --peidb "Build/OvmfX64/RELEASE_GCC5/X64/MdeModulePkg/Universal/PCD/Pei/Pcd/OUTPUT/PEIPcdDataBase.raw" \
@@ -128,9 +128,9 @@ Value:
 0x55555555 (=1431655765)
 ```
 
-# PCD Database access to the VPD data
+# PCD Database 如何存取 VPD 資料
 
-Let's see how PCD Database driver gets VPD PCD data. Here is a code snippet from the [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Dxe/Service.c](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Dxe/Service.c) file:
+來看 PCD Database Driver 如何取得 VPD PCD 資料。以下程式碼摘自 [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Dxe/Service.c](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Dxe/Service.c)。
 ```cpp
 VOID *
 GetWorker (
@@ -149,7 +149,7 @@ GetWorker (
 }
 ```
 
-In this case `VpdHead->Offset` is an offset that is acquired from the PCD token. So it is a value from the PCD Database. The other variable `mVpdBaseAddress` is a start address of the VPD file in memory. This variable is set in the module initialization code [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Dxe/Pcd.c](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Dxe/Pcd.c):
+`VpdHead->Offset` 是從 PCD Token 取得的偏移量，來源是 PCD Database。另一個變數 `mVpdBaseAddress` 是 VPD 檔在記憶體中的起始位址，設定方式請看 Module 的初始化程式碼 [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Dxe/Pcd.c](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Dxe/Pcd.c)。
 ```cpp
 EFI_STATUS
 EFIAPI
@@ -179,7 +179,7 @@ PcdDxeInit (
 }
 ```
 
-As you see, the start address of the VPD file in memory is set via PCDs: `PcdVpdBaseAddress` or `PcdVpdBaseAddress64`. These PCDs are declared in the `MdeModulePkg/MdeModulePkg.dec`:
+VPD 檔在記憶體中的起始位址由 `PcdVpdBaseAddress` 或 `PcdVpdBaseAddress64` 指定。這些 PCD 宣告在 `MdeModulePkg/MdeModulePkg.dec`。
 ```
 [PcdsFixedAtBuild, PcdsPatchableInModule]
   ## VPD type PCD  allows a developer to point to an absolute physical address PcdVpdBaseAddress
@@ -199,11 +199,11 @@ As you see, the start address of the VPD file in memory is set via PCDs: `PcdVpd
   gEfiMdeModulePkgTokenSpaceGuid.PcdVpdBaseAddress64|0x0|UINT64|0x00030006
 ```
 
-So if we want our VPD PCDs to work correctly we need to embed VPD file in the flash image and set any of these PCDs for its address.
+因此，要讓 VPD PCD 正常運作，必須將 VPD 檔嵌入 Flash 映像檔，並將其中一個 PCD 設為該檔案的位址。
 
-# Embed VPD file to the flash image
+# 將 VPD 檔嵌入 Flash 映像檔
 
-Let's look how `OvmfPkg/OvmfPkgX64.fdf` file describes `OVMF.fd` image:
+來看 `OvmfPkg/OvmfPkgX64.fdf` 如何描述 `OVMF.fd` 映像檔。
 ```
 [FD.OVMF]
 BaseAddress   = $(FW_BASE_ADDRESS)
@@ -221,14 +221,14 @@ $(SECFV_OFFSET)|$(SECFV_SIZE)
 FV = SECFV
 ```
 
-You can look up the size/offset defines in the `OvmfPkg/OvmfPkgDefines.fdf.inc` file. Here are all 3 regions of the `OVMF.fd` image with their respective sizes:
+大小和偏移量的巨集定義可在 `OvmfPkg/OvmfPkgDefines.fdf.inc` 中找到。以下列出 `OVMF.fd` 映像檔中的三個 Region 及其大小。
 ```
 VARS           region     (0x000000..0x084000)
 FVMAIN_COMPACT region     (0x084000..0x3CC000)
 SECFV          region     (0x3CC000..0x400000)
 ```
 
-Let's substract 4KB (4096=0x1000) region from the `FVMAIN_COMPACT` part and dedicate it for the VPD file:
+從 `FVMAIN_COMPACT` 挪出 4 KB（4096 = 0x1000）的空間，專門用來存放 VPD 檔。
 ```
 VARS           region     (0x000000..0x084000)
 VPD            region     (0x084000..0x085000)
@@ -236,7 +236,7 @@ FVMAIN_COMPACT region     (0x085000..0x3CC000)
 SECFV          region     (0x3CC000..0x400000)
 ```
 
-For this make the following modifications to the `OvmfPkg/OvmfPkgDefines.fdf.inc` file:
+對 `OvmfPkg/OvmfPkgDefines.fdf.inc` 做以下修改。
 ```
 !if $(FD_SIZE_IN_KB) == 4096
 ...
@@ -247,7 +247,7 @@ For this make the following modifications to the `OvmfPkg/OvmfPkgDefines.fdf.inc
 !endif
 ```
 
-And modify `OvmfPkg/OvmfPkgX64.fdf` code like this:
+再將 `OvmfPkg/OvmfPkgX64.fdf` 改成以下內容。
 ```
 
 [FD.OVMF]
@@ -270,13 +270,13 @@ $(SECFV_OFFSET)|$(SECFV_SIZE)
 FV = SECFV
 ```
 
-As you already know the build system will automatically set the `gEfiMdeModulePkgTokenSpaceGuid.PcdVpdBaseAddress` PCD for the PCD Database. With it the VPD PCDs should work correctly.
+先前提過，建置系統會自動為 PCD Database 設定 `gEfiMdeModulePkgTokenSpaceGuid.PcdVpdBaseAddress`。有了這個位址，VPD PCD 應該就能正常運作。
 
 # `PCDLesson`
 
-For the test let's again use our `PCDLesson` application.
+再次使用 `PCDLesson` 應用程式測試。
 
-It has the following code for the Dynamic/DynamicEx PCDs test:
+其中測試 Dynamic／DynamicEx PCD 的程式碼如下。
 ```cpp
 if (PcdToken(PcdDynamicInt32)) {
   Print(L"PcdDynamicInt32=0x%x\n", PcdGet32(PcdDynamicInt32));
@@ -294,7 +294,7 @@ Print(L"Status=%r\n", Status);
 Print(L"PcdDynamicExInt32=0x%x\n", PcdGetEx32(&gUefiLessonsPkgTokenSpaceGuid, PcdDynamicExInt32));
 ```
 
-As we've modified `OVMF.fd` FDF code, rebuild OVMF and launch QEMU with the updated `OVMF.fd` image:
+由於修改了 `OVMF.fd` 的 FDF 定義，請重新建置 OVMF，再用更新後的 `OVMF.fd` 映像檔啟動 QEMU。
 ```
 $ qemu-system-x86_64 \
     -drive if=pflash,format=raw,file=Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd \
@@ -303,7 +303,7 @@ $ qemu-system-x86_64 \
     -nographic
 ```
 
-Check the `PCDLesson` output:
+查看 `PCDLesson` 的輸出。
 ```
 FS0:\> PCDLesson.efi
 ...
@@ -315,11 +315,11 @@ Status=Invalid Parameter
 PcdDynamicExInt32=0x55555555
 ```
 
-So as you can see the values from the VPD file are getted correctly. And read-only mechanics also works. It is not possible to set the VPD PCDs.
+程式正確讀出了 VPD 檔中的值。唯讀限制也如預期生效，無法改寫 VPD PCD。
 
-# Additional syntax for PCD statements
+# PCD 宣告的其他寫法
 
-It is possible to use `*` in place of a `VPD offset`. This way the PCD would start just after the one before it. For example check this code:
+可以用 `*` 取代 `VPD offset`，讓系統自動安排偏移量。本例中的 PCD 會緊接在前一個 PCD 之後。
 ```
 [PcdsDynamicVpd]
   gUefiLessonsPkgTokenSpaceGuid.PcdDynamicInt32|7|0x44444444
@@ -327,14 +327,14 @@ It is possible to use `*` in place of a `VPD offset`. This way the PCD would sta
 [PcdsDynamicExVpd]
   gUefiLessonsPkgTokenSpaceGuid.PcdDynamicExInt32|*|0x55555555
 ```
-Rebuild OVMF and use `hexdump` on the VPD file:
+重新建置 OVMF，用 `hexdump` 查看 VPD 檔。
 ```
 $ hexdump -C Build/OvmfX64/RELEASE_GCC5/FV/8C3D856A-9BE6-468E-850A-24F7A8D38E08.bin
 00000000  00 00 00 00 00 00 00 44  44 44 44 55 55 55 55     |.......DDDDUUUU|
 0000000f
 ```
 
-Another possibility is to not override the PCD value in the DSC. This way the PCD would get its value from the DEC/INF file. For example:
+另一種做法是省略 DSC 中的 PCD 覆寫值。這樣就會沿用 DEC／INF 中的值。例如以下設定。
 ```
 [PcdsDynamicVpd]
   gUefiLessonsPkgTokenSpaceGuid.PcdDynamicInt32|7
@@ -343,16 +343,16 @@ Another possibility is to not override the PCD value in the DSC. This way the PC
   gUefiLessonsPkgTokenSpaceGuid.PcdDynamicExInt32|*|0x55555555
 ```
 
-Once again rebuild OVMF and use `hexdump` on the VPD file to verify the functionality:
+再次建置 OVMF，用 `hexdump` 查看 VPD 檔，確認結果。
 ```
 $ hexdump -C Build/OvmfX64/RELEASE_GCC5/FV/8C3D856A-9BE6-468E-850A-24F7A8D38E08.bin
 00000000  00 00 00 00 00 00 00 fe  ca fe ca 55 55 55 55     |...........UUUU|
 0000000f
 ```
 
-# `*.txt` and `*.map` files
+# `*.txt` 和 `*.map` 檔案
 
-Besides the VPD `*.bin` file the build system also creates `*.txt` and `*.map` files:
+除了 VPD 的 `*.bin` 檔，建置系統還會產生 `*.txt` 和 `*.map` 檔。
 ```
 $ find Build/OvmfX64/RELEASE_GCC5/FV/8C3D856A-9BE6-468E-850A-24F7A8D38E08*
 Build/OvmfX64/RELEASE_GCC5/FV/8C3D856A-9BE6-468E-850A-24F7A8D38E08.bin
@@ -360,9 +360,9 @@ Build/OvmfX64/RELEASE_GCC5/FV/8C3D856A-9BE6-468E-850A-24F7A8D38E08.map
 Build/OvmfX64/RELEASE_GCC5/FV/8C3D856A-9BE6-468E-850A-24F7A8D38E08.txt
 ```
 
-Here is the content of these files for the last example.
+以下是最後一個範例產生的檔案內容。
 
-The `*.txt` contains the final values for the PCDs (notice `0xCAFECAFE` for the `PcdDynamicInt32`):
+`*.txt` 列出各 PCD 的最終值（注意 `0xCAFECAFE` 是 `PcdDynamicInt32` 的值）。
 ```
 $ cat Build/OvmfX64/RELEASE_GCC5/FV/8C3D856A-9BE6-468E-850A-24F7A8D38E08.txt
 ...
@@ -372,7 +372,7 @@ gUefiLessonsPkgTokenSpaceGuid.PcdDynamicExInt32|DEFAULT|*|4|0x55555555
 gUefiLessonsPkgTokenSpaceGuid.PcdDynamicInt32|DEFAULT|7|4|0xCAFECAFE
 ```
 
-And the `*.map` also contains calculated offset for all the PCDs:
+`*.map` 還會列出每個 PCD 計算後的偏移量。
 ```
 $ cat Build/OvmfX64/RELEASE_GCC5/FV/8C3D856A-9BE6-468E-850A-24F7A8D38E08.map
 ...
@@ -382,7 +382,7 @@ gUefiLessonsPkgTokenSpaceGuid.PcdDynamicInt32 | DEFAULT | 7 | 4 | 0xCAFECAFE
 gUefiLessonsPkgTokenSpaceGuid.PcdDynamicExInt32 | DEFAULT | 0xb | 4 | 0x55555555
 ```
 
-# Links
+# 參考連結
 
 [EDK II Build System Output File Format](https://edk2-docs.gitbook.io/edk-ii-dsc-specification/appendix_d_vpd_data_files/d1_edk_ii_build_system_output_file_format)
 

@@ -1,6 +1,6 @@
-In this lesson we are going to look how non-volatile variables are stored in the flash image.
+本課要看非揮發性變數如何儲存在 Flash 映像檔中。
 
-Let's remember the `[FD.OVMF]` image structure from the [https://github.com/tianocore/edk2/blob/master/OvmfPkg/OvmfPkgX64.fdf](https://github.com/tianocore/edk2/blob/master/OvmfPkg/OvmfPkgX64.fdf):
+先回顧 `[FD.OVMF]` 的映像檔結構，出處是 [https://github.com/tianocore/edk2/blob/master/OvmfPkg/OvmfPkgX64.fdf](https://github.com/tianocore/edk2/blob/master/OvmfPkg/OvmfPkgX64.fdf)。
 ```
 [FD.OVMF]
 BaseAddress   = $(FW_BASE_ADDRESS)
@@ -18,9 +18,9 @@ $(SECFV_OFFSET)|$(SECFV_SIZE)
 FV = SECFV
 ```
 
-The variable storage is declared inside the `VarStore.fdf.inc` file, so let's look into it [https://github.com/tianocore/edk2/blob/master/OvmfPkg/VarStore.fdf.inc](https://github.com/tianocore/edk2/blob/master/OvmfPkg/VarStore.fdf.inc).
+變數儲存區宣告在 `VarStore.fdf.inc` 中，請看 [https://github.com/tianocore/edk2/blob/master/OvmfPkg/VarStore.fdf.inc](https://github.com/tianocore/edk2/blob/master/OvmfPkg/VarStore.fdf.inc)。
 
-As in our case the flash size is 4MB, the define `FD_SIZE_IN_KB` is equal to 4096. Therefore the file content can be simplified to:
+本例的 Flash 大小為 4 MB，巨集 `FD_SIZE_IN_KB` 的值是 4096，因此檔案內容可以簡化如下。
 ```
 0x00000000|0x00040000
 
@@ -84,7 +84,7 @@ DATA = {
 #NV_FTW_SPARE
 ```
 
-On a high level this file declares 4 regions:
+整體來看，這個檔案宣告了四個 Region。
 ```
 0x00000000..0x00040000 # NV_VARIABLE_STORE
 0x00040000..0x00041000 # NV_EVENT_LOG
@@ -92,11 +92,11 @@ On a high level this file declares 4 regions:
 0x00042000..0x00084000 # NV_FTW_SPARE
 ```
 
-In this lesson we are interested in the first region `NV_VARIABLE_STORE` as this region is used as a variable storage in our image.
+本課著重第一個 Region `NV_VARIABLE_STORE`，它是映像檔中存放變數的地方。
 
-But as you can see the `NV_VARIABLE_STORE` region data actually starts not from the variable storage itself. At the beggining there is a Firmware Volume header (`EFI_FIRMWARE_VOLUME_HEADER`) for all 4 regions which is filled manually via the hardcoded `DATA` array.
+仔細看會發現，`NV_VARIABLE_STORE` 開頭還有一段資料，之後才是變數儲存區。這段資料是四個 Region 共用的 Firmware Volume 標頭（`EFI_FIRMWARE_VOLUME_HEADER`），由手動寫入的 `DATA` 陣列填入。
 
-In case you don't remember here is a description for the `EFI_FIRMWARE_VOLUME_HEADER` [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Pi/PiFirmwareVolume.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Pi/PiFirmwareVolume.h):
+若忘了 `EFI_FIRMWARE_VOLUME_HEADER` 的格式，可以參閱 [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Pi/PiFirmwareVolume.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Pi/PiFirmwareVolume.h)。
 ```
 typedef struct {
   UINT8                     ZeroVector[16];
@@ -113,7 +113,7 @@ typedef struct {
 } EFI_FIRMWARE_VOLUME_HEADER;
 ```
 
-We can even check this header with the `VolInfo` utility. As you know the `OVMF_VARS.fd` image is just a `VarStore.fdf.inc` that we are currently discussing:
+還可以用 `VolInfo` 檢查這個標頭。先前提過，`OVMF_VARS.fd` 映像檔的內容就是目前討論的 `VarStore.fdf.inc`。
 ```
 [FD.OVMF_VARS]
 BaseAddress   = $(FW_BASE_ADDRESS)
@@ -125,14 +125,14 @@ NumBlocks     = $(VARS_BLOCKS)
 !include VarStore.fdf.inc
 ```
 
-So let's use the `VolInfo` on this image.
+來對這個映像檔執行 `VolInfo`。
 
-First rebuild `OVMF` image to clear all the current NV content:
+先重新建置 `OVMF` 映像檔，清空原有的 NV 內容。
 ```
 $ build --platform=OvmfPkg/OvmfPkgX64.dsc --arch=X64 --buildtarget=RELEASE --tagname=GCC5
 ```
 
-Now use `VolInfo` on the `OVMF_VARS.fd` file:
+現在用 `VolInfo` 檢查 `OVMF_VARS.fd`。
 ```
 $ VolInfo Build/OvmfX64/RELEASE_GCC5/FV/OVMF_VARS.fd
 
@@ -165,9 +165,9 @@ VolInfo: ERROR 0003: error parsing FV image
   cannot find the first file in the FV image
 ```
 
-Here you can see how `VolInfo` was able to parse the Firmware Volume header. `VolInfo` wasn't able to parse the FV content, as it is not the usual FFS files, but a custom data.
+可以看到 `VolInfo` 成功解析了 Firmware Volume 標頭。至於 FV 內容，由於採用自訂資料格式，沒有一般的 FFS 檔案，`VolInfo` 無法解析。
 
-So let's invetigate this data ourself. First there is the `VARIABLE_STORE_HEADER` [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Include/Guid/VariableFormat.h](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Include/Guid/VariableFormat.h):
+接著自行分析這些資料。首先是 `VARIABLE_STORE_HEADER`，定義見 [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Include/Guid/VariableFormat.h](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Include/Guid/VariableFormat.h)。
 ```cpp
 typedef struct {
   EFI_GUID    Signature;	// Variable store region signature
@@ -179,14 +179,14 @@ typedef struct {
 } VARIABLE_STORE_HEADER;
 ```
 
-It uses `gEfiAuthenticatedVariableGuid` GUID for the `Signature` field which is declared in the same file:
+它使用 `gEfiAuthenticatedVariableGuid` 這個 GUID 作為 `Signature` 欄位的值，定義也在同一個檔案中。
 ```cpp
 #define EFI_AUTHENTICATED_VARIABLE_GUID \
   { 0xaaf32c78, 0x947b, 0x439a, { 0xa1, 0x80, 0x2e, 0x14, 0x4e, 0xc3, 0x77, 0x92 } }
 extern EFI_GUID  gEfiAuthenticatedVariableGuid;
 ```
 
-Right after the variable storage header there is an array of actual variable records. In our case each record actual variable data is prepended with a `AUTHENTICATED_VARIABLE_HEADER`:
+變數儲存區標頭後面緊接著變數紀錄陣列。本例中，每筆紀錄的實際變數資料前面都有一個 `AUTHENTICATED_VARIABLE_HEADER`。
 ```cpp
 ///
 /// Single Authenticated Variable Data Header Structure.
@@ -205,7 +205,7 @@ typedef struct {
 } AUTHENTICATED_VARIABLE_HEADER;
 ```
 
-The `StartId` field in this structure contains a marker for the header:
+這個結構的 `StartId` 欄位包含標示標頭起點的識別碼。
 ```cpp
 ///
 /// Variable data start flag.
@@ -213,9 +213,9 @@ The `StartId` field in this structure contains a marker for the header:
 #define VARIABLE_DATA  0x55AA
 ```
 
-So it is easy to see when one variable ends and another one starts. We will need it later.
+因此很容易辨認相鄰兩筆變數紀錄的分界，稍後就會用到。
 
-But if you look at the `OVMF_VARS.fd` right now you wouldn't see any variables:
+不過，現在查看 `OVMF_VARS.fd` 還看不到任何變數。
 ```
 $ hexdump -C Build/OvmfX64/RELEASE_GCC5/FV/OVMF_VARS.fd
 00000000  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  |................|
@@ -234,7 +234,7 @@ $ hexdump -C Build/OvmfX64/RELEASE_GCC5/FV/OVMF_VARS.fd
 00084000
 ```
 
-The same goes to the `OVMF.fd` image if you have any doubts:
+查看 `OVMF.fd` 映像檔也是一樣。
 ```
 $ hexdump -C Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd | head -n 12
 00000000  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  |................|
@@ -253,9 +253,9 @@ $ hexdump -C Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd | head -n 12
 00084000  ...
 ```
 
-This is because there is no NVRAM variables right after the re-build.
+因為剛重新建置完時，還沒有 NVRAM 變數。
 
-Now let's run QEMU for the first time with `OVMF.fd` image:
+現在第一次用 `OVMF.fd` 映像檔啟動 QEMU。
 ```
 $ qemu-system-x86_64  \
   -drive if=pflash,format=raw,file=Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd \
@@ -264,15 +264,15 @@ $ qemu-system-x86_64  \
   -nographic
 ```
 
-You can verify that there are a lot of UEFI Variables in the system via the `dmpstore` command:
+執行 `dmpstore`，可以確認系統中已有許多 UEFI 變數。
 ```
 Shell> dmpstore -all
 ...
 ```
 
-All these variables were actually created on the OVMF execution.
+這些變數都是 OVMF 執行時建立的。
 
-And you can actually see the NV storage with `dmem`, as the flash chip is mapped to the `0xffc00000` address (=(4GB-4MB)). See the `DEFINE FW_BASE_ADDRESS = 0xFFC00000` in the [https://github.com/tianocore/edk2/blob/master/OvmfPkg/OvmfPkgDefines.fdf.inc](https://github.com/tianocore/edk2/blob/master/OvmfPkg/OvmfPkgDefines.fdf.inc):
+也能用 `dmem` 看到 NV 儲存區，因為 Flash 晶片對應到位址 `0xffc00000`（4 GB 減 4 MB）。請參閱 `DEFINE FW_BASE_ADDRESS = 0xFFC00000` 的定義，出處是 [https://github.com/tianocore/edk2/blob/master/OvmfPkg/OvmfPkgDefines.fdf.inc](https://github.com/tianocore/edk2/blob/master/OvmfPkg/OvmfPkgDefines.fdf.inc)。
 ```
 Shell> dmem 0xffc00000 150
 Memory Address 00000000FFC00000 150 Bytes
@@ -299,7 +299,7 @@ Memory Address 00000000FFC00000 150 Bytes
   FFC00140: 45 49 32 59 44 EC 0D 4C-B1 CD 9D B1 39 DF 07 0C  *EI2YD..L....9...*
 ```
 
-Now finish QEMU and look at the `OVMF.fd` content:
+結束 QEMU，查看 `OVMF.fd` 的內容。
 ```
 $ hexdump -C Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd | head -n 30
 00000000  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  |................|
@@ -334,23 +334,23 @@ $ hexdump -C Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd | head -n 30
 *
 ```
 
-You can see that is has changed. Now the variable storage contains NV variables.
+映像檔已經改變，變數儲存區現在有了 NV 變數。
 
-`UEFITool` utility is able to parse NV storages [https://github.com/LongSoft/UEFITool](https://github.com/LongSoft/UEFITool). Load the `OVMF.fd` file to the `UEFITool` program. Here you can see that firmware indeed starts from the Firmware Volume with the `gEfiSystemNvDataFvGuid`:
+`UEFITool` 可以解析 NV 儲存區，專案位於 [https://github.com/LongSoft/UEFITool](https://github.com/LongSoft/UEFITool)。將 `OVMF.fd` 載入 `UEFITool`，可以看到韌體開頭確實是 GUID 為 `gEfiSystemNvDataFvGuid` 的 Firmware Volume。
 ![1](1.png?raw=true "1")
 
-If you unravel the variable storage, you could see that the storage is filled with `Invalid` entries:
+展開變數儲存區，會看到許多標示為 `Invalid` 的項目。
 ![2](2.png?raw=true "2")
 
-What is that?
+這是怎麼回事？
 
-Let's re-launch QEMU for the second time. This would update `OVMF.fd` image. If you load the updated image to the tool you could see that now `EfiMtcGuid` that was in the first variable record now changed to `Invalid`:
+第二次啟動 QEMU，`OVMF.fd` 映像檔會再次更新。將更新後的映像檔載入工具，會看到原本第一筆變數紀錄中的 `EfiMtcGuid` 現在變成 `Invalid`。
 ![3](3.png?raw=true "3")
 
-Although you can find it in the end of the storage:
+不過，在儲存區末端又能找到它。
 ![4](4.png?raw=true "4")
 
-So what is happening here? If you execute `hexdump` on the start of the `OVMF.fd` image again there wouldn't be any much difference. It looks like the record for `MTC` variable is present:
+再用 `hexdump` 查看 `OVMF.fd` 映像檔的開頭，幾乎沒有差異。`MTC` 變數的紀錄看起來還在。
 ```
 $ hexdump -C Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd | head -n 30
 00000000  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  |................|
@@ -385,9 +385,9 @@ $ hexdump -C Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd | head -n 30
 *
 ```
 
-Although one bit was changed. Let's see it. As we already know, the variable records start with the `0x55AA` (`VARIABLE_DATA`) marker. So let's cut data for this first record in the NV storage, the record which once was `MTC` variable.
+仔細比對就會發現有兩個位元改變了。已知變數紀錄以 `0x55AA`（`VARIABLE_DATA`）為起始標記，先取出 NV 儲存區第一筆紀錄，也就是原本的 `MTC` 變數。
 
-Before (working):
+更新前（有效）
 ```
 00000060              aa 55 3f 00  07 00 00 00 00 00 00 00  |.....U?.........|
 00000070  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  |................|
@@ -395,7 +395,7 @@ Before (working):
 00000090  11 40 70 eb 02 14 d3 11  8e 77 00 a0 c9 69 72 3b  |.@p......w...ir;|
 000000a0  4d 00 54 00 43 00 00 00  01 00 00 00              |M.T.C.......    |
 ```
-After (invalid):
+更新後（無效）
 ```
 00000060              aa 55 3c 00  07 00 00 00 00 00 00 00  |.....U<.........|
 00000070  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  |................|
@@ -404,9 +404,9 @@ After (invalid):
 000000a0  4d 00 54 00 43 00 00 00  01 00 00 00              |M.T.C........U<.|
 ```
 
-The only difference is a change for the `AUTHENTICATED_VARIABLE_HEADER.State` field from `0x3f` to `0x3c`.
+唯一的差異是 `AUTHENTICATED_VARIABLE_HEADER.State` 欄位從 `0x3f` 變成 `0x3c`。
 
-In the [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Include/Guid/VariableFormat.h](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Include/Guid/VariableFormat.h) file there are some descriptions for the State field flags:
+[https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Include/Guid/VariableFormat.h](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Include/Guid/VariableFormat.h) 中說明了 State 欄位的旗標。
 ```cpp
 //
 /// Variable State flags.
@@ -417,23 +417,23 @@ In the [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Include/Guid/
 #define VAR_ADDED                  0x3f     ///< Variable has been completely added.
 ```
 
-With this terminology the `0x3f` value is (`VAR_ADDED`) and the `0x3c` value is (`VAR_ADDED & VAR_IN_DELETED_TRANSITION & VAR_DELETED)`. So our `MTC` variable was deleted and then created in another record at the end of the table.
+依這些定義，`0x3f` 代表 `VAR_ADDED`，而 `0x3c` 代表 `VAR_ADDED & VAR_IN_DELETED_TRANSITION & VAR_DELETED`。可見 `MTC` 變數的舊紀錄已標為刪除，表格末端多了一筆新紀錄。
 
-Why?
+為什麼要這麼做？
 
-In the real scenario the NV variables are stored in a physical flash chip. And this puts some limitations for the NV variable driver. For example it is not possible to erase random bytes of data, as you are only able to erase data in blocks for a flash chip (and a block can be pretty big, for example 1024 bytes). So to change one variable record you would have to delete and recreate a bunch of data.
+實機的 NV 變數存放在實體 Flash 晶片中，因此 NV 變數 Driver 有些限制。例如，Flash 必須整個區塊一起抹除，無法只抹除任意幾個位元組。一個區塊可能很大，例如 1024 位元組。若要原地更新一筆紀錄，就得抹除並重建許多資料。
 
-Also there is a wear-leveling issue. Flash chips have a limited count of block erase operations. Around that time (or even earlier) the block erase wouldn't be completed successfully, so you can't use this block for your data no more. So if some variable changes often, modifying it in-place would wear-level flash chip pretty quickly.
+還要考慮磨耗平均（Wear Leveling）。Flash 區塊的抹除次數有限，接近上限甚至更早就可能抹除失敗，之後便無法再使用該區塊。若經常原地更新某個變數，對應區塊就會很快耗損。
 
-Important conclusion is that it is better to append new records to the end of a storage, than change current records. And this is what we've observed.
+因此，更新時最好將新紀錄附加到儲存區末端，減少原地改寫。這正是剛才觀察到的行為。
 
-Also after the block erase operation in a flash chip all bytes in that block are set to 0xFF (all 1's). The write operation is able to set bits from 1's to 0's (and not in the opposite way!). This is why it is possible to change `0x3f` value (`VAR_ADDED`) to `0x3c` value (`VAR_ADDED & VAR_IN_DELETED_TRANSITION & VAR_DELETED)` without any block erase operation.
+Flash 區塊抹除後，每個位元組都是 0xFF（所有位元均為 1）。寫入只能將位元從 1 改成 0，反方向則需要抹除。因此可以直接將 `0x3f`（`VAR_ADDED`）改成 `0x3c`（`VAR_ADDED & VAR_IN_DELETED_TRANSITION & VAR_DELETED`），不必抹除區塊。
 
-# `SetVariableExample` test
+# 測試 `SetVariableExample`
 
-For another test let's use our `SetVariableExample` application that we've created earlier.
+再用先前建立的 `SetVariableExample` 應用程式做個實驗。
 
-As a control method let's use `UEFIExtract` utility from the same UEFITool repo [https://github.com/LongSoft/UEFITool](https://github.com/LongSoft/UEFITool). The `UEFIExtract` is a command-line utility, therefore it is easier to use it from CLI:
+這次用 `UEFIExtract` 交叉比對。它和 UEFITool 來自同一個儲存庫 [https://github.com/LongSoft/UEFITool](https://github.com/LongSoft/UEFITool)。`UEFIExtract` 是命令列工具，可以直接在終端機執行。
 ```
 $ ./UEFIExtract
 UEFIExtract NE alpha 60 (Aug 27 2022)
@@ -449,7 +449,7 @@ Usage: UEFIExtract imagefile        - generate report and dump only leaf tree it
 Return value is a bit mask where 0 at position N means that file with GUID_N was found and unpacked, 1 otherwise.
 ```
 
-In our test we would be checking `report` command output. Copy current `OVMF.fd` image, generate report for it and check the result. In the output below I've included only the NV storage part of the output:
+本次測試會檢查 `report` 指令的輸出。先複製目前的 `OVMF.fd` 映像檔，產生報告並查看結果。以下只列出 NV 儲存區的部分。
 ```
 $ cp <...>/edk2/Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd ./
 $ ./UEFIExtract OVMF.fd report
@@ -533,7 +533,7 @@ $ cat OVMF.fd.report.txt
 <...>
 ```
 
-Now let's boot `OVMF.fd` and use our `SetVariableExample.efi` program:
+用 `OVMF.fd` 開機，再執行 `SetVariableExample.efi`。
 ```
 FS0:\> SetVariableExample.efi
 Delete variable
@@ -548,13 +548,13 @@ b - BOOTSERVICE_ACCESS
 r - RUNTIME_ACCESS
 ```
 
-Create new non-volatile variable with it:
+建立一個新的非揮發性變數。
 ```
 FS0:\> SetVariableExample.efi TestVariable nbr "Test string 1"
 Variable TestVariable was successfully changed
 ```
 
-Not closing QEMU, copy the updated `OVMF.fd` file to the `UEFIExtract` folder and check it for the `TestVariable` string like this:
+保持 QEMU 執行，將更新後的 `OVMF.fd` 複製到 `UEFIExtract` 目錄，再搜尋 `TestVariable` 字串。
 ```
 $ cp <...>/edk2/Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd ./ && ./UEFIExtract ./OVMF.fd report && grep TestVariable OVMF.fd.report.txt -A 3 -B 8
  VSS entry       | Invalid               | 000054BC | 00000159 | 7E8D1B57 | --- Invalid
@@ -571,15 +571,15 @@ $ cp <...>/edk2/Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd ./ && ./UEFIExtract ./OVMF
  FTW store       |                       | 00041000 | 00001000 | FE3E7280 | -- FTW store
 ```
 
-So our variable `TestVariable` was created right at the end of the NV storage.
+變數 `TestVariable` 果然建立在 NV 儲存區現有紀錄的末端。
 
-Now modify variable content with `SetVariableExample` application. In case you don't remember, for that our application simply uses the same `gRT->SetVariable` call:
+現在用 `SetVariableExample` 修改變數內容。還記得嗎？修改時應用程式同樣呼叫 `gRT->SetVariable`。
 ```
 FS0:\> SetVariableExample.efi TestVariable nbr "Test string 2"
 Variable TestVariable was successfully changed
 ```
 
-Look at the NV storage again:
+再次查看 NV 儲存區。
 ```
 $ cp <...>/edk2/Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd ./ && ./UEFIExtract ./OVMF.fd report && grep TestVariable OVMF.fd.report.txt -A 3 -B 8
  VSS entry       | Invalid               | 00005618 | 00000110 | 1C10333C | --- Invalid
@@ -596,9 +596,9 @@ $ cp <...>/edk2/Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd ./ && ./UEFIExtract ./OVMF
  FTW store       |                       | 00041000 | 00001000 | FE3E7280 | -- FTW store
 ```
 
-The record before was invalidated, and the new `TestVariable` record was created after it.
+前一筆紀錄已失效，後面多了一筆新的 `TestVariable` 紀錄。
 
-You can repeat the process:
+可以再重複一次。
 ```
 FS0:\> SetVariableExample.efi TestVariable nbr "Test string 3"
 Variable TestVariable was successfully changed
@@ -608,7 +608,7 @@ FS0:\> SetVariableExample.efi TestVariable nbr "Test string 5"
 Variable TestVariable was successfully changed
 ```
 
-The behaviour would be the same:
+結果相同。
 ```
 $ cp <...>/edk2/Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd ./ && ./UEFIExtract ./OVMF.fd report && grep TestVariable OVMF.fd.report.txt -A 3 -B 8
  VSS entry       | Invalid               | 000058B0 | 00000101 | 3EF9B03F | --- Invalid
@@ -625,7 +625,7 @@ $ cp <...>/edk2/Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd ./ && ./UEFIExtract ./OVMF
  FTW store       |                       | 00041000 | 00001000 | FE3E7280 | -- FTW store
 ```
 
-Now re-launch QEMU and check the report for the updated `OVMF.fd` file:
+重新啟動 QEMU，查看更新後的 `OVMF.fd` 報告。
 ```
 $ cp ~/tiano/2021/edk2/Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd ./ && ./UEFIExtract ./OVMF.fd report && grep TestVariable OVMF.fd.report.txt -A 20 -B 8
  VSS entry       | Invalid               | 000058B0 | 00000101 | 3EF9B03F | --- Invalid
@@ -658,23 +658,23 @@ $ cp ~/tiano/2021/edk2/Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd ./ && ./UEFIExtract
  Free space      |                       | 00042000 | 00042000 | 4BC9AB8D | -- Free space
  Padding         | Non-empty             | 00084000 | 00001000 | 306E7D61 | - Padding
 ```
-From this output you can see that `MTC`/`ConOut`/`ConIn`/`ErrOut` variables are updated on every boot. You can see that new records for them were added to the database. As for the new `Invalid` records they can be:
-- some new variables, that were later deleted on boot
-- the same `ConOut`/`ConIn`/`ErrOut` variables that were later updated on boot
+從輸出可以看到，`MTC`、`ConOut`、`ConIn`、`ErrOut` 每次開機都會更新，資料庫也多了它們的新紀錄。至於新增的 `Invalid` 紀錄，可能有兩種來源。
+- 開機期間新建、稍後又刪除的變數。
+- 同一批 `ConOut`、`ConIn`、`ErrOut` 變數在開機期間再次更新後留下的舊紀錄。
 
-As `UEFIExtract` tool prints start addresses for the records, we can easily check the `Invalid` records content.
+由於 `UEFIExtract` 會印出每筆紀錄的起始位址，很容易就能查出 `Invalid` 紀錄的內容。
 
-For example to check this record:
+例如，若要查看這筆紀錄
 ```
 VSS entry       | Invalid               | 00005E6C | 000000FA | 7B7FE195 | --- Invalid
 ```
-You can use:
+可以使用以下指令。
 ```
 $ hexdump Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd -s 0x5E6C -n 250 -C
 ```
-(it is not possible to use hex values with the `-n` argument, so I had to convert 0x000000FA to decimal number)
+（這裡的 `-n` 參數不接受十六進位值，所以我先將 0x000000FA 換算成十進位。）
 
-This output would look like this:
+輸出如下。
 ```
 $ hexdump Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd -s 0x5E6C -n 250 -C
 00005e6c  aa 55 3c 00 07 00 00 00  00 00 00 00 00 00 00 00  |.U<.............|
@@ -695,11 +695,11 @@ $ hexdump Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd -s 0x5E6C -n 250 -C
 00005f5c  00 90 27 3f c1 4d 7f ff  04 00                    |..'?.M....|
 00005f66
 ```
-As you can see this record was for the `ConOut` variable.
+這筆紀錄原本屬於 `ConOut` 變數。
 
-You can repeat the process for the rest of the `Invalid` records
+其餘 `Invalid` 紀錄也可以用相同步驟檢查。
 
-In my case the situation looked like this:
+我的結果如下。
 ```
  VSS entry       | Auth                  | 00005DB0 | 00000072 | 04421F7A | --- BB2A829F-7943-4691-A03A-F1F48519D7E6 | TestVariable
  VSS entry       | Auth                  | 00005E24 | 00000048 | D76F83A5 | --- EB704011-1402-11D3-8E77-00A0C969723B | MTC
@@ -724,15 +724,15 @@ In my case the situation looked like this:
  Padding         | Non-empty             | 00084000 | 00001000 | 306E7D61 | - Padding
 ```
 
-So as you see all these `Invalid` records come from 3 variables: `ConIn`/`ConOut`/`ErrOut`. Now think about how many times the NV driver would have to erase the same flash block on every boot if these variables would be modified in-place.
+這些 `Invalid` 紀錄都來自三個變數，分別是 `ConIn`、`ConOut`、`ErrOut`。想想看，若改成原地更新，每次開機 NV Driver 得反覆抹除同一個 Flash 區塊多少次？
 
-For the final test let's delete our variable
+最後，試著刪除我們的變數。
 ```
 FS0:\> SetVariableExample.efi TestVariable
 Variable TestVariable was successfully deleted
 ```
 
-As you can guess this operation simply would mark the variable record as invalid:
+如同預期，這個操作只會將變數紀錄標為無效。
 ```
  VSS entry       | Invalid               | 000058B0 | 00000101 | 3EF9B03F | --- Invalid
  VSS entry       | Invalid               | 000059B4 | 000000C2 | B7FD38BC | --- Invalid

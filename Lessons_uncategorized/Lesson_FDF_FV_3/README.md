@@ -1,6 +1,6 @@
 # `EFI_SECTION_USER_INTERFACE`
 
-Let's investigate `EFI_SECTION_USER_INTERFACE=0x15` section type:
+先來看 `EFI_SECTION_USER_INTERFACE=0x15` 這種 Section。
 ```
 EFI_SECTION_USER_INTERFACE
 
@@ -18,13 +18,13 @@ The user interface file name section is a leaf section that contains a Unicode s
 This section is optional and is not required for any file types. There must never be more than one user interface file name section contained within a file.
 ```
 
-As you can see this section is really simple. Its data is just a `CHAR16` string. EDKII has syntax to initialize this section in-place:
+它的資料只有一個 `CHAR16` 字串。EDK II 提供了直接在原處初始化這種 Section 的語法。
 ```
 FILE FREEFORM = f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23 {
   SECTION UI = "MyUI"
 }
 ```
-`VolInfo` can display string of this section:
+`VolInfo` 可以顯示這個 Section 的字串。
 ```
 $ VolInfo Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv -x Build/UefiLessonsPkg/RELEASE_GCC5/FV/Guid.xref
 VolInfo Version 1.0 Build Developer Build based on Revision: Unknown
@@ -54,7 +54,7 @@ File Type:        0x02  EFI_FV_FILETYPE_FREEFORM
 There are a total of 1 files in this FV
 ```
 
-Intermidiate file for this section would have `*.ui` extension:
+這種 Section 的中間檔副檔名為 `*.ui`。
 ```
 Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SIMPLEVOLUME/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SEC1.ui -C
 00000000  0e 00 00 15 4d 00 79 00  55 00 49 00 00 00        |....M.y.U.I...|
@@ -63,7 +63,7 @@ Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SIM
 
 # `EFI_SECTION_VERSION`
 
-Another simple section that you might come across is `EFI_SECTION_VERSION`:
+另一種常見且簡單的 Section 是 `EFI_SECTION_VERSION`。
 ```
 Summary:
 A leaf section type that contains a numeric build number and an optional Unicode string that represents the file revision.
@@ -88,14 +88,14 @@ To facilitate versioning of PEIMs, DXE drivers, and other files, a version secti
 There must never be more than one version section contained within a file.
 ```
 
-The syntax for adding this section is this:
+加入這種 Section 的語法如下。
 ```
 FILE FREEFORM = f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23 {
   SECTION BUILD_NUM = 42 VERSION = "MyVersion"
 }
 ```
 
-Once again `VolInfo` is able to display the content of this section:
+`VolInfo` 同樣可以顯示這個 Section 的內容。
 ```
 $ VolInfo Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv -x Build/UefiLessonsPkg/RELEASE_GCC5/FV/Guid.xref
 VolInfo Version 1.0 Build Developer Build based on Revision: Unknown
@@ -125,7 +125,7 @@ File Type:        0x02  EFI_FV_FILETYPE_FREEFORM
 There are a total of 1 files in this FV
 ```
 
-Intermidiate file for this section would have `*.ver` extension:
+這種 Section 的中間檔副檔名為 `*.ver`。
 ```
 $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SIMPLEVOLUME/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SEC1.ver -C
 00000000  1a 00 00 14 2a 00 4d 00  79 00 56 00 65 00 72 00  |....*.M.y.V.e.r.|
@@ -135,9 +135,9 @@ $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac6a2
 
 # `EFI_SECTION_FREEFORM_SUBTYPE_GUID`
 
-`EFI_SECTION_FREEFORM_SUBTYPE_GUID` section is very similar to raw, except that its header contains GUID value to describe the data inside the section.
+`EFI_SECTION_FREEFORM_SUBTYPE_GUID` 和 RAW 很相似，只是標頭多了一個 GUID，用來描述 Section 內的資料。
 
-Here is definition from the PI specification:
+PI 規格中的定義如下。
 ```
 EFI_SECTION_FREEFORM_SUBTYPE_GUID
 
@@ -158,19 +158,19 @@ Description:
 A free-form subtype GUID section is a leaf section that contains a single EFI_GUIDin the header to describe the raw data
 ```
 
-The syntax for adding this section is this:
+加入這種 Section 的語法如下。
 ```
 SECTION SUBTYPE_GUID <Guid> = <File>
 ```
 
-Let's try to use it:
+來試試看。
 ```
 FILE FREEFORM = f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23 {
   SECTION SUBTYPE_GUID cf1fce30-b181-4d6a-b860-354c922e5c3e = $(WORKDIR)/hello.txt
 }
 ```
 
-Here is how `VolInfo` output looks like in this case:
+這次 `VolInfo` 的輸出如下。
 ```
 $ VolInfo Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv
 VolInfo Version 1.0 Build Developer Build based on Revision: Unknown
@@ -200,7 +200,7 @@ File Type:        0x02  EFI_FV_FILETYPE_FREEFORM
 There are a total of 1 files in this FV
 ```
 
-Intermidiate file for this section would have `*.guid` extension:
+這種 Section 的中間檔副檔名為 `*.guid`。
 ```
 $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SIMPLEVOLUME/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SEC1.guid -C
 00000000  1b 00 00 18 30 ce 1f cf  81 b1 6a 4d b8 60 35 4c  |....0.....jM.`5L|
@@ -210,9 +210,9 @@ $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac6a2
 
 # `EFI_SECTION_PE32`/`EFI_SECTION_PIC`/`EFI_SECTION_COMPATIBILITY16`/`EFI_SECTION_TE`
 
-Next there is a couple of sections for executable images. Most often you would use `EFI_SECTION_PE32` and include `.efi` code as your data. But nevertheless here is some info about all of the sections from the caption.
+接著介紹幾種存放可執行映像檔的 Section。最常見的做法是使用 `EFI_SECTION_PE32`，並以 `.efi` 程式碼作為內容。以下逐一介紹標題列出的類型。
 
-Here in VolInfo output I will show you just the section part, as the rest doesn't have any interesting changes. Also as the build system doesn't check the content of the section data, I will just use the same `hello.txt` file for the section content that we've created earlier:
+接下來只列出 VolInfo 輸出中與 Section 有關的部分，其他部分變化不大。由於建置系統對部分類型不檢查資料內容，這裡沿用先前建立的 `hello.txt` 作為測試資料。
 
 ## `EFI_SECTION_PE32`
 ```
@@ -226,20 +226,20 @@ Description
 The PE32+ image section is a leaf section that contains a complete PE32+ image. Normal UEFI 
 executables are stored within PE32+ images
 ```
-Example usage:
+使用範例如下。
 ```
 FILE FREEFORM = f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23 {
   SECTION PE32 = $(WORKDIR)/hello.txt
 }
 ```
-`VolInfo` display for the section:
+`VolInfo` 顯示的 Section 資訊如下。
 ```
 ------------------------------------------------------------
   Type:  EFI_SECTION_PE32
   Size:  0x0000000B
 ```
 
-The section file extension is "*.pe32":
+Section 檔案的副檔名為「*.pe32」。
 ```
 $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SIMPLEVOLUME/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SEC1.pe32 -C
 00000000  0b 00 00 10 68 65 6c 6c  6f 21 0a                 |....hello!.|
@@ -258,21 +258,21 @@ Description
 A PIC image section is a leaf section that contains a position-independent-code (PIC) image.
 ```
 
-Example usage:
+使用範例如下。
 ```
 FILE FREEFORM = f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23 {
   SECTION PIC = $(WORKDIR)/hello.txt
 }
 ```
 
-`VolInfo` output for the section:
+`VolInfo` 顯示的 Section 資訊如下。
 ```
 ------------------------------------------------------------
   Type:  EFI_SECTION_PIC
   Size:  0x0000000B
 ```
 
-The section file extension is "*.pic":
+Section 檔案的副檔名為「*.pic」。
 ```
 $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SIMPLEVOLUME/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SEC1.pic -C
 00000000  0b 00 00 11 68 65 6c 6c  6f 21 0a                 |....hello!.|
@@ -295,20 +295,20 @@ IA-32 16-bit legacy code that may be included in PI Architecture firmware is sto
 executable image.
 ```
 
-Example usage:
+使用範例如下。
 ```
 FILE FREEFORM = f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23 {
   SECTION COMPAT16 = $(WORKDIR)/hello.txt
 }
 ```
-`VolInfo` output for the section:
+`VolInfo` 顯示的 Section 資訊如下。
 ```
 ------------------------------------------------------------
   Type:  EFI_SECTION_COMPATIBILITY16
   Size:  0x0000000B
 ```
 
-The section file extension is "*.com16":
+Section 檔案的副檔名為「*.com16」。
 ```
 $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SIMPLEVOLUME/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SEC1.com16 -C
 00000000  0b 00 00 16 68 65 6c 6c  6f 21 0a                 |....hello!.|
@@ -329,24 +329,24 @@ image is an executable image format specific to the PI Architecture that is used
 executable images in a smaller amount of space than would be required by a full PE32+ image.
 ```
 
-Example usage:
+使用範例如下。
 ```
 FILE FREEFORM = f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23 {
   SECTION TE = $(WORKDIR)/hello.txt
 }
 ```
 
-You would find that in this case build actually checks the file content. Build fails with the error:
+這次建置系統確實會檢查檔案內容，因此建置失敗並出現以下錯誤。
 ```
 DOS header signature was not found in /<...>/hello.txt image.
 ```
-But if you would use correct file, the `VolInfo` would show you `EFI_SECTION_TE` section.
+若改用正確的檔案，`VolInfo` 就會顯示 `EFI_SECTION_TE` Section。
 
-The section file extension is "*.te":
+Section 檔案的副檔名為「*.te」。
 
 # `EFI_SECTION_DISPOSABLE`
 
-Creation of this type of section is not supported by edk2. There is no syntax for it. But nevertheless here is definition from the specification:
+本課使用的 EDK II 沒有建立這種 Section 的語法。以下仍列出規格中的定義。
 ```
 EFI_SECTION_DISPOSABLE
 
@@ -362,7 +362,7 @@ A disposable section is an encapsulation section in which the section data may b
 
 # `EFI_SECTION_PEI_DEPEX`/`EFI_SECTION_DXE_DEPEX`
 
-There are also sections for the dependency expressions for DXE and PEI stages. You probably wouldn't write them yourself, but here is their description for completeness:
+另有用於 DXE 與 PEI 階段的相依性運算式 Section。雖然通常不必自行撰寫，這裡仍列出完整說明。
 
 ```
 EFI_SECTION_PEI_DEPEX
@@ -390,5 +390,5 @@ Description
 The DXE dependency expression section is a leaf section that contains a dependency expression that is used to determine the dispatch order for a DXE driver. See the Platform Initialization Driver Execution Environment Core Interface Specification for details regarding the format of the dependency expression.
 ```
 
-The section file extension for these sections is "*.dpx"
+這些 Section 檔案的副檔名為「*.dpx」。
 

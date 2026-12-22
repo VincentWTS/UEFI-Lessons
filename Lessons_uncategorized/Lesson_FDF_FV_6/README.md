@@ -1,14 +1,14 @@
 # APRIORI
 
-The two main stages of the UEFI boot process is `PEI` and `DXE`. In these stages modules are loaded by the `PEI Foundation` and `DXE Foundation` accordingly. Overall the dispatch process is happening with the respect to the dependency expressions listed in the modules `[Depex]` sections. These expressions put some constrains on the module loading order. But it is important to note that these constrains are not complete.
-For example, the dependency expressions can state that some module `A` should be loaded before some module `B`. The module dispatcher would always satisfy this rule, but it is completely random when it would load these two modules, before or after some module `C`. Therefore the dispatch order is not completely determenistic and can differ between boots.
+UEFI 開機流程中的兩個主要階段是 `PEI` 和 `DXE`，分別由 `PEI Foundation` 與 `DXE Foundation` 載入 Module。派送順序通常取決於各 Module 的 `[Depex]` 區段所列的相依性運算式。這些運算式會限制載入順序，但不一定能決定完整順序。
+例如，相依性運算式可能規定 Module `A` 必須先於 Module `B` 載入。Dispatcher 會遵守這項規則，但兩者相對於 Module `C` 的載入順序仍未指定，因此每次開機的派送順序可能不同。
 
-But in some cases determenistic order is required. For example when it is necessary to load some critical modules as soon as possible. It would be tedious to put them in all modules dependency expressions. To help with this issue UEFI defines a special `a priory` file. `PEI Foundation` and `DXE Foundation` are allowed to have one such file each. The data in this file is the array of module (=file) GUIDs.
+有時必須固定順序，例如要盡早載入關鍵 Module。逐一修改所有 Module 的相依性運算式很麻煩，因此 UEFI 定義了特殊的 `a priori` 檔案。`PEI Foundation` 和 `DXE Foundation` 各可有一份，內容是 Module（檔案）的 GUID 陣列。
 
-When the Foundation starts the dispatch process it would first try to load its `a priory` file. The `a priory` files have predefined GUID, so Foundations just checks all file names in the FV consecutively.
+Foundation 開始派送時，會先嘗試載入自己的 `a priori` 檔案。由於 `a priori` 檔案有預先定義的 GUID，Foundation 只要依序檢查 FV 中的檔名即可。
 
 
-You can find defines for these GUIDs in the files:
+這些 GUID 的定義可在下列檔案找到。
 
 [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Guid/AprioriFileName.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Guid/AprioriFileName.h)
 ```cpp
@@ -22,17 +22,17 @@ You can find defines for these GUIDs in the files:
  {0xfc510ee7,0xffdc,0x11d4,0xbd,0x41,0x0,0x80,
  0xc7,0x3c,0x88,0x81}
 ```
-Or respective PCDs in the [https://github.com/tianocore/edk2/blob/master/MdePkg/MdePkg.dec](https://github.com/tianocore/edk2/blob/master/MdePkg/MdePkg.dec)
+也可以查看 [https://github.com/tianocore/edk2/blob/master/MdePkg/MdePkg.dec](https://github.com/tianocore/edk2/blob/master/MdePkg/MdePkg.dec) 中對應的 PCD。
 ```
 gPeiAprioriFileNameGuid        = { 0x1b45cc0a, 0x156a, 0x428a, { 0XAF, 0x62,  0x49, 0x86, 0x4d, 0xa0, 0xe6, 0xe6 }}
 gAprioriGuid                   = { 0xFC510EE7, 0xFFDC, 0x11D4, { 0xBD, 0x41, 0x00, 0x80, 0xC7, 0x3C, 0x88, 0x81 }}
 ```
 
-If the `a priory` file is present, the Foundation would start module loading process with the modules corresponding to GUIDs from this file in the order they are written, with no respect to these modules dependency expression itself.
+若有 `a priori` 檔案，Foundation 就會按照檔案中 GUID 的排列順序優先載入對應的 Module，略過這些 Module 自身的相依性運算式。
 
-The edk2 has a mechanism to initialize `a priory` files in FDF.
+EDK II 提供在 FDF 中初始化 `a priori` 檔案的語法。
 
-For example let's try to define PEI `a priory` file in our Firmware Volume:
+例如，在 Firmware Volume 中定義 PEI 的 `a priori` 檔案。
 ```
 [FV.SimpleVolume]
 FCFvAlignment        = 16
@@ -43,13 +43,13 @@ APRIORI PEI {
   }
 }
 ```
-Because of this code the build system would create a file data with `.Apri` extenstion, which would list all necessary GUIDs. In our case it is just one GUID right now:
+建置系統會產生一個副檔名為 `.Apri` 的資料檔，列出所有需要的 GUID。目前只有一個 GUID。
 ```
 $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/1B45CC0A-156A-428A-AF62-49864DA0E6E6SIMPLEVOLUME/1B45CC0A-156A-428A-AF62-49864DA0E6E6SIMPLEVOLUME.Apri -C
 00000000  f6 58 c6 15 5c eb 8f 4b  b2 32 d6 bd 73 68 a7 3e  |.X..\..K.2..sh.>|
 00000010
 ```
-As the specifciation states the data in the `a priory` file should be in the `RAW` section of the `FREEFORM` file. Therefore next to the `.Apri` file there are `RAW` section file:
+依規格，`a priori` 檔案的資料應放在 `RAW` Section 中，檔案類型為 `FREEFORM`。因此 `.Apri` 旁還有一個 `RAW` Section 檔。
 ```
 $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/1B45CC0A-156A-428A-AF62-49864DA0E6E6SIMPLEVOLUME/1B45CC0A-156A-428A-AF
 62-49864DA0E6E6SIMPLEVOLUME.raw -C
@@ -57,7 +57,7 @@ $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/1B45CC0A-156A-428A-AF62-49864
 00000010  73 68 a7 3e                                       |sh.>|
 00000014
 ```
-And a `FREEFORM` file:
+以及一個 `FREEFORM` 檔案。
 ```
 $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/1B45CC0A-156A-428A-AF62-49864DA0E6E6SIMPLEVOLUME/1B45CC0A-156A-428A-AF62-49864DA0E6E6SIMPLEVOLUME.Ffs -C
 00000000  0a cc 45 1b 6a 15 8a 42  af 62 49 86 4d a0 e6 e6  |..E.j..B.bI.M...|
@@ -65,9 +65,9 @@ $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/1B45CC0A-156A-428A-AF62-49864
 00000020  5c eb 8f 4b b2 32 d6 bd  73 68 a7 3e              |\..K.2..sh.>|
 0000002c
 ```
-Here you can see that the `APRIORI PEI` have created a file with the `PEI_APRIORI_FILE_NAME_GUID`.
+可以看到 `APRIORI PEI` 建立的檔案使用 `PEI_APRIORI_FILE_NAME_GUID`。
 
-`VolInfo` utility is able to parse the data inside the `a priori` file:
+`VolInfo` 可以解析 `a priori` 檔案的內容。
 ```
 $ VolInfo Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv -x Build/UefiLessonsPkg/RELEASE_GCC5/FV/Guid.xref
 VolInfo Version 1.0 Build Developer Build based on Revision: Unknown
@@ -100,7 +100,7 @@ PEI APRIORI FILE:
 There are a total of 1 files in this FV
 ```
 
-Here you can see that the syntax we've used above just creates the `a priory` file, it doesn't add the files itself to the FFS. If we want to do it, we need to perform this explicitly:
+剛才的語法只會建立 `a priori` 檔案。若要把列出的檔案也加入 FFS，還得明確指定。
 ```
 [FV.SimpleVolume]
 FvAlignment        = 16
@@ -116,7 +116,7 @@ FILE RAW = 15c658f6-eb5c-4b8f-b232-d6bd7368a73e {
 }
 ```
 
-Look at the `VolInfo` output for this build:
+查看這次建置的 `VolInfo` 輸出。
 ```
 $ VolInfo Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv -x Build/UefiLessonsPkg/RELEASE_GCC5/FV/Guid.xref
 VolInfo Version 1.0 Build Developer Build based on Revision: Unknown
@@ -157,7 +157,7 @@ File Type:        0x01  EFI_FV_FILETYPE_RAW
 There are a total of 2 files in this FV
 ```
 
-Another thing that is important to note, that `a priory` syntax doesn't care about the file contents it just takes the file GUID. Therefore this syntax:
+還要注意，`a priori` 語法只取用檔案的 GUID，不檢查檔案內容。因此以下寫法
 ```
 APRIORI PEI {
   FILE RAW = 15c658f6-eb5c-4b8f-b232-d6bd7368a73e {
@@ -165,7 +165,7 @@ APRIORI PEI {
   }
 }
 ```
-and this:
+和這種寫法
 ```
 APRIORI PEI {
   FILE FREEFORM = 15c658f6-eb5c-4b8f-b232-d6bd7368a73e {
@@ -177,9 +177,9 @@ APRIORI PEI {
   }
 }
 ```
-would produce the same `a priory` file.
+會產生相同的 `a priori` 檔案。
 
-Also the information about the file content inside the APRIORI syntax and outside it doesn't even have to match:
+甚至 APRIORI 內外對檔案內容的描述也可以不同。
 ```
 APRIORI PEI {
   FILE RAW = 15c658f6-eb5c-4b8f-b232-d6bd7368a73e {
@@ -196,7 +196,7 @@ FILE FREEFORM = 15c658f6-eb5c-4b8f-b232-d6bd7368a73e {
 }
 ```
 
-Off course if you want to list many GUIDs in the `a priory` file, you just need to add more files inside the `APRIORI` block:
+若想在 `a priori` 檔案中列出多個 GUID，只要在 `APRIORI` 區塊中多加幾個檔案即可。
 ```
 APRIORI PEI {
   FILE RAW = 15c658f6-eb5c-4b8f-b232-d6bd7368a73e {
@@ -211,7 +211,7 @@ APRIORI PEI {
 }
 ```
 
-In this case EDKII just adds more GUIDs to the  `.Apri` file:
+EDK II 會將更多 GUID 加入 `.Apri` 檔。
 ```
 $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/1B45CC0A-156A-428A-AF62-49864DA0E6E6SIMPLEVOLUME/1B45CC0A-156A-428A-AF62-49864DA0E6E6SIMPLEVOLUME.Apri -C
 00000000  f6 58 c6 15 5c eb 8f 4b  b2 32 d6 bd 73 68 a7 3e  |.X..\..K.2..sh.>|
@@ -220,7 +220,7 @@ $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/1B45CC0A-156A-428A-AF62-49864
 00000030
 ```
 
-And `VolInfo` would correctly display the GUIDs in their respective order:
+`VolInfo` 也會依序顯示這些 GUID。
 ```
 PEI APRIORI FILE:
 15C658F6-EB5C-4B8F-B232-D6BD7368A73E
@@ -230,7 +230,7 @@ D1C69684-8DA0-4531-A497-571457FA394A
 
 # APRIORI DXE
 
-If you want to create DXE `a priory` file, you just need to use `APRIORI DXE {...}` syntax:
+若要建立 DXE 的 `a priori` 檔案，只要使用 `APRIORI DXE {...}` 語法。
 ```
 APRIORI DXE {
   FILE RAW = 15c658f6-eb5c-4b8f-b232-d6bd7368a73e {
@@ -245,7 +245,7 @@ APRIORI DXE {
 }
 ```
 
-This would create the `a priory` "*.Apri" file with the `EFI_APRIORI_GUID` name:
+這會建立 `a priori` 檔案（*.Apri），名稱為 `EFI_APRIORI_GUID`。
 ```
 $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/FC510EE7-FFDC-11D4-BD41-0080C73C8881SIMPLEVOLUME/FC510EE7-FFDC-11D4-BD41-0080C73C8881SIMPLEVOLUME.Apri -C
 00000000  f6 58 c6 15 5c eb 8f 4b  b2 32 d6 bd 73 68 a7 3e  |.X..\..K.2..sh.>|
@@ -254,7 +254,7 @@ $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/FC510EE7-FFDC-11D4-BD41-0080C
 00000030
 ```
 
-In case you didn't notice the `VolInfo` outputs the type of the `a priori` file along with the GUIDs:
+留意一下，`VolInfo` 除了列出 GUID，也會顯示 `a priori` 檔案的類型。
 ```
 DXE APRIORI FILE:
 15C658F6-EB5C-4B8F-B232-D6BD7368A73E

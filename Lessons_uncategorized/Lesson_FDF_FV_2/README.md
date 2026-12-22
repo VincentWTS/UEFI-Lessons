@@ -1,6 +1,6 @@
-In the last lesson we've encoded our data to FFS in the files of type `RAW` (`EFI_FFS_FILE_HEADER.Type = EFI_FV_FILETYPE_RAW`). It is the most simple type, in this case all of our data is written as is right after the file header.
+上一課我們將資料存入 FFS 中類型為 `RAW` 的檔案（`EFI_FFS_FILE_HEADER.Type = EFI_FV_FILETYPE_RAW`）。這是最簡單的類型，資料原封不動寫在檔案標頭之後。
 
-Other file types consist of sections, with each section prepended with a header `EFI_COMMON_SECTION_HEADER` ([https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Pi/PiFirmwareFile.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Pi/PiFirmwareFile.h)):
+其他檔案類型由 Section 組成，每個 Section 開頭都有 `EFI_COMMON_SECTION_HEADER` 標頭（[https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Pi/PiFirmwareFile.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Pi/PiFirmwareFile.h)）。
 ```
 EFI_COMMON_SECTION_HEADER
 
@@ -21,34 +21,34 @@ Description:
 The type EFI_COMMON_SECTION_HEADER defines the common header for all the section types
 ```
 
-Specification defines following sections:
-| Name | Value | Description |
+規格定義了以下 Section。
+| 名稱 | 值 | 說明 |
 | ---- | ----- | ----------- |
-| EFI_SECTION_COMPRESSION | 0x01 | Encapsulation section where other sections are compressed |
-| EFI_SECTION_GUID_DEFINED | 0x02 | Encapsulation section where other sections have format defined by a GUID |
-| EFI_SECTION_DISPOSABLE | 0x03 | Encapsulation section used during the build process but not required for execution |
-| EFI_SECTION_PE32 | 0x10 | PE32+ Executable image |
+| EFI_SECTION_COMPRESSION | 0x01 | 將其他 Section 壓縮後封裝的 Section |
+| EFI_SECTION_GUID_DEFINED | 0x02 | 封裝其他 Section，格式由 GUID 定義 |
+| EFI_SECTION_DISPOSABLE | 0x03 | 建置時使用、執行時不需要的封裝 Section |
+| EFI_SECTION_PE32 | 0x10 | PE32+ 可執行映像檔 |
 | EFI_SECTION_PIC | 0x11 | Position-Independent Code |
-| EFI_SECTION_TE | 0x12 | Terse Executable image |
+| EFI_SECTION_TE | 0x12 | Terse Executable 映像檔 |
 | EFI_SECTION_DXE_DEPEX | 0x13 | DXE Dependency Expression |
-| EFI_SECTION_VERSION | 0x14 | Version, Text and Numeric |
-| EFI_SECTION_USER_INTERFACE | 0x15 | User-Friendly name of the driver |
-| EFI_SECTION_COMPATIBILITY16 | 0x16 | DOS-style 16-bit EXE |
-| EFI_SECTION_FIRMWARE_VOLUME_IMAGE | 0x17 | PI Firmware Volume image |
-| EFI_SECTION_FREEFORM_SUBTYPE_GUID | 0x18 | Raw data with GUID in header to define format |
-| EFI_SECTION_RAW | 0x19 | Raw data |
+| EFI_SECTION_VERSION | 0x14 | 文字與數值版本資訊 |
+| EFI_SECTION_USER_INTERFACE | 0x15 | 方便辨識的 Driver 名稱 |
+| EFI_SECTION_COMPATIBILITY16 | 0x16 | DOS 格式的 16 位元 EXE |
+| EFI_SECTION_FIRMWARE_VOLUME_IMAGE | 0x17 | PI Firmware Volume 映像檔 |
+| EFI_SECTION_FREEFORM_SUBTYPE_GUID | 0x18 | 原始資料，格式由標頭中的 GUID 指定 |
+| EFI_SECTION_RAW | 0x19 | 原始資料 |
 | EFI_SECTION_PEI_DEPEX | 0x1b | PEI Dependency Expression |
-| EFI_SECTION_MM_DEPEX | 0x1c | Leaf section type for determining the dispatch order for an MM Traditional driver in MM Traditional Mode or MM Standaline driver in MM Standalone Mode |
+| EFI_SECTION_MM_DEPEX | 0x1c | 用來決定 MM Traditional Mode 下 MM Traditional Driver 或 MM Standalone Mode 下 MM Standalone Driver 派送順序的 Leaf Section |
 
-PI specification defines which sections each type of file must have. For example the file of type `EFI_FV_FILETYPE_APPLICATION=0x09` must have at least one `EFI_SECTION_PE32=0x10` section.
+PI 規格規定每種檔案必須包含哪些 Section。例如 `EFI_FV_FILETYPE_APPLICATION=0x09` 檔案至少要有一個 `EFI_SECTION_PE32=0x10` Section。
 
-In this lesson we would work with a sectioned file without any such limitations - `FREEFORM` file. In this lesson we want to investigate sections, so this is the perfect file type for this task.
+本課要研究各種 Section，最適合使用沒有這類限制的 `FREEFORM` 檔案。
 
-According to the PI documentation the file type `EFI_FV_FILETYPE_FREEFORM = 0x02` denotes a sectioned file that may contain any combination of sections.
+依 PI 規格，`EFI_FV_FILETYPE_FREEFORM = 0x02` 代表可包含任意 Section 組合的檔案。
 
-Here is an example of how we add such file. Let's start with one `RAW` section in the file.
+以下示範如何加入這種檔案。先在檔案中放一個 `RAW` Section。
 
-First here is a section description from the specification:
+先看規格對這個 Section 的說明。
 ```
 EFI_SECTION_RAW
 
@@ -62,9 +62,9 @@ Description:
 A raw section is a leaf section that contains an array of zero or more bytes. No particular formatting of these bytes is implied by this section type
 ```
 
-Just in case, I want to point out, that like the rest of sections, this section has a slightly different format in case if section size is above 16MB. Here and after we would inspect only "small" sections. For the "large" section format consult PI specification.
+提醒一下，和其他 Section 一樣，大小超過 16 MB 時格式會稍有不同。接下來只討論小型 Section。大型 Section 的格式請查閱 PI 規格。
 
-Now here is a code:
+程式碼如下。
 ```
 [FD.SimpleImage]
 BaseAddress   = 0x0
@@ -82,7 +82,7 @@ FILE FREEFORM = f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23 {
 }
 ```
 
-`hexdump` output of the resulting Firmware Volume would look like this:
+用 `hexdump` 查看產生的 Firmware Volume，輸出如下。
 ```
 $ hexdump /<...>/Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv -C
 00000000  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  |................|
@@ -97,7 +97,7 @@ $ hexdump /<...>/Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv -C
 00000500
 ```
 
-And here is `VolInfo` output. Everything is exactly as it is supposed to be. Firmware Volume contains one `EFI_FV_FILETYPE_FREEFORM` file with one `EFI_SECTION_RAW`:
+再看 `VolInfo` 的輸出。結果符合預期，Firmware Volume 中有一個 `EFI_FV_FILETYPE_FREEFORM` 檔案，內含一個 `EFI_SECTION_RAW`。
 ```
 $ VolInfo Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv -x Build/UefiLessonsPkg/RELEASE_GCC5/FV/Guid.xref
 VolInfo Version 1.0 Build Developer Build based on Revision: Unknown
@@ -126,9 +126,9 @@ File Type:        0x02  EFI_FV_FILETYPE_FREEFORM
 There are a total of 1 files in this FV
 ```
 
-# Create more `RAW` sections
+# 建立更多 `RAW` Section
 
-Let's try to add more `RAW` sections to our file. We can use the same file for the section content, it is absolutely legit:
+試著在檔案中多加幾個 `RAW` Section。多個 Section 可以使用同一個檔案作為內容。
 ```
 [FD.SimpleImage]
 BaseAddress   = 0x0
@@ -165,7 +165,7 @@ $ hexdump /<...>/Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv -C
 00000500
 ```
 
-If you parse it, it looks like this:
+解析結果如下。
 
 ![FREEFORM](FREEFORM.png?raw=true)
 
@@ -205,28 +205,28 @@ File Type:        0x02  EFI_FV_FILETYPE_FREEFORM
 There are a total of 1 files in this FV
 ```
 
-# FV build process
+# FV 建置流程
 
-Before we go any further in our investigation of section types it would be good to know a little about EDKII build process and utilities.
+繼續研究其他 Section 類型前，先了解 EDK II 建置流程和相關工具。
 
-If you execute `build` with `-v` (`--verbose`) argument, the EDKII build system would output a lot information about the build. In the end of the output you could see how EDKII uses its tools for image generation.
+執行 `build` 時加入 `-v`（`--verbose`）參數，EDK II 就會列出詳細的建置資訊。從輸出末尾可以看出 EDK II 如何使用各項工具產生映像檔。
 
-Look at the output after the string:
+請看以下字串之後的輸出。
 ```
 Generating SIMPLEVOLUME FV
 ```
 
 ## `GenSec`
 
-The first string after the output above is:
+緊接著的第一行如下。
 ```
 ['GenSec', '-s', 'EFI_SECTION_RAW', '-o', '<...>/Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SIMPLEVOLUME/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SEC1.raw', '<...>/$(WORKDIR)/hello.txt', '-v']
 ```
-This means that `GenSec` utility from the BaseTools was called and shows its arguments. This is the EDKII utility to construct sections from the data.
+這一行列出呼叫 BaseTools 的 `GenSec` 時所用的參數。EDK II 用這個工具將資料組成 Section。
 ```
 GenSec -s EFI_SECTION_RAW -o <...>/Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SIMPLEVOLUME/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SEC1.raw' <...>/$(WORKDIR)/hello.txt -v
 ```
-You can look at the `GenSec` help for the options description. After the command `. edksetup.sh` this utility would be in your path. But basically this call means:
+各選項的說明請參閱 `GenSec` 的使用說明。執行 `. edksetup.sh` 後就能直接呼叫這個工具。上面的指令可以整理如下。
 ```
 GenSec --sectiontype EFI_SECTION_RAW \
        --outputfile <output_file.raw> \
@@ -234,24 +234,24 @@ GenSec --sectiontype EFI_SECTION_RAW \
        --verbose
 ```
 
-You can look at the output file content:
+查看輸出檔的內容。
 ```
 $ hexdump /<...>/Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SIMPLEVOLUME/f6ed9cf0-cdc1-40a1-9909-ac6a2f4
 35e23SEC1.raw -C
 00000000  0a 00 00 19 68 65 6c 6c  6f 0a                    |....hello.|
 0000000a
 ```
-Here you can see how the data was prepended with a section header for the RAW section.
+可以看到資料前面加上了 RAW Section 標頭。
 
-The long path that is used here is just a:
+這裡的長路徑其實就是以下格式。
 ```
 FV/Ffs/<FILE_GUID><FV_NAME>/<FILE_GUID>SEC<SECTION NUMBER>.raw
 ```
-You can see how the next section files are created with increased `<SECTION NUMBER>`.
+接下來的 Section 檔案會依序遞增 `<SECTION NUMBER>`。
 
-Build even saves the command, that was used to generate each section.
+建置時甚至會儲存產生每個 Section 所用的指令。
 
-Right to each of the `<...>.raw` files you can find `<...>.raw.txt` file which includes `GenSec` command that was used for the file generation.
+每個 `<...>.raw` 所在目錄都有對應的 `<...>.raw.txt`，裡面記錄了產生檔案時用的 `GenSec` 指令。
 
 ```
 $ cat Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SIMPLEVOLUME/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SEC1.raw.txt
@@ -260,12 +260,12 @@ GenSec -s EFI_SECTION_RAW -o /<...>/Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6e
 
 ## `GenFfs`
 
-After we have all of the 3 sections we can generate a file. In the output this corresponds to this call:
+三個 Section 都準備好後，就能產生檔案。對應的指令如下。
 ```
 ['GenFfs', '-t', 'EFI_FV_FILETYPE_FREEFORM', '-g', 'f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23', '-o', '/home/aladyshev/edk2_patches/Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SIMPLEVOLUME/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23.ffs', '-i', '/home/aladyshev/edk2_patches/Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SIMPLEVOLUME/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SEC1.raw', '-i', '/home/aladyshev/edk2_patches/Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SIMPLEVOLUME/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SEC2.raw', '-i', '/home/aladyshev/edk2_patches/Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SIMPLEVOLUME/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SEC3.raw', '-v']
 ```
 
-`GenFfs` is another utility from the BaseTools. Here is the usage above written in a more descriptive way:
+`GenFfs` 也是 BaseTools 的工具。把上面的指令整理一下，更容易看出各項參數。
 ```
 GenFfs --filetype EFI_FV_FILETYPE_FREEFORM \
        --fileguid f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23 \
@@ -275,9 +275,9 @@ GenFfs --filetype EFI_FV_FILETYPE_FREEFORM \
        --sectionfile /<...>/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SIMPLEVOLUME/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SEC3.raw \
        --verbose
 ```
-Here you can see how the `.ffs` file is constructed from the several sections that were created earlier.
+這裡可以看出如何用先前建立的多個 Section 組成 `.ffs` 檔。
 
-You can look at the output file and see how our sections are combined and prepended with a file header:
+查看輸出檔就能看到各個 Section 串接在一起，前面再加上檔案標頭。
 ```
 $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SIMPLEVOLUME/f6ed9cf0-cdc1-40a1-9909-ac6a2f4
 35e23.ffs -C
@@ -288,16 +288,16 @@ $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac6a2
 0000003a
 ```
 
-Like with the sections, right to the `<...>.ffs` file there would be `<...>.ffs.txt` file that would contain the string of the call to the `GenFfs` utility
+和 Section 一樣，`<...>.ffs` 旁邊也有 `<...>.ffs.txt`，記錄了呼叫 `GenFfs` 的完整指令。
 
 ## `GenFv`
 
-Finally `GenFv` utility is called for the Firmware Volume (`FV`) generation:
+最後呼叫 `GenFv` 產生 Firmware Volume（`FV`）。
 ```
 ['GenFv', '-a', '/<...>/Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/SIMPLEVOLUME.inf', '-o', '/<...>/Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv', '-i', '/<...>/Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.inf', '-v']
 ```
 
-Here is it in a more pleasant display:
+整理後的指令如下。
 ```
 GenFv --addrfile /<...>/Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/SIMPLEVOLUME.inf \
       --outputfile /<...>/Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv \
@@ -305,7 +305,7 @@ GenFv --addrfile /<...>/Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/SIMPLEVOLUME.in
       --verbose
 ```
 
-If you look at the content of the input file created in the build process `Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.inf`, you would see how it references the `*.ffs` file that was created earlier:
+查看建置時產生的輸入檔 `Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.inf`，可以看到它引用了先前建立的 `*.ffs` 檔案。
 ```
 [options]
 EFI_BASE_ADDRESS = 0x100
@@ -318,7 +318,7 @@ EFI_FVB2_ALIGNMENT_16 = TRUE
 EFI_FILE_NAME = /<...>/Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SIMPLEVOLUME/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23.ffs
 ```
 
-The output file `SIMPLEVOLUME.Fv` is the one that we usually investigate:
+輸出檔 `SIMPLEVOLUME.Fv` 就是我們一直在分析的檔案。
 ```
 $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv -C
 00000000  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  |................|
@@ -335,5 +335,5 @@ $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv -C
 00000500
 ```
 
-Now you know how modular is flash image build. `build` tool that we use actually delegates many tasks to the simple utilities like `GenSec`/`GenFfs`/`GenFv` and many intermediate files are created along the build process.
+現在可以看出建置 Flash 映像檔的各個步驟。`build` 會將許多工作交給 `GenSec`、`GenFfs`、`GenFv` 等小工具，過程中會產生許多中間檔。
 

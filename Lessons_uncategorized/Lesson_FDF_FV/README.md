@@ -1,6 +1,6 @@
-Now it is time to look at Firmware Volumes (`FV`) and how they are described in the FDF file.
+現在來認識 Firmware Volume（`FV`），以及如何在 FDF 檔中描述它。
 
-`Firmware Volume` is one of the region types in the `Flash Device Image (FD)`. If you declare some region as FV, you must provide its name `<FVname>` and define a separate section `[FV.<FVname>]`:
+`Firmware Volume` 是 `Flash Device Image (FD)` 的一種 Region 類型。將 Region 宣告為 FV 時，必須指定名稱 `<FVname>`，並另外定義 `[FV.<FVname>]` 區段。
 ```
 [FD.<FDname>]
 ...
@@ -13,9 +13,9 @@ FV = <FVname>
 ...
 ```
 
-Firmware volume is a region with a special formatting which is defined by the `UEFI Platform Initialization (PI) specification (Volume 3: Shared Architectural Elements)`.
+Firmware Volume 是具有特定格式的 Region，格式由 `UEFI Platform Initialization (PI) specification (Volume 3: Shared Architectural Elements)` 定義。
 
-At the start of each FV is a special header `EFI_FIRMWARE_VOLUME_HEADER` ([https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Pi/PiFirmwareVolume.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Pi/PiFirmwareVolume.h)):
+每個 FV 開頭都有專用的標頭 `EFI_FIRMWARE_VOLUME_HEADER`（[https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Pi/PiFirmwareVolume.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Pi/PiFirmwareVolume.h)）。
 ```
 EFI_FIRMWARE_VOLUME_HEADER
 
@@ -57,9 +57,9 @@ Description:
 A firmware volume based on a block device begins with a header that describes the features and layout of the firmware volume. This header includes a description of the capabilities, state, and block map of the device.
 ```
 
-The rest of the data in the FV region is organized via files in a filesystem. The filesystem in this case is called a `firmware file system (FFS)`. The FFS defines how files are stored in flash. The type of the FFS that is used is defined by the the header GUID field `EFI_FIRMWARE_VOLUME_HEADER.FileSystemGuid`.
+FV 其餘的資料以檔案形式存放在檔案系統中。這套檔案系統稱為 `firmware file system (FFS)`。FFS 規範如何在 Flash 中存放檔案，採用哪種 FFS 則由標頭中的 GUID 欄位 `EFI_FIRMWARE_VOLUME_HEADER.FileSystemGuid` 指定。
 
-Currently the UEFI Platform Initialization (PI) specification defines two filesystems:
+本課採用的 UEFI Platform Initialization（PI）規格定義了兩種檔案系統。
 ```
 #define EFI_FIRMWARE_FILE_SYSTEM2_GUID \
  { 0x8c8ce578, 0x8a3d, 0x4f1c, { 0x99, 0x35, 0x89, 0x61, 0x85, 0xc3, 0x2d, 0xd3 } }
@@ -68,9 +68,9 @@ Currently the UEFI Platform Initialization (PI) specification defines two filesy
  { 0x5473c07a, 0x3dcb, 0x4dca, { 0xbd, 0x6f, 0x1e, 0x96, 0x89, 0xe7, 0x34, 0x9a } }
 ```
 
-The main difference between them is that `EFI_FIRMWARE_FILE_SYSTEM3` supports files with a size `>16MB`. For the rest of the article we would describe `EFI_FIRMWARE_FILE_SYSTEM2`.
+主要差異是 `EFI_FIRMWARE_FILE_SYSTEM3` 支援大小為 `>16MB` 的檔案。以下將介紹 `EFI_FIRMWARE_FILE_SYSTEM2`。
 
-Each file in the filesystem would have a header `EFI_FFS_FILE_HEADER` ([https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Pi/PiFirmwareFile.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Pi/PiFirmwareFile.h)):
+檔案系統中的每個檔案都有 `EFI_FFS_FILE_HEADER` 標頭（[https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Pi/PiFirmwareFile.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Pi/PiFirmwareFile.h)）。
 ```
 EFI_FFS_FILE_HEADER
 
@@ -97,34 +97,34 @@ Size		The length of the file in bytes, including the FFS header
 State		Used to track the state of the file throughout the life of the file from creation to deletion
 ```
 
-The data inside the file is formatted with respect to the `EFI_FFS_FILE_HEADER.Type` field. Specification defines these file types:
+檔案內容的格式取決於 `EFI_FFS_FILE_HEADER.Type` 欄位。規格定義了以下檔案類型。
 
-| Name | Value | Description |
+| 名稱 | 值 | 說明 |
 | ---- | ----- | ----------- |
-| EFI_FV_FILETYPE_RAW | 0x01 | Binary data |
-| EFI_FV_FILETYPE_FREEFORM | 0x02 | Sectioned data |
-| EFI_FV_FILETYPE_SECURITY_CORE | 0x03 | Platform core code used during the SEC phase |
+| EFI_FV_FILETYPE_RAW | 0x01 | 二進位資料 |
+| EFI_FV_FILETYPE_FREEFORM | 0x02 | 由 Section 組成的資料 |
+| EFI_FV_FILETYPE_SECURITY_CORE | 0x03 | SEC 階段使用的 Platform 核心程式碼 |
 | EFI_FV_FILETYPE_PEI_CORE | 0x04 | PEI Foundation |
 | EFI_FV_FILETYPE_DXE_CORE | 0x05 | DXE Foundation |
-| EFI_FV_FILETYPE_PEIM | 0x06 | PEI module (PEIM) |
-| EFI_FV_FILETYPE_DRIVER | 0x07 | DXE driver |
-| EFI_FV_FILETYPE_COMBINED_PEIM_DRIVER | 0x08 | Combined PEIM/DXE driver |
-| EFI_FV_FILETYPE_APPLICATION | 0x09 | Application |
-| EFI_FV_FILETYPE_MM | 0x0A | Contains a PE32+ image that will be loaded into MMRAM in MM Traditional Mode |
-| EFI_FV_FILETYPE_FIRMWARE_VOLUME_IMAGE | 0x0B | Firmware volume image |
-| EFI_FV_FILETYPE_COMBINED_MM_DXE | 0x0C | Contains PE32+ image that will be dispatched by the DXE Dispatcher and will also be loaded into MMRAM in MM Tradition Mode |
-| EFI_FV_FILETYPE_MM_CORE | 0x0D | MM Foundation that support MM Traditional Mode |
-| EFI_FV_FILETYPE_MM_STANDALONE | 0x0E | Contains a PE32+ image that will be loaded into MMRAM in MM Standalone Mode |
-| EFI_FV_FILETYPE_MM_CORE_STANDALONE | 0x0F | MM Foundation that support MM Tradition Mode and MM Standalone Mode |
-| EFI_FV_FILETYPE_OEM_MIN…EFI_FV_FILETYPE_OEM_MAX | 0xC0-0xDF | OEM File Types |
-| EFI_FV_FILETYPE_DEBUG_MIN…EFI_FV_FILETYPE_DEBUG_MAX | 0xE0-0xEF | Debug/Test File Types |
-| EFI_FV_FILETYPE_FFS_MIN…EFI_FV_FILETYPE_FFS_MAX | 0xF0-0xFF | Firmware File System Specific File Types |
-| EFI_FV_FILETYPE_FFS_PAD | 0xF0 | Pad File For FFS |
+| EFI_FV_FILETYPE_PEIM | 0x06 | PEI Module（PEIM） |
+| EFI_FV_FILETYPE_DRIVER | 0x07 | DXE Driver |
+| EFI_FV_FILETYPE_COMBINED_PEIM_DRIVER | 0x08 | 結合 PEIM 與 DXE Driver 的檔案 |
+| EFI_FV_FILETYPE_APPLICATION | 0x09 | 應用程式 |
+| EFI_FV_FILETYPE_MM | 0x0A | 包含在 MM Traditional Mode 下會載入 MMRAM 的 PE32+ 映像檔 |
+| EFI_FV_FILETYPE_FIRMWARE_VOLUME_IMAGE | 0x0B | Firmware Volume 映像檔 |
+| EFI_FV_FILETYPE_COMBINED_MM_DXE | 0x0C | 包含由 DXE Dispatcher 派送，且在 MM Traditional Mode 下也會載入 MMRAM 的 PE32+ 映像檔 |
+| EFI_FV_FILETYPE_MM_CORE | 0x0D | 支援 MM Traditional Mode 的 MM Foundation |
+| EFI_FV_FILETYPE_MM_STANDALONE | 0x0E | 包含在 MM Standalone Mode 下會載入 MMRAM 的 PE32+ 映像檔 |
+| EFI_FV_FILETYPE_MM_CORE_STANDALONE | 0x0F | 支援 MM Traditional Mode 與 MM Standalone Mode 的 MM Foundation |
+| EFI_FV_FILETYPE_OEM_MIN…EFI_FV_FILETYPE_OEM_MAX | 0xC0-0xDF | OEM 檔案類型 |
+| EFI_FV_FILETYPE_DEBUG_MIN…EFI_FV_FILETYPE_DEBUG_MAX | 0xE0-0xEF | 除錯與測試用檔案類型 |
+| EFI_FV_FILETYPE_FFS_MIN…EFI_FV_FILETYPE_FFS_MAX | 0xF0-0xFF | Firmware File System 專用的檔案類型 |
+| EFI_FV_FILETYPE_FFS_PAD | 0xF0 | FFS 用來填補空間的檔案 |
 
 
-# Create simple Firmware Volume
+# 建立簡單的 Firmware Volume
 
-Now let's try to create the most simple firmware volume which would contain one binary file. Here is code for this structure (`UefiLessonsPkg/UefiLessonsPkg.fdf`):
+先建立一個只包含單一二進位檔的 Firmware Volume。以下是對應的定義（`UefiLessonsPkg/UefiLessonsPkg.fdf`）。
 ```
 [FD.SimpleImage]
 BaseAddress   = 0x0
@@ -142,19 +142,19 @@ FILE RAW = 15c658f6-eb5c-4b8f-b232-d6bd7368a73e {
 }
 ```
 
-Like in the FD case, we can set some characteristics of FV via predefined tokens.
-In this example we have only one token setting `FvAlignment = 16`, which is placed rigth after the `[FV.SimpleVolume]`. It is the only mandatory token for the `Firmware Volume`. We will talk about FV tokens later.
+與 FD 一樣，可以透過預先定義的 Token 設定 FV 的特性。
+本例只設定了 `FvAlignment = 16`，緊接在 `[FV.SimpleVolume]` 之後。這是 `Firmware Volume` 唯一必填的 Token。稍後再介紹其他 FV Token。
 
-Next we define what goes into the FFS of the FV. Here we have one FILE of type `RAW`, which means that the file type `EFI_FFS_FILE_HEADER.Type` is equal to `EFI_FV_FILETYPE_RAW`.
-And specification defines this type like this:
+接著指定 FV 的 FFS 內容。這裡有一個類型為 `RAW` 的 FILE，表示檔案類型欄位 `EFI_FFS_FILE_HEADER.Type` 的值為 `EFI_FV_FILETYPE_RAW`。
+規格對此類型的定義如下。
 ```
 EFI_FV_FILETYPE_RAW
 The file type EFI_FV_FILETYPE_RAW denotes a file that does not contain sections and is treated as a raw data file
 ```
-The GUID value `15c658f6-eb5c-4b8f-b232-d6bd7368a73e` I've generated via `uuidgen` utility. It defines a unique name for our file in the FFS and will be written to the `EFI_FFS_FILE_HEADER.Name` field.
-Inside the brackets we define content for the file. In our case it is our `hello.txt` generated via `echo "hello!" > hello.txt` command.
+GUID `15c658f6-eb5c-4b8f-b232-d6bd7368a73e` 是用 `uuidgen` 產生的。它是檔案在 FFS 中的唯一名稱，會寫入 `EFI_FFS_FILE_HEADER.Name` 欄位。
+大括號內指定檔案內容。本例使用 `hello.txt`，由 `echo "hello!" > hello.txt` 產生。
 
-Let's build and check our FD image:
+建置並檢查 FD 映像檔。
 ```
 $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEIMAGE.fd -C
 00000000  ff ff ff ff ff ff ff ff  ff ff ff ff ff ff ff ff  |................|
@@ -170,7 +170,7 @@ $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEIMAGE.fd -C
 *
 00000600
 ```
-Besides FD, EDKII build system also generates images for Firmware Volumes. We've generated our FV with `Offset|Size = 0x100|0x500`, therefore you can see how `SIMPLEIMAGE.fd` has 0x100 bytes of 0xff's at the start of an image, and how `SIMPLEVOLUME.Fv` starts right from its data.
+除了 FD，EDK II 也會產生各 Firmware Volume 的映像檔。我們用 `Offset|Size = 0x100|0x500` 設定 FV，因此 `SIMPLEIMAGE.fd` 開頭有 0x100 個 0xff 位元組，`SIMPLEVOLUME.Fv` 則直接從 FV 資料開始。
 ```
 $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv -C
 00000000  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  |................|
@@ -185,7 +185,7 @@ $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv -C
 00000500
 ```
 
-Firmware Volume data starts with a header. In our case:
+Firmware Volume 以標頭開頭。本例的內容如下。
 ```cpp
 typedef struct {
   UINT8                     ZeroVector[16];			= { 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00 }
@@ -202,7 +202,7 @@ typedef struct {
 } EFI_FIRMWARE_VOLUME_HEADER;
 ```
 
-Right after the `EFI_FIRMWARE_VOLUME_HEADER` we have a header for our only file:
+`EFI_FIRMWARE_VOLUME_HEADER` 後面緊接著唯一一個檔案的標頭。
 ```cpp
 typedef struct {
  EFI_GUID Name;							= 15c658f6-eb5c-4b8f-b232-d6bd7368a73e
@@ -214,18 +214,18 @@ typedef struct {
 } EFI_FFS_FILE_HEADER;
 ```
 
-Right after that we have a content of our file `hello.txt`:
+再來就是 `hello.txt` 的檔案內容。
 ```
 $ hexdump hello.txt -C
 00000000  68 65 6c 6c 6f 21 0a                              |hello!.|
 0000000
 ```
 
-The rest of the FV is filled with `0xff`.
+FV 的剩餘空間都填入 `0xff`。
 
 # VolInfo
 
-There is an utility `BaseTools/BinWrappers/PosixLike/VolInfo` that you can use to dump information about Firmware Volumes. Here is an example how we can use it to dump information about our Formware Volume:
+可以用 `BaseTools/BinWrappers/PosixLike/VolInfo` 列出 Firmware Volume 的資訊。以下示範如何查看剛建立的 Firmware Volume。
 ```
 $ VolInfo Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv -x Build/UefiLessonsPkg/RELEASE_GCC5/FV/Guid.xref
 VolInfo Version 1.0 Build Developer Build based on Revision: Unknown
@@ -251,18 +251,18 @@ File Type:        0x01  EFI_FV_FILETYPE_RAW
 There are a total of 1 files in this FV
 ```
 
-As you can see this utility gives us the same information that we've parsed ourselves.
+工具列出的資訊與我們自行解析的結果一致。
 
-# Another file
+# 加入另一個檔案
 
-Let's add another file to our FFS. For a change let's initialize our next file with binary content:
+再加入一個檔案。這次改用二進位資料初始化。
 ```
 $ echo -n -e \\xDE\\xAD\\xBE\\xEF > DEADBEEF.txt
 $ hexdump DEADBEEF.txt -C
 00000000  de ad be ef                                       |....|
 00000004
 ```
-Now let's add it to our FFS:
+將它加入 FFS。
 ```
 [FD.SimpleImage]
 BaseAddress   = 0x0
@@ -284,7 +284,7 @@ FILE RAW = dd77425e-d338-43e7-8e94-1a755e0c217d {
 }
 ```
 
-Build image and look at the Firmware Volume content:
+建置映像檔並查看 Firmware Volume 的內容。
 ```
 $ hexdump /home/aladyshev/tiano/2021/edk2/Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv -C
 00000000  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  |................|
@@ -301,13 +301,13 @@ $ hexdump /home/aladyshev/tiano/2021/edk2/Build/UefiLessonsPkg/RELEASE_GCC5/FV/S
 00000500
 ```
 
-In this picture I've tried to provide visual parsing of data:
+下圖標示了各段資料的意義。
 ![FV](FV.png?raw=true)
 
-Here you can see how our files follow each other in the FFS. Each of the files has its own `EFI_FFS_FILE_HEADER` with its unique Name (=GUID). The important thing to note that the filesystem is flat, files just follow one another. Therefore to find some file by GUID, we need to traverse FFS from the start.
-Also here you can see that the padding byte 0xff was inserted between the files. It was inserted because according to the specification each file must start at 8 byte boundary.
+檔案依序排列在 FFS 中。每個檔案都有自己的 `EFI_FFS_FILE_HEADER`，其中的 Name（GUID）各不相同。這是扁平式檔案系統，檔案逐一排列，因此要依 GUID 找出檔案，就得從頭走訪 FFS。
+兩個檔案之間還插入了一個 0xff 位元組，因為規格要求每個檔案的起始位址都要對齊 8 位元組邊界。
 
-We can use `VolInfo` to see how it interprets our Firmware Volume:
+用 `VolInfo` 看看它如何解析這個 Firmware Volume。
 ```
 $ VolInfo Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv -x Build/UefiLessonsPkg/RELEASE_GCC5/FV/Guid.xref
 VolInfo Version 1.0 Build Developer Build based on Revision: Unknown
@@ -340,12 +340,12 @@ File State:       0xF8
 File Type:        0x01  EFI_FV_FILETYPE_RAW
 There are a total of 2 files in this FV
 ```
-Indeed the FV contains 2 files of type `EFI_FV_FILETYPE_RAW`.
+FV 確實包含兩個 `EFI_FV_FILETYPE_RAW` 類型的檔案。
 
 
-# Firmware Volume attributes
+# Firmware Volume 屬性
 
-Currently in our `Firmware Volume` we've defined only one attribute `FvAlignment`. Along with these attributes it help to set flags in the `EFI_FIRMWARE_VOLUME_HEADER.Attributes` field.
+目前我們只為 `Firmware Volume` 定義了 `FvAlignment`。它和下列屬性共同決定 `EFI_FIRMWARE_VOLUME_HEADER.Attributes` 欄位的旗標。
 ```
 FvAlignment        = <...>
 ERASE_POLARITY     = 1|0
@@ -364,33 +364,33 @@ READ_STATUS        = TRUE|FALSE
 READ_LOCK_CAP      = TRUE|FALSE
 READ_LOCK_STATUS   = TRUE|FALSE
 ```
-The setting of these attributes will set respective `EFI_FVB2_*` flags which are defined in the [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Pi/PiFirmwareVolume.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Pi/PiFirmwareVolume.h).
-You can read the meaning of these flags in the `UEFI Platform Initialization (PI) specification (Volume 3: Shared Architectural Elements)`.
-If you look to `VolInfo` output, you'll see that out FV has two attributes set:
-- `EFI_FVB2_ERASE_POLARITY` (set by default, means that uninitialized data bits in volume are set to 1)
-- `EFI_FVB2_ALIGNMENT_16` (set by our `FvAlignment=16` setting)
+這些屬性會決定對應的 `EFI_FVB2_*` 旗標。定義請見 [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Pi/PiFirmwareVolume.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Pi/PiFirmwareVolume.h)。
+各旗標的意義請參閱 `UEFI Platform Initialization (PI) specification (Volume 3: Shared Architectural Elements)`。
+查看 `VolInfo` 的輸出，可以看到 FV 已設定兩項屬性。
+- `EFI_FVB2_ERASE_POLARITY` 預設啟用，表示未初始化的位元都設為 1。
+- `EFI_FVB2_ALIGNMENT_16` 由我們設定的 `FvAlignment=16` 決定。
 
-Similar to FD, the FV has an attribute that defines an address at which flash volume would be mapped to the CPU memory:
+和 FD 一樣，FV 也有屬性可指定 Flash Volume 要對應到 CPU 記憶體空間中的哪個位址。
 ```
 FvBaseAddress = <...>
 ```
-And the tokens that define flash block structure:
+還有定義 Flash 區塊結構的 Token。
 ```
 BlockSize = <...>
 NumBlocks = <...>
 ```
 
-Other possible attribute for the FV that you can come across is `FvNameGuid`:
+另一個可能會看到的 FV 屬性是 `FvNameGuid`。
 ```
 FvNameGuid           = <GUID>
 # Example:
 # FvNameGuid         = 763BED0D-DE9F-48F5-81F1-3E90E1B1A015
 ```
-This attribute would lead to the creation of a file of type `EFI_FV_FILETYPE_FFS_PAD` (padding file) with a GUID value in its data. This file would be placed first in the FV. We would investigate this file when we would talk about different file types.
+設定這項屬性會在 FV 最前面建立一個類型為 `EFI_FV_FILETYPE_FFS_PAD` 的填補檔，資料中包含 GUID。介紹檔案類型時，我們會再研究這個檔案。
 
-# Links
+# 參考連結
 
-- [\[FV\] Sections](https://edk2-docs.gitbook.io/edk-ii-fdf-specification/2_fdf_design_discussion/25_-fv-_sections)
+- [\[FV\] 區段](https://edk2-docs.gitbook.io/edk-ii-fdf-specification/2_fdf_design_discussion/25_-fv-_sections)
 
-- [Create the FV Image File(s)](https://edk2-docs.gitbook.io/edk-ii-build-specification/10_post-build_imagegen_stage_-_flash/104_create_the_fv_image_files)
+- [建立 FV 映像檔](https://edk2-docs.gitbook.io/edk-ii-build-specification/10_post-build_imagegen_stage_-_flash/104_create_the_fv_image_files)
 

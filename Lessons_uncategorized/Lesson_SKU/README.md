@@ -1,16 +1,16 @@
-In the PCD section naming the second level of a name override is a SKU override.
+PCD 區段名稱的第二層限定詞用來指定要覆寫的 SKU。
 
-SKU means `stock-keeping unit`. It is an identifier for the particular product. Not to the individual uniq product item but to the product as a class. For example your company develops two board variations - one with 4 PCI connectors, and another one with 3 PCIe connectors. In this case each of these board variations would have its own SKU number.
+SKU 是 `stock-keeping unit` 的縮寫，用來識別產品款式，同一款產品的各個個體共用同一個 SKU。例如，公司開發兩種主機板，一種有 4 個 PCI 插槽，另一種有 3 個 PCIe 插槽，兩款主機板就會各有一個 SKU 編號。
 
-In this lesson we'll investigate how EDKII can be customized for the different SKUs.
+本課介紹如何在 EDK II 中為不同 SKU 自訂設定。
 
-First of all in the platfrom every supported SKU must be declared in the DSC file in the `[SkuIds]` section. Each declaration goes as a `value|name` pair. Implicitly the `0|DEFAULT` SKU is always present. That is why we didn't declare this section in our `UefiLessonsPkg/UefiLessonsPkg.dsc` file. But if you want to, you can declare it explicitly:
+首先，Platform 支援的每個 SKU 都要在 DSC 的 `[SkuIds]` 區段以 `value|name` 配對宣告。系統一律隱含 `0|DEFAULT` 這個 SKU，因此先前的 `UefiLessonsPkg/UefiLessonsPkg.dsc` 省略了這個區段。也可以明確宣告如下。
 ```
 [SkuIds]
   0|DEFAULT
 ```
 
-The target SKU is chosen by the `SKUID_IDENTIFIER` in the `[Defines]` section. Currently it is set to the `DEFAULT` SKU:
+目標 SKU 由 `SKUID_IDENTIFIER` 指定，位於 `[Defines]` 區段。目前設為 `DEFAULT`。
 ```
  [Defines]
    ...
@@ -18,7 +18,7 @@ The target SKU is chosen by the `SKUID_IDENTIFIER` in the `[Defines]` section. C
    ...
 ```
 
-But if you want to, you can override it via an argument to the `build` command:
+也可以透過 `build` 的命令列參數覆寫。
 ```
 $ build --help
 ...
@@ -28,7 +28,7 @@ $ build --help
 ...
 ```
 
-Now let's add couple of other custom SKUs:
+現在加入幾個自訂 SKU。
 ```
 [SkuIds]
   0|DEFAULT
@@ -36,13 +36,13 @@ Now let's add couple of other custom SKUs:
   0x66|MySKU2
 ```
 
-And specify the PCD override section to the `MySKU1`:
+將 PCD 覆寫區段指定給 `MySKU1`。
 ```
 [PcdsFixedAtBuild.common.MySKU1]
   gUefiLessonsPkgTokenSpaceGuid.PcdInt32Override|44
 ```
 
-Now if you execute our ordinary build, the PCD wouldn't be overriden:
+依照平常的方式建置，PCD 不會被覆寫。
 ```
 $ build
 ...
@@ -50,7 +50,7 @@ $ grep _PCD_VALUE_PcdInt32Override Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLes
 #define _PCD_VALUE_PcdInt32Override  43U
 ```
 
-But if you specify the correct SKU, the override would be applied. You can do by changing the `SKUID_IDENTIFIER` define value or by providing an argument to the `build` utility. Let's take the second approach:
+指定正確的 SKU 後，覆寫設定才會生效。可以修改 `SKUID_IDENTIFIER` 的值，或是傳入參數給 `build`。這裡採用第二種做法。
 ```
 $ build --sku-id=MySKU1
 ...
@@ -58,31 +58,31 @@ $ grep _PCD_VALUE_PcdInt32Override Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLes
 #define _PCD_VALUE_PcdInt32Override  44U
 ```
 
-Like with the ARCH override the `common` specifier can be used to indicate any SKU:
+和 ARCH 一樣，可以用 `common` 表示適用於所有 SKU。
 ```
 [PcdsFixedAtBuild.common.common]
 ```
 
-# Multiple SKUs build
+# 同時建置多個 SKU
 
-It is possible to set many SKUs in the `SKUID_IDENTIFIER` like this:
+可以在 `SKUID_IDENTIFIER` 中指定多個 SKU，寫法如下。
 ```
 SKUID_IDENTIFIER = MySKU1|MySKU2
 ```
-Unfortunately currently it is not possible to set multiple SKUs by `build` command arguments:
+不過，本課使用的版本無法以 `build` 命令列參數指定多個 SKU。
 ```
 $ build -x MySKU1 -x MySKU2
 ```
-We will see how the multiple SKUs build can be usefull next when we would talk about DynamicPCDs, but as for the `[PcdsFixedAtBuild]`/`[FeatureFlag]`/`[PatchableInModule]` sections, setting multiple SKUs in the `SKUID_IDENTIFIER` would cancel all specific SKU overrides.
+稍後介紹 Dynamic PCD 時，就能看到同時建置多個 SKU 的用途。至於 `[PcdsFixedAtBuild]`、`[FeatureFlag]`、`[PatchableInModule]` 這些區段，若在 `SKUID_IDENTIFIER` 中指定多個 SKU，針對個別 SKU 的覆寫都會失效。
 
-If you want to set multiple SKUs build to all the SKUs in the `[SkuIds]` section, it is possible to use the `ALL` keyword:
+若想一次建置 `[SkuIds]` 區段列出的所有 SKU，可以使用 `ALL` 關鍵字。
 ```
 SKUID_IDENTIFIER = ALL
 ```
 
-# SKU deltas for DynamicPCD
+# Dynamic PCD 的 SKU 差異資料
 
-As we would investigate the PCD Database, let's look at the `OvmfPkg/OvmfPkgX64.dsc`:
+接著要研究 PCD Database，先看 `OvmfPkg/OvmfPkgX64.dsc`。
 ```
 [Defines]
   ...
@@ -93,7 +93,7 @@ As we would investigate the PCD Database, let's look at the `OvmfPkg/OvmfPkgX64.
   0|DEFAULT
 ```
 
-As you see currectly it has only one SKU, let's add couple more:
+目前只有一個 SKU，再加幾個。
 ```
 [Defines]
   ...
@@ -106,12 +106,12 @@ As you see currectly it has only one SKU, let's add couple more:
   0x66|MySKU2
 ```
 
-Rebuild OVMF:
+重新建置 OVMF。
 ```
 $ build --platform=OvmfPkg/OvmfPkgX64.dsc --arch=X64 --buildtarget=RELEASE --tagname=GCC5
 ```
 
-If you check the `parse_pcd_db` output you could see that information about all possible SKUs is encoded in the PCD database files:
+查看 `parse_pcd_db` 的輸出，可以看到 PCD Database 檔案中已包含所有可用 SKU 的資訊。
 ```
 $ parse_pcd_db \
     --peidb "Build/OvmfX64/RELEASE_GCC5/X64/MdeModulePkg/Universal/PCD/Pei/Pcd/OUTPUT/PEIPcdDataBase.raw" \
@@ -134,27 +134,27 @@ ____
 ...
 ```
 
-Now let's add our `PCDLesson` application DynamicPCDs to the OVMF build. In case you don't remember for that we need to add the application as a component to the DSC file (`OvmfPkg/OvmfPkgX64.dsc`):
+接著將 `PCDLesson` 應用程式使用的 Dynamic PCD 納入 OVMF 建置。還記得嗎？先把應用程式加入 DSC（`OvmfPkg/OvmfPkgX64.dsc`）的元件清單。
 ```
 [Components]
   UefiLessonsPkg/PCDLesson/PCDLesson.inf
   ...
 ```
 
-As well as add it to the flash image via the `OvmfPkg/OvmfPkgX64.fdf` file:
+再透過 `OvmfPkg/OvmfPkgX64.fdf` 將它加入 Flash 映像檔。
 ```
 [FV.DXEFV]
 ...
 INF  UefiLessonsPkg/PCDLesson/PCDLesson.inf
 ```
 
-In our example we would look at the `PcdDynamicExInt32` DynamicEx PCD from the `UefiLessonsPkg/UefiLessonsPkg.dec`:
+本例要觀察的 DynamicEx PCD 是 `PcdDynamicExInt32`，定義在 `UefiLessonsPkg/UefiLessonsPkg.dec`。
 ```
 [PcdsDynamicEx]
   gUefiLessonsPkgTokenSpaceGuid.PcdDynamicExInt32|0xBABEBABE|UINT32|0xAF35F3B2
 ```
 
-Let's define couple of overrides for different SKUs in the platform DSC file `OvmfPkg/OvmfPkgX64.dsc`:
+在 Platform 的 DSC 檔 `OvmfPkg/OvmfPkgX64.dsc` 中為不同 SKU 定義幾組覆寫值。
 ```
 [PcdsDynamicExDefault.common.MySKU1]
   gUefiLessonsPkgTokenSpaceGuid.PcdDynamicExInt32|0x11111111
@@ -163,12 +163,12 @@ Let's define couple of overrides for different SKUs in the platform DSC file `Ov
   gUefiLessonsPkgTokenSpaceGuid.PcdDynamicExInt32|0x22222222
 ```
 
-Rebuild OVMF:
+重新建置 OVMF。
 ```
 $ build --platform=OvmfPkg/OvmfPkgX64.dsc --arch=X64 --buildtarget=RELEASE --tagname=GCC5
 ```
 
-Now let's investigate PCD Database files. If you execute `parse_pcd_db` like usual, you would see that `PcdDynamicExInt32` has its default value `0xBABEBABE` from the DEC file:
+現在檢查 PCD Database 檔案。照常執行 `parse_pcd_db`，可以看到 `PcdDynamicExInt32` 的值為 DEC 中的預設值 `0xBABEBABE`。
 ```
 $ parse_pcd_db \
     --peidb "Build/OvmfX64/RELEASE_GCC5/X64/MdeModulePkg/Universal/PCD/Pei/Pcd/OUTPUT/PEIPcdDataBase.raw" \
@@ -185,7 +185,7 @@ Value:
 0xbabebabe (=3133061822)
 ```
 
-But if you supply `--sku=0x55` argument, the value would be shown as the one from the `PcdsDynamicExDefault.common.MySKU1` section override:
+若加上 `--sku=0x55` 參數，顯示的就會是 `PcdsDynamicExDefault.common.MySKU1` 區段指定的覆寫值。
 ```
 $ parse_pcd_db \
     --peidb "Build/OvmfX64/RELEASE_GCC5/X64/MdeModulePkg/Universal/PCD/Pei/Pcd/OUTPUT/PEIPcdDataBase.raw" \
@@ -203,7 +203,7 @@ Value:
 0x11111111 (=286331153)
 ```
 
-The same way `--sku=0x66` argument will give you the value from the `PcdsDynamicExDefault.common.MySKU2` section override:
+同樣地，`--sku=0x66` 參數會顯示 `PcdsDynamicExDefault.common.MySKU2` 區段指定的覆寫值。
 ```
 $ parse_pcd_db \
     --peidb "Build/OvmfX64/RELEASE_GCC5/X64/MdeModulePkg/Universal/PCD/Pei/Pcd/OUTPUT/PEIPcdDataBase.raw" \
@@ -221,24 +221,24 @@ Value:
 0x22222222 (=572662306)
 ```
 
-So the point here is that information for every SKU override is encoded in the PCD Database.
+也就是說，每個 SKU 的覆寫資訊都已編入 PCD Database。
 
-In the nutshell each Sku override is represented as an array of `PCD_DATA_DELTA` structures:
+簡單來說，每個 SKU 的覆寫資料都以 `PCD_DATA_DELTA` 結構陣列表示。
 ```
 typedef struct {
   UINT32    Offset : 24;
   UINT32    Value  : 8;
 } PCD_DATA_DELTA;
 ```
-Each of these structures mean "change PCD Database byte at the `PCD_DATA_DELTA.Offset` to the `PCD_DATA_DELTA.Value`". So it is 4 bytes record to change 1 byte of the PCD Database.
+每個結構代表將 PCD Database 中位於 `PCD_DATA_DELTA.Offset` 的位元組改為 `PCD_DATA_DELTA.Value`。換句話說，每筆 4 位元組的紀錄用來修改 PCD Database 中的 1 個位元組。
 
-# Changing SKU at runtime
+# 在執行期間切換 SKU
 
-The whole point of this part of SKU functionality is to change group of PCDs at runtime. So let's investigate how SKU change affect PCD values.
+這項 SKU 功能的用途是在執行期間一次變更多個 PCD。接著觀察切換 SKU 對 PCD 值的影響。
 
-We need to write an application that could change current SKU value.
+我們需要一個可以變更目前 SKU 的應用程式。
 
-For this we would need a function from the `EFI_PCD_PROTOCOL` defined in the PI specification:
+這裡要用到 PI 規格定義的 `EFI_PCD_PROTOCOL` 中的一個函式。
 ```
 EFI_PCD_PROTOCOL
 
@@ -276,9 +276,9 @@ typedef struct _EFI_PCD_PROTOCOL {
 } EFI_PCD_PROTOCOL;
 ```
 
-This is the same protocol that is implicitly used in library calls when you access Dynamic and DynamicEx PCDs.
+透過 Library 存取 Dynamic 和 DynamicEx PCD 時，底層也是使用這個 Protocol。
 
-But right now we are interested in the `SetSku` function:
+這次要用的是 `SetSku` 函式。
 ```
 EFI_PCD_PROTOCOL.SetSku ()
 
@@ -301,7 +301,7 @@ For each item (token), the database can hold a single value that applies to all 
 The SKU Id of zero is reserved as a default. For tokens that are not SKU enabled, the system ignores any set SKU Id and works with the single value for that token. For SKU-enabled tokens, the system will use the SKU Id set by the last call to SetSku(). If no SKU Id is set or the currently set SKU Id isn’t valid for the specified token, the system uses the default SKU Id. If the system attempts to use the default SKU Id and no value has been set for that Id, the results are unpredictable.
 ```
 
-To get the current SkuId value we would use another protocol - `EFI_GET_PCD_INFO_PROTOCOL`:
+取得目前的 SkuId 則使用另一個 Protocol，也就是 `EFI_GET_PCD_INFO_PROTOCOL`。
 ```
 EFI_GET_PCD_INFO_PROTOCOL
 
@@ -322,7 +322,7 @@ typedef struct _EFI_GET_PCD_INFO_PROTOCOL {
 } EFI_GET_PCD_INFO_PROTOCOL;
 ```
 
-Particularly its function `GetSku`:
+具體來說，會呼叫它的 `GetSku` 函式。
 ```
 EFI_GET_PCD_INFO_PROTOCOL.GetSku ()
 
@@ -340,7 +340,7 @@ Description:
 GetSku() returns the currently set SKU Id. If the platform has not set at a SKU Id, then the default SKU Id value of 0 is returned. If the platform has set a SKU Id, then the currently set SKU Id is returned.
 ```
 
-Now let's write a shell application `SetSku` that sets SkuId based on the input argument:
+現在撰寫 Shell 應用程式 `SetSku`，依輸入參數設定 SkuId。
 ```cpp
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
@@ -411,50 +411,50 @@ ShellAppMain (
 }
 ```
 
-The program is very simple, so I hope it doesn't need any comments.
+程式很簡單，這裡就不逐行說明了。
 
-Let's build it and use under UEFI shell.
+建置後到 UEFI Shell 執行。
 
-First with a help of `DumpDynPcd` application check initial value for our PCD:
+先用 `DumpDynPcd` 檢查 PCD 的初始值。
 ```
 FS0:\> DumpDynPcd.efi
 ...
 150CAB53-AD47-4385-B5DD-BCFC76BACAF0
   Token = 0xAF35F3B2 - Type = UINT32:DYNAMICEX  - Size = 0x4 - Value = 0xBABEBABE
 ```
-Now use `SetSku` to change SkuId:
+接著使用 `SetSku` 變更 SkuId。
 ```
 FS0:\> SetSku.efi 0x55
 Sku is changed successfully to 0x55
 ```
-And verify PCD value again:
+再次確認 PCD 的值。
 ```
 FS0:\> DumpDynPcd.efi
 ...
 150CAB53-AD47-4385-B5DD-BCFC76BACAF0
   Token = 0xAF35F3B2 - Type = UINT32:DYNAMICEX  - Size = 0x4 - Value = 0x11111111
 ```
-You can see that the PCD value was affected by the SkuId set operation. This is the main point of SkuId change.
+可以看到設定 SkuId 後，PCD 的值也跟著改變。這正是切換 SkuId 的用途。
 
-Usually the firmware on boot checks some hardware configuration which defines different board variants (for example hardware configuration can be encoded as the input value on some GPIO pins). Based on the decoded hardware configuration firmware sets SkuId, thus loading a whole new set of PCDs that belong to this particular board variant. This way it is possible to have common firmware for different boards.
+韌體通常會在開機時檢查硬體組態，辨識主機板款式。例如，可以用幾個 GPIO 腳位的輸入值表示硬體組態。韌體解讀後設定 SkuId，就能載入該款主機板專用的一整組 PCD，讓不同主機板共用同一份韌體。
 
-# SkuId can be set only once
+# SkuId 只能設定一次
 
-Let's get back to the SkuId mechanics investigation. First point is that you can set SkuId only once at boot. If you try to execute `SetSku` application again it would fail:
+再來研究 SkuId 的運作方式。首先，每次開機只能設定一次 SkuId。若再次執行 `SetSku`，就無法切換。
 ```
 FS0:\> SetSku.efi 0x66
 Failed to change SkuId to 0x66, SkuId is still 0x55
 ```
-And the PCD value wouldn't change to the new Sku override:
+PCD 的值也不會改成新 SKU 的覆寫值。
 ```
 FS0:\> DumpDynPcd.efi
 ...
 150CAB53-AD47-4385-B5DD-BCFC76BACAF0
   Token = 0xAF35F3B2 - Type = UINT32:DYNAMICEX  - Size = 0x4 - Value = 0x11111111
 ```
-Initial call to our application have worked just because OVMF firmware didn't perform `EFI_PCD_PROTOCOL->SetSku` on boot.
+第一次執行能成功，是因為 OVMF 在開機期間沒有呼叫 `EFI_PCD_PROTOCOL->SetSku`。
 
-If you want to see how this check is done in EDKII code check [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Dxe/Pcd.c](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Dxe/Pcd.c):
+EDK II 的檢查方式請參閱 [https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Dxe/Pcd.c](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/PCD/Dxe/Pcd.c)。
 ```cpp
 VOID
 EFIAPI
@@ -478,7 +478,7 @@ DxePcdSetSku (
 }
 ```
 
-You can verify that it is still possible to change SkuId to the 0x66 value if you do it first. Restart QEMU and execute these operations:
+可以驗證，只要第一次就指定 0x66，仍能將 SkuId 設為該值。重新啟動 QEMU 並執行以下操作。
 ```
 FS0:\> DumpDynPcd.efi
 ...
@@ -494,23 +494,23 @@ FS0:\> DumpDynPcd.efi
   Token = 0xAF35F3B2 - Type = UINT32:DYNAMICEX  - Size = 0x4 - Value = 0x22222222
 ```
 
-So as you can see, the PCD value was successfully changed to the override of the SkuId 0x66.
+可以看到 PCD 已成功改為 SkuId 0x66 的覆寫值。
 
-# Incorrect SkuId
+# 無效的 SkuId
 
-Restart QEMU and try to set SkuId outside of the available ones:
+重新啟動 QEMU，試著設定一個不在可用清單中的 SkuId。
 ```
 FS0:\> SetSku 0x99
 Failed to change SkuId to 0x99, SkuId is still 0x0
 ```
-Here you can see that the SkuId wouldn't be changed if you supply unknown SkuId value.
+指定未知的 SkuId 時，目前的 SkuId 會維持不變。
 
 
-# Changing SkuId after PCD change
+# 修改 PCD 後再變更 SkuId
 
-What will happen if we will change PCD value from its default and then change SkuId?
+若先將 PCD 改成預設值以外的值，再變更 SkuId，會發生什麼事？
 
-We can verify this with our `PCDLesson.efi` application as it changes the value for the PCD at runtime:
+可以用 `PCDLesson.efi` 驗證，因為這個應用程式會在執行期間修改 PCD。
 ```
 FS0:\> DumpDynPcd.efi
 ...
@@ -533,13 +533,13 @@ FS0:\> DumpDynPcd.efi
   Token = 0xAF35F3B2 - Type = UINT32:DYNAMICEX  - Size = 0x4 - Value = 0x11111111
 ```
 
-As you can see the SkuId change sets any affected PCDs, even if they were changed before.
+切換 SkuId 會重新設定所有受影響的 PCD，即使先前修改過也一樣。
 
-# PEI stage
+# PEI 階段
 
-Our `SetSku` application is supposed to be launched in the DXE stage, so we were using the PCD database protocols for the DXE stage.
+我們的 `SetSku` 應用程式是為 DXE 階段設計的，因此前面使用 DXE 階段的 PCD Database Protocol。
 
-But the PCD database is also used in the PEI stage. So there is another PCD database protocol for the PEI stage - `EFI_PEI_PCD_PPI`:
+PEI 階段也會使用 PCD Database，對應的 PPI 是 `EFI_PEI_PCD_PPI`。
 ```
 #define EFI_PEI_PCD_PPI_GUID \
  { 0x1f34d25, 0x4de2, 0x23ad, \
@@ -567,7 +567,7 @@ typedef struct {
 } EFI_PEI_PCD_PPI;
 ```
 
-The `SetSku` function is similar to the one that we've used:
+其中的 `SetSku` 函式與先前使用的版本相似。
 ```
 EFI_PEI_PCD_PPI.SetSku ()
 
@@ -588,7 +588,7 @@ Description:
  ...
 ```
 
-The same goes to the `EFI_GET_PCD_INFO_PROTOCOL` and its `GetSku` function. Here are their analogs for the PEI stage:
+`EFI_GET_PCD_INFO_PROTOCOL` 及其 `GetSku` 函式也有 PEI 階段的對應版本，如下所示。
 ```
 #define EFI_GET_PCD_INFO_PPI_GUID \
  { 0xa60c6b59, 0xe459, 0x425d, \
@@ -618,11 +618,11 @@ Description:
 GetSku() returns the currently set SKU Id. If the platform has not set at a SKU Id, then the default SKU Id value of 0 is returned. If the platform has set a SKU Id, then the currently set SKU Id is returned.
 ```
 
-Sometimes it is necessary to get correct PCDs for the target SKU as much early as possible. This is why often the firmware sets the SkuId exactly in the PEI phase using the functions above.
+有時必須盡早取得目標 SKU 的正確 PCD，因此韌體常在 PEI 階段就用上述函式設定 SkuId。
 
 # `LibPcdSetSku`/`LibPcdGetSku`
 
-The PCD library has couple of functions that simplify SKU get/set operations [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PcdLib.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PcdLib.h):
+PCD Library 提供幾個函式，讓讀取和設定 SKU 更方便，請參閱 [https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PcdLib.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Library/PcdLib.h)。
 ```cpp
 /**
   This function provides a means by which SKU support can be established in the PCD infrastructure.
@@ -651,9 +651,9 @@ LibPcdGetSku (
   );
 ```
 
-The functions have different realization in PEI [https://github.com/tianocore/edk2/blob/master/MdePkg/Library/PeiPcdLib/PeiPcdLib.c](https://github.com/tianocore/edk2/blob/master/MdePkg/Library/PeiPcdLib/PeiPcdLib.c) and in DXE [https://github.com/tianocore/edk2/blob/master/MdePkg/Library/DxePcdLib/DxePcdLib.c](https://github.com/tianocore/edk2/blob/master/MdePkg/Library/DxePcdLib/DxePcdLib.c), since the PCD datbase protocol is different in these phases. But basically this library functions call the same PCD protocol functions that we did in our example program.
+這些函式在 PEI（[https://github.com/tianocore/edk2/blob/master/MdePkg/Library/PeiPcdLib/PeiPcdLib.c](https://github.com/tianocore/edk2/blob/master/MdePkg/Library/PeiPcdLib/PeiPcdLib.c)）和 DXE（[https://github.com/tianocore/edk2/blob/master/MdePkg/Library/DxePcdLib/DxePcdLib.c](https://github.com/tianocore/edk2/blob/master/MdePkg/Library/DxePcdLib/DxePcdLib.c)）的實作不同，因為兩階段存取 PCD Database 的介面不同。基本上，這些 Library 函式呼叫的仍是範例程式使用的那些函式。
 
-Using these functions we can simplify our application:
+透過這些函式，可以簡化應用程式。
 ```cpp
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
@@ -698,7 +698,7 @@ ShellAppMain (
 }
 ```
 
-# Links
+# 參考連結
 
 - [https://edk2-docs.gitbook.io/edk-ii-build-specification/2_design_discussion/27_sku_support](https://edk2-docs.gitbook.io/edk-ii-build-specification/2_design_discussion/27_sku_support)
 

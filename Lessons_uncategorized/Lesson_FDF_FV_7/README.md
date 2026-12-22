@@ -1,35 +1,35 @@
-Let's look a the process how UEFI loads modues from flash.
+來看看 UEFI 如何從 Flash 載入 Module。
 
-The Foundation checks its Firmware Volume (FV) and loads modules with specific types. For example, one of the module types for the DXE Foundation is `EFI_FV_FILETYPE_DRIVER=0x07` (DXE driver). After the module load, the DXE Foundation would transfer execution to the module section `EFI_SECTION_PE32=0x10` (PE32+ Executable image). As you might remember the section of this type is mandatory for such type of file by the specification.
+Foundation 會檢查自己的 Firmware Volume（FV），載入特定類型的 Module。例如，DXE Foundation 會載入 `EFI_FV_FILETYPE_DRIVER=0x07`（DXE Driver）。載入後，DXE Foundation 將執行權交給 Module 中的 `EFI_SECTION_PE32=0x10`（PE32+ 可執行映像檔）。還記得規格要求這類檔案必須有這種 Section。
 
-How we can add such files to our flash image? For example we can write something like this:
+如何將這類檔案加入 Flash 映像檔？可以用以下寫法。
 ```
 FILE DRIVER = 15c658f6-eb5c-4b8f-b232-d6bd7368a73e {
   SECTION PE32 = $(WORKDIR)/Build/UefiLessonsPkg/RELEASE_GCC5/X64/SimplestApp.efi
 }
 ```
-To remove hardcoded paths we can use various build defines:
+為了避免寫死路徑，可以使用各種建置巨集。
 ```
 FILE DRIVER = 15c658f6-eb5c-4b8f-b232-d6bd7368a73e {
   SECTION PE32 = $(OUTPUT_DIRECTORY)/$(TARGET)_$(TOOL_CHAIN_TAG)/$(ARCH)/SimplestApp.efi
 }
 ```
-But this also is not ideal, if our flash image would need a lot of modules, we would have a lot of this boilerplate code. Which is obviously not good.
+但若 Flash 映像檔需要大量 Module，就會出現許多重複的程式碼。
 
-Also here we need to provide file type and file sections, and they should correspond to the actual module type. But to know the actual module type we need to consult the module itself. And if we change it one day, we would need to not forget to sync sections in FDF. This interdependency of code is not good.
+此外，這裡還得指定檔案類型和 Section，兩者都必須符合實際的 Module 類型。這代表我們得先查看 Module 本身，日後若有變更，還得記得同步更新 FDF 中的 Section。這樣的相依關係不易維護。
 
-Finally here we need to provide file GUIDs. This information would pollute every FDF that would include the module.
+最後，還得在每份納入這個 Module 的 FDF 中重複填入檔案 GUID。
 
-Luckily there is another method in edk2!
+好在 EDK II 還有另一種做法！
 
-Instead of working with the product of `*.inf` file build (i.e. its `*.efi` file), we can use the `*.inf` file itself:
+除了使用 `*.inf` 建置後產生的 `*.efi` 檔，也可以直接引用 `*.inf`。
 ```
 [FV.SimpleVolume]
 FvAlignment        = 16
 
 INF UefiLessonsPkg/SimplestApp/SimplestApp.inf
 ```
-This makes perfect sense since the `*.inf` file knows how to compile the module, the type of the module (`MODULE_TYPE`) and its file guid (`FILE_GUID`):
+這很合理，因為 `*.inf` 已經包含編譯方式、Module 類型（`MODULE_TYPE`）和檔案 GUID（`FILE_GUID`）。
 ```
 [Defines]
   INF_VERSION                    = 1.25
@@ -49,40 +49,40 @@ This makes perfect sense since the `*.inf` file knows how to compile the module,
   UefiApplicationEntryPoint
 ```
 
-If you try to build flash image with the FDF code we've written above you would get an error:
+若直接用剛才的 FDF 建置 Flash 映像檔，會遇到以下錯誤。
 ```
 build.py...
  : error F003: Don't Find common rule RULE.COMMON.UEFI_APPLICATION for INF UefiLessonsPkg/SimplestApp/SimplestApp.inf
 ```
 
-It is because edk2 uses `rule` system to construct FFS files from the module INF's. The error says that our FDF lack a rule for our module (which has a type `UEFI_APPLICATION`).
+EDK II 透過 `rule` 機制從 Module 的 INF 產生 FFS 檔案。錯誤訊息指出 FDF 缺少適用於這個 Module（類型為 `UEFI_APPLICATION`）的規則。
 
-Let's try to write such rule:
+來寫一條這樣的規則。
 ```
 [Rule.Common.UEFI_APPLICATION]
   FILE APPLICATION = $(NAMED_GUID) {
     PE32     PE32                    $(INF_OUTPUT)/$(MODULE_NAME).efi
   }
 ```
-Here we say that for every included `*.inf` file with a `MODULE_TYPE = UEFI_APPLICATION` we add `FILE` of type `APPLICATION` to the FFS.
+每納入一個 `*.inf` 檔，只要其中指定 `MODULE_TYPE = UEFI_APPLICATION`，就在 FFS 中加入一個 `FILE`，類型為 `APPLICATION`。
 
-This file would be added with a name `FILE_GUID` from the `*.inf` defines (this is what `$(NAMED_GUID)` means).
+檔名取自 `FILE_GUID`，這個值定義在 `*.inf` 中。這就是 `$(NAMED_GUID)` 的意義。
 
-The file would include one section `PE32` with a content `$(INF_OUTPUT)/$(MODULE_NAME).efi`, which is a product of a module build. `MODULE_NAME` is derived from the `BASE_NAME` defined in the `*inf` file and the `INF_OUTPUT` is derived from the build method that we use. In this case this would expand to:
+檔案中有一個 `PE32` Section，內容為建置 Module 所產生的 `$(INF_OUTPUT)/$(MODULE_NAME).efi`。`MODULE_NAME` 取自 `BASE_NAME`，後者定義在 `*.inf` 中。`INF_OUTPUT` 則依建置方式而定。本例展開後如下。
 ```
 Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/SimplestApp/SimplestApp/OUTPUT/SimplestApp.efi
 ```
-The section syntax is similar to the way how we've defined sections in a file, except here we don't use the `SECTION` keyword and have written `PE32` two times. This syntax means:
+這和先前在檔案中定義 Section 的語法很像，只是省略 `SECTION` 關鍵字，並寫了兩次 `PE32`。各欄位的意義如下。
 ```
 <SectionType> <SectionFileType> <File>
 ```
-- `<SectionType>` - this is a standard section type that we've used
-- `<SectionFileType>` - this one is tricky, see explanation below
-- `<File>` - this is the file path for the section data
+- `<SectionType>` 是先前用過的標準 Section 類型。
+- `<SectionFileType>` 比較特別，稍後說明。
+- `<File>` 是 Section 資料的檔案路徑。
 
-`<SectionFileType>` is a parameter for the edk2 build system. Most often it is equal to the `<SectionType>`. Except for the `RAW` section. In this case it can also be `BIN`, `ASL` or `ACPI`. We'll get back to this parameter when we would talk about binary modules. Right now just use the same value as you use for the `<SectionType>`.
+`<SectionFileType>` 是 EDK II 建置系統的參數，通常和 `<SectionType>` 相同。`RAW` Section 是例外，還可以填 `BIN`、`ASL` 或 `ACPI`。介紹二進位 Module 時會再說明。現在先填入與 `<SectionType>` 相同的值即可。
 
-With the rule above the image would build and you can check the resulting `FV` with `VolInfo`:
+套用這條規則就能建置映像檔。要檢查產生的 `FV`，可使用 `VolInfo`。
 ```
 $ VolInfo Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv -x Build/UefiLessonsPkg/RELEASE_GCC5/FV/Guid.xref
 VolInfo Version 1.0 Build Developer Build based on Revision: Unknown
@@ -111,9 +111,9 @@ File Type:        0x09  EFI_FV_FILETYPE_APPLICATION
   Size:  0x000003C4
 There are a total of 1 files in this FV
 ```
-Everything is exactly as expected.
+結果完全符合預期。
 
-If you want to include another `UEFI_APPLICATION` module, you just add another `*.inf` to the `FV`:
+若要再納入一個 `UEFI_APPLICATION` Module，只要多加一個 `*.inf` 到 `FV` 即可。
 ```
 [FV.SimpleVolume]
 FvAlignment        = 16
@@ -122,7 +122,7 @@ INF UefiLessonsPkg/SimplestApp/SimplestApp.inf
 INF UefiLessonsPkg/HelloWorld/HelloWorld.inf
 ```
 
-If you check `VolInfo` for this configuration, you would see that now our FV has two files, and each of the files has one PE32 section.
+用 `VolInfo` 查看這次的結果，可以看到 FV 中有兩個檔案，各有一個 PE32 Section。
 ```
 $ VolInfo Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv -x Build/UefiLessonsPkg/RELEASE_GCC5/FV/Guid.xref
 VolInfo Version 1.0 Build Developer Build based on Revision: Unknown
@@ -163,7 +163,7 @@ File Type:        0x09  EFI_FV_FILETYPE_APPLICATION
 There are a total of 2 files in this FV
 ```
 
-With the rule system we can easily add other sections to the resulting files. For example let's add `UI` section with a `MODULE_NAME` define content to each file resulting from the `UEFI_APPLICATION` module compilation. Here in the rule statements it is also possible to initialize `UI` section in-place as we've used to:
+透過規則也能輕鬆加入其他 Section。例如，加入 `UI` Section，以 `MODULE_NAME` 巨集的值作為內容，套用至每個由 `UEFI_APPLICATION` Module 建置而成的檔案。規則中同樣可以直接初始化 `UI` Section。
 ```
 [Rule.Common.UEFI_APPLICATION]
   FILE APPLICATION = $(NAMED_GUID) {
@@ -171,7 +171,7 @@ With the rule system we can easily add other sections to the resulting files. Fo
     UI       STRING="$(MODULE_NAME)"
   }
 ```
-In the `VolInfo` output you can see how each of the files now have `EFI_SECTION_USER_INTERFACE` section initialized with the apropriate string:
+從 `VolInfo` 的輸出可見，每個檔案都多了 `EFI_SECTION_USER_INTERFACE` Section，並填入對應的字串。
 ```
 $ VolInfo Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv -x Build/UefiLessonsPkg/RELEASE_GCC5/FV/Guid.xref
 VolInfo Version 1.0 Build Developer Build based on Revision: Unknown
@@ -220,7 +220,7 @@ File Type:        0x09  EFI_FV_FILETYPE_APPLICATION
 There are a total of 2 files in this FV
 ```
 
-Another commonly added section is `VERSION`, so let's add this one too:
+另一個常用的 Section 是 `VERSION`，也一起加進來。
 ```
 [Rule.Common.UEFI_APPLICATION]
   FILE APPLICATION = $(NAMED_GUID) {
@@ -230,7 +230,7 @@ Another commonly added section is `VERSION`, so let's add this one too:
   }
 ```
 
-`VolInfo` output in this case:
+這次 `VolInfo` 的輸出如下。
 ```
 $ VolInfo Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv -x Build/UefiLessonsPkg/RELEASE_GCC5/FV/Guid.xref
 VolInfo Version 1.0 Build Developer Build based on Revision: Unknown
@@ -289,23 +289,23 @@ File Type:        0x09  EFI_FV_FILETYPE_APPLICATION
 There are a total of 2 files in this FV
 ```
 
-# Arch parameter in the rule section name
+# Rule 區段名稱中的架構參數
 
-We've defined our rule as
+我們先前的規則定義如下。
 ```
 [Rule.Common.UEFI_APPLICATION]
 ```
-The word after the first period means target architecture. In this case we defined it as `Common` which means any architecture.
+第一個句點後的字代表目標架構。這裡填 `Common`，表示適用於所有架構。
 
-You can verify that our build would be fine with such rule:
+可以驗證，使用以下規則也能成功建置。
 ```
 [Rule.X64.UEFI_APPLICATION]
 ```
-If you want to you could provide completely separate rule for `X32` architecture.
+也可以為 IA32 架構另訂一條規則（原文誤寫為 `X32`）。
 
-# Overriding rules
+# 覆寫規則
 
-It is possible to override rules for particular modules. In this case you need to provide an overriden rule. If you remember earlier `SimplestApp.inf` and `HelloWorld.inf` modules have generated similarly constructed files. Let's provide overriden rule and use it for one of these modules:
+可以針對個別 Module 指定另一條規則來覆寫原本的規則。先前 `SimplestApp.inf` 和 `HelloWorld.inf` 產生的檔案結構相同。現在另訂一條規則，只套用至其中一個 Module。
 ```
 [FV.SimpleVolume]
 FvAlignment        = 16
@@ -330,7 +330,7 @@ INF UefiLessonsPkg/HelloWorld/HelloWorld.inf
   }
 ```
 
-Now the modules generate differently structured files:
+現在兩個 Module 產生的檔案結構就不同了。
 ```
 $ VolInfo Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv -x Build/UefiLessonsPkg/RELEASE_GCC5/FV/Guid.xref
 VolInfo Version 1.0 Build Developer Build based on Revision: Unknown
@@ -401,7 +401,7 @@ There are a total of 2 files in this FV
 
 # APRIORI
 
-If you want to add some modules to the `a priori` file, you just add the module INFs to the `APRIORI` blocks:
+若要將 Module 加入 `a priori` 檔案，只要把對應的 INF 放入 `APRIORI` 區塊。
 ```
 APRIORI PEI {
   INF UefiLessonsPkg/MemoryInfo/MemoryInfo.inf
@@ -460,11 +460,11 @@ DXE APRIORI FILE:
 There are a total of 2 files in this FV
 ```
 
-Here you can see, that as before, defining files inside the `APRIORI` blocks doesn't add the files itself to the FFS.
+和先前一樣，在 `APRIORI` 區塊內定義檔案並不會將檔案本身加入 FFS。
 
-Also this syntax doesn't even need any rules defined. But off course you'll need them when you would add the modules itself.
+這種語法甚至不需要先定義規則。等到要納入 Module 本身時，才需要對應的規則。
 
-# Links
+# 參考連結
 
 - [https://edk2-docs.gitbook.io/edk-ii-fdf-specification/3_edk_ii_fdf_file_format/39_-rule-_sections](https://edk2-docs.gitbook.io/edk-ii-fdf-specification/3_edk_ii_fdf_file_format/39_-rule-_sections)
 

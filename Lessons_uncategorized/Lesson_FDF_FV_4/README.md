@@ -1,6 +1,6 @@
 # `EFI_SECTION_COMPRESSION`
 
-The `EFI_SECTION_COMPRESSION` is encapsulation section in a sense that it is a section that have sections in itself. Here is full definition from the PI specification:
+`EFI_SECTION_COMPRESSION` 是一種封裝其他 Section 的 Section。PI 規格的完整定義如下。
 ```
 EFI_SECTION_COMPRESSION
 
@@ -23,7 +23,7 @@ Description:
 A compression section is an encapsulation section in which the section data is compressed. To process the contents and extract the enclosed section stream, the section data must be decompressed using the decompressor indicated by the CompressionType parameter. The decompressed image is then interpreted as a section stream.
 ```
 
-The example usage is this:
+使用範例如下。
 ```
 FILE FREEFORM = f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23 {
   SECTION COMPRESS {
@@ -34,7 +34,7 @@ FILE FREEFORM = f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23 {
 }
 ```
 
-`VolInfo` would parse it like this:
+`VolInfo` 的解析結果如下。
 ```
 $ VolInfo Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv
 VolInfo Version 1.0 Build Developer Build based on Revision: Unknown
@@ -75,9 +75,9 @@ File Type:        0x02  EFI_FV_FILETYPE_FREEFORM
 There are a total of 1 files in this FV
 ```
 
-It is possible to set compression type in the section syntax. By default compress uses standard `PI_STD` compression.
+可以在 Section 語法中指定壓縮類型。預設採用標準的 `PI_STD` 壓縮。
 
-If you want to you could point it explicitly. The output would be the same:
+也可以明確指定，輸出結果相同。
 ```
 FILE FREEFORM = f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23 {
   SECTION COMPRESS PI_STD {
@@ -88,7 +88,7 @@ FILE FREEFORM = f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23 {
 }
 ```
 
-If you don't want any compression for your data you can use `PI_NONE` compression type.
+若不想壓縮資料，可以指定 `PI_NONE`。
 ```
 FILE FREEFORM = f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23 {
   SECTION COMPRESS PI_NONE {
@@ -99,9 +99,9 @@ FILE FREEFORM = f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23 {
 }
 ```
 
-In this case section would just work as a section aggregator.
+此時這個 Section 只負責彙整其他 Section。
 
-For the proof compare the `hexdump` output from the compression section with `PI_STD` argument (or without any arguments):
+比較 `hexdump` 的輸出就能確認。先看指定 `PI_STD`（或省略參數）的結果。
 ```
 $ hexdump -C Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SIMPLEVOLUME/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SEC1.com
 00000000  2a 00 00 01 23 00 00 00  01 19 00 00 00 23 00 00  |*...#........#..|
@@ -109,7 +109,7 @@ $ hexdump -C Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac
 00000020  92 10 25 86 35 27 6d 1e  c0 00                    |..%.5'm...|
 0000002a
 ```
-And with the `PI_NONE` argument:
+再看指定 `PI_NONE` 的結果。
 ```
 $ hexdump -C Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SIMPLEVOLUME/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SEC1.com
 00000000  2c 00 00 01 23 00 00 00  00 0b 00 00 19 68 65 6c  |,...#........hel|
@@ -117,13 +117,13 @@ $ hexdump -C Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac
 00000020  00 0b 00 00 19 68 65 6c  6c 6f 21 0a              |.....hello!.|
 0000002c
 ```
-In the second case you can clearly see the `hello!` strings from our `hello.txt` file.
+第二種情況可以直接看到 `hello!` 字串，來自我們的 `hello.txt` 檔案。
 
-As you might have guessed already the extenstion of a file for this section is "*.com".
+這種 Section 的檔案副檔名為「*.com」。
 
 # `EFI_SECTION_GUID_DEFINED`
 
-The `EFI_SECTION_GUID_DEFINED` is another encapsulation section. But in this case the data inside is processed with a specific tool, and the GUID of this tool is written to the section header, so you would know how exactly you need to interpret/decompress the data. In a way it is a more advanced `COMPRESS` section. The complete definition from the specification is this:
+`EFI_SECTION_GUID_DEFINED` 也是封裝用的 Section。它使用特定工具處理資料，再把工具的 GUID 寫入標頭，讓讀取端知道如何解讀或解壓縮。可以把它看成進階版的 `COMPRESS` Section。規格的完整定義如下。
 ```
 EFI_SECTION_GUID_DEFINED
 
@@ -152,14 +152,14 @@ A GUID-defined section contains a section-type-specific header that contains an 
 The GUID-defined section enables custom encapsulation section types for any purpose. One commonly expected use is creating an encapsulation section to enable a cryptographic authentication of the section contents.
 ```
 
-The syntax for this section look like this:
+這種 Section 的語法如下。
 ```
 SECTION GUIDED <Guid> {
   <...>
 }
 ```
 
-What GUIDs you can use? The ones that you have in you `Conf/tools_def.txt`. For example:
+可以使用哪些 GUID？請查看 `Conf/tools_def.txt` 中的定義，例如以下幾個。
 ```
 ##################
 # GenCrc32 tool definitions
@@ -193,14 +193,14 @@ What GUIDs you can use? The ones that you have in you `Conf/tools_def.txt`. For 
 *_*_*_TIANO_GUID         = A31280AD-481E-41B6-95E8-127F4C984779
 ```
 
-If you'll want to write your own utility someday, this is the typical call for the utility:
+若日後想自行撰寫工具，可以參考這種典型的呼叫方式。
 ```
 <tool> -e -o <output_file> <input_file>
 ```
-`-e` here means `encode` and `-o` the output file.
+`-e` 代表 `encode`，`-o` 則指定輸出檔。
 
 
-Now let's write an example that uses GUIDED section. Here we use `TianoCompress` utility GUID for the processing tool:
+來寫一個使用 GUIDED Section 的範例。這裡用 `TianoCompress` 的 GUID 指定處理工具。
 ```
 FILE FREEFORM = f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23 {
   SECTION GUIDED A31280AD-481E-41B6-95E8-127F4C984779 {
@@ -211,7 +211,7 @@ FILE FREEFORM = f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23 {
 }
 ```
 
-The `hexdump` of this section would look like this:
+這個 Section 的 `hexdump` 結果如下。
 ```
 $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SIMPLEVOLUME/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SEC1.guided -C
 00000000  39 00 00 02 ad 80 12 a3  1e 48 b6 41 95 e8 12 7f  |9........H.A....|
@@ -221,7 +221,7 @@ $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac6a2
 00000039
 ```
 
-And the `VolInfo` output for the FV would look like this:
+整個 FV 的 `VolInfo` 輸出如下。
 ```
 $ VolInfo Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv
 VolInfo Version 1.0 Build Developer Build based on Revision: Unknown
@@ -264,7 +264,7 @@ File Type:        0x02  EFI_FV_FILETYPE_FREEFORM
 There are a total of 1 files in this FV
 ```
 
-One more notice. If you woudn't supply any GUID like this:
+再提醒一點。假如像下面這樣省略 GUID。
 ```
 FILE FREEFORM = f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23 {
   SECTION GUIDED {
@@ -274,7 +274,7 @@ FILE FREEFORM = f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23 {
   }
 }
 ```
-The section would be processed by the `fc1bcdb0-7d31-49aa-936a-a4600d9dd083` tool, which correspond to the `GenCrc32` tool. For the proof look at hexdump:
+系統會使用 GUID 為 `fc1bcdb0-7d31-49aa-936a-a4600d9dd083` 的工具，也就是 `GenCrc32`。可從 hexdump 確認。
 ```
 $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SIMPLEVOLUME/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SEC1.guided -C
 00000000  3f 00 00 02 b0 cd 1b fc  31 7d aa 49 93 6a a4 60  |?.......1}.I.j.`|
@@ -284,7 +284,7 @@ $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac6a2
 0000003f
 ```
 
-Or `VolInfo` output:
+也可以查看 `VolInfo` 的輸出。
 ```
 $ VolInfo Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv
 VolInfo Version 1.0 Build Developer Build based on Revision: Unknown
@@ -337,38 +337,38 @@ There are a total of 1 files in this FV
 #define EFI_GUIDED_SECTION_AUTH_STATUS_VALID 0x02       // Set to 1 if the section contains authentication data that is reported
 ```
 
-Look at the `DataOffset` and `Attributes`
-- for the `TianoCompress` section
+請比較 `DataOffset` 和 `Attributes` 這兩個欄位。
+- 先看 `TianoCompress` Section。
 ```
 DataOffset:             0x0018
 Attributes:             0x0001
 ```
-- for the `GenCrc32` section:
+- 再看 `GenCrc32` Section。
 ```
 DataOffset:             0x001C
 Attributes:             0x0002
 ```
-Here you can see that `TianoCompress` section sets `EFI_GUIDED_SECTION_PROCESSING_REQUIRED` bit. Indeed, in this case the content of the section is compressed, and we need to decompress it before usage. `DataOffset` in this case points to the start of the data right after the header.
+`TianoCompress` Section 設定了 `EFI_GUIDED_SECTION_PROCESSING_REQUIRED` 位元。內容已壓縮，使用前必須先解壓縮。`DataOffset` 指向緊接在標頭後的資料起點。
 
-In case of `GenCrc32` section the  `EFI_GUIDED_SECTION_PROCESSING_REQUIRED` bit is unset, but in turn `EFI_GUIDED_SECTION_AUTH_STATUS_VALID` bit is set. `GenCrc32` just prepends the data with the CRC32 value. This is why DataOffset is increased to 4. And as we have some checksum, the auth bit is set.
+`GenCrc32` Section 沒有設定 `EFI_GUIDED_SECTION_PROCESSING_REQUIRED` 位元，卻設定了 `EFI_GUIDED_SECTION_AUTH_STATUS_VALID` 位元。`GenCrc32` 只在資料前加上 CRC32 值，所以 DataOffset 增加了 4 個位元組。因為包含檢查碼，工具也設定了驗證旗標。
 
 
-If you want to, you can explicitly set these parameters. For example here is how you can invert these bits for our `TianoCompress` section:
+也可以明確指定這些參數。例如，將 `TianoCompress` Section 的這兩個位元反轉。
 ```
 SECTION GUIDED A31280AD-481E-41B6-95E8-127F4C984779 PROCESSING_REQUIRED = FALSE AUTH_STATUS_VALID = TRUE {
   ...
 }
 ```
-This doesn't change `DataOffset`, but changes `Attributes`. If you wull look to the image with VolInfo you would see:
+這不會改變 `DataOffset`，但會改變 `Attributes`。用 VolInfo 查看映像檔，結果如下。
 ```
 Attributes:             0x0002
 ```
 
-As you might have guessed already the extenstion of a file for this section is "*.guided".
+這種 Section 的檔案副檔名為「*.guided」。
 
 # `EFI_SECTION_FIRMWARE_VOLUME_IMAGE`
 
-With the help of `EFI_SECTION_FIRMWARE_VOLUME_IMAGE` section we can include full Firmware Volumes (FV's) into the sections:
+透過 `EFI_SECTION_FIRMWARE_VOLUME_IMAGE`，可以將完整的 Firmware Volume（FV）放入 Section 中。
 ```
 EFI_SECTION_FIRMWARE_VOLUME_IMAGE
 
@@ -382,13 +382,13 @@ Description:
 A firmware volume image section is a leaf section that contains a PI Firmware Volume Image.
 ```
 
-The syntax look like this:
+語法如下。
 ```
 SECTION FV_IMAGE = <FV_name>
 ```
-Off couse `[FV.<FV_name>]` should be defined in this case.
+此時必須先定義 `[FV.<FV_name>]`。
 
-Let's create another Firmware Volume with one simple file and test this type of section:
+再建立一個只含單一簡單檔案的 Firmware Volume，測試這種 Section。
 ```
 [FD.SimpleImage]
 BaseAddress   = 0x0
@@ -414,7 +414,7 @@ FILE FREEFORM = dc070116-d211-4ab1-a657-e0b6c64b2643 {
 }
 ```
 
-Here is `VolInfo` output for this case:
+`VolInfo` 的輸出如下。
 ```
 $ VolInfo Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv
 VolInfo Version 1.0 Build Developer Build based on Revision: Unknown
@@ -459,7 +459,7 @@ There are a total of 1 files in the child FV
 There are a total of 1 files in this FV
 ```
 
-The section file extension is "*fv.sec":
+Section 檔名結尾為「*fv.sec」。
 ```
 $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SIMPLEVOLUME/f6ed9cf0-cdc1-40a1-9909-ac6a2f435e23SEC1fv.sec -C
 00000000  74 00 00 17 00 00 00 00  00 00 00 00 00 00 00 00  |t...............|

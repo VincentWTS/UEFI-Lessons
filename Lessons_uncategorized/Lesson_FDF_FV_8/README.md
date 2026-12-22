@@ -1,19 +1,19 @@
-Sometimes we might want to put to the FFS files that aren't the result of the edk2 build. Off course we can do it manually via the `FILE = <...>` statement, but it is also possible to do it via the INF file. As with compiled modules this keeps code more structured and clean.
+有時想把 EDK II 建置流程以外產生的檔案放入 FFS。除了手動使用 `FILE = <...>`，也能透過 INF 檔處理。和需要編譯的 Module 一樣，這樣能讓程式碼結構更清楚。
 
-The files that we want to push to the FFS need to be listed in the INF module `[Binaries]` section.
+要放入 FFS 的檔案必須列在 Module 的 INF 檔 `[Binaries]` 區段中。
 
-Let's try to create INF file for the `Shell.efi` image. First build the `*.efi` file:
+試著為 `Shell.efi` 映像檔建立 INF。先建置 `*.efi` 檔。
 ```
 build --platform=ShellPkg/ShellPkg.dsc --module=ShellPkg/Application/Shell/Shell.inf --arch=X64 --buildtarget=RELEASE --tagname=GCC5
 ```
 
-Now create a folder `BinaryModule` for our new module and put newly generated file into that folder:
+為新 Module 建立 `BinaryModule` 目錄，把剛產生的檔案放進去。
 ```
 mkdir UefiLessonsPkg/BinaryModule/
 cp Build/Shell/RELEASE_GCC5/X64/ShellPkg/Application/Shell/Shell/OUTPUT/Shell.efi UefiLessonsPkg/BinaryModule/
 ```
 
-Create INF file:
+建立 INF 檔。
 ```
 [Defines]
   INF_VERSION                    = 1.25
@@ -26,27 +26,27 @@ Create INF file:
   PE32|Shell.efi
 ```
 
-Here we don't need the `ENTRY_POINT` define that we've always used in our modules. And `[Packages]` and `[LibraryClasses]` sections are also no longer necessary.
-However you might need `[Depex]` section in a you binary module. But right now we leave things as they are.
+這裡可以省略先前各 Module 都使用的 `ENTRY_POINT` 定義，也不再需要 `[Packages]` 和 `[LibraryClasses]` 區段。
+二進位 Module 仍可能需要 `[Depex]` 區段，本例先維持原樣。
 
-The format of the statements inside the `[Binaries]` section is:
+`[Binaries]` 區段中每筆設定的格式如下。
 ```
 <SectionFileType>|<FilePath>[|Target]
 ```
-- `<SectionFileType>` - remember how there are usually two words for sections inside the rule statements? This is the second word
-- `<FilePath>` - path to the file to include
-- `<Target>` - you can use `DEBUG/RELEASE/NOOPT/*` as a taget, or you can omit this part alltogether
+- `<SectionFileType>` 還記得規則裡的 Section 通常用兩個字指定嗎？這就是第二個字。
+- `<FilePath>` 是要納入的檔案路徑。
+- `<Target>` 可以填 `DEBUG/RELEASE/NOOPT/*`，也能省略整個欄位。
 
-To build the binary module along with the ordinary rule section:
+建置二進位 Module 時，除了原本的一般規則
 ```
 [Rule.<ARCH>.<MODULE_TYPE>]
 ```
-You need to define another rule section:
+還需要另外定義一個規則區段。
 ```
 [Rule.<ARCH>.<MODULE_TYPE>.BINARY]
 ```
 
-So in our case we need to add `[Rule.Common.UEFI_APPLICATION.BINARY]` section along with the old one `[Rule.Common.UEFI_APPLICATION]`.
+因此，本例要新增 `[Rule.Common.UEFI_APPLICATION.BINARY]` 區段，並保留原本的 `[Rule.Common.UEFI_APPLICATION]`。
 
 `UefiLessonsPkg/UefiLessonsPkg.fdf`:
 ```
@@ -70,11 +70,11 @@ INF UefiLessonsPkg/BinaryModule/BinaryModule.inf
   }
 ```
 
-To be certain that the correct rule is used in the `BINARY` rule we create `FILE FREEFORM` opposed to the `FILE APPLICATION` in the standard rule.
+為了確認確實套用了 `BINARY` 規則，我們讓它建立 `FILE FREEFORM`，和標準規則的 `FILE APPLICATION` 區分開來。
 
-In the binary rule statements everything is the same except the `PE32` statement. Here instead of an actual file we need to write file extension in a form `|.<extension>`
+二進位規則其餘寫法相同，只有 `PE32` 這一行要用 `|.<extension>` 格式指定副檔名，省略實際檔名。
 
-As we don't need to compile our module, we don't need to add it to the `[Components]` section of our DSC file. And there wouldn't be any folder like `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/BinaryModule/` after the compilation. Only the `Ffs` folder would be created:
+這個 Module 不需要編譯，因此可以省略 DSC 中的 `[Components]` 登錄。建置後也不會有 `Build/UefiLessonsPkg/RELEASE_GCC5/X64/UefiLessonsPkg/BinaryModule/` 這類目錄，只會建立 `Ffs` 目錄。
 ```
 $ find Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/a580fb82-9d1f-480b-ba42-17273d861c95BinaryModule/
 Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/a580fb82-9d1f-480b-ba42-17273d861c95BinaryModule/
@@ -86,7 +86,7 @@ Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/a580fb82-9d1f-480b-ba42-17273d861c95Bin
 Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/a580fb82-9d1f-480b-ba42-17273d861c95BinaryModule/a580fb82-9d1f-480b-ba42-17273d861c95.ffs.txt
 Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/a580fb82-9d1f-480b-ba42-17273d861c95BinaryModule/a580fb82-9d1f-480b-ba42-17273d861c95SEC1.1.pe32
 ```
-And here is the output of `VolInfo`:
+`VolInfo` 的輸出如下。
 ```
 $ VolInfo Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv -x Build/UefiLessonsPkg/RELEASE_GCC5/FV/Guid.xref
 VolInfo Version 1.0 Build Developer Build based on Revision: Unknown
@@ -125,22 +125,22 @@ File Type:        0x02  EFI_FV_FILETYPE_FREEFORM
 There are a total of 1 files in this FV
 ```
 
-# Adding other sections
+# 加入其他 Section
 
-Let's try to write other sections to the file. Create file "hello.txt":
+試著在檔案中加入其他 Section。建立「hello.txt」。
 ```
 echo "hello" > UefiLessonsPkg/BinaryModule/hello.txt
 ```
-And add it as `RAW` to the `[Binaries]` section:
+將它以 `RAW` 類型加入 `[Binaries]` 區段。
 ```
 [Binaries]
   PE32|Shell.efi
   RAW|hello.txt
 ```
 
-If we perform build right now, nothing would change.
+現在建置，結果不會有任何變化。
 
-We need to modify our rule to include `.txt` files:
+還得修改規則，才能納入 `.txt` 檔。
 ```
 [Rule.Common.UEFI_APPLICATION.BINARY]
   FILE FREEFORM = $(NAMED_GUID) {
@@ -150,7 +150,7 @@ We need to modify our rule to include `.txt` files:
     RAW RAW |.txt
   }
 ```
-With this rule the new section would be added to the file:
+套用這條規則，檔案中就會多出新的 Section。
 ```
 $ VolInfo Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv -x Build/UefiLessonsPkg/RELEASE_GCC5/FV/Guid.xref
 VolInfo Version 1.0 Build Developer Build based on Revision: Unknown
@@ -191,18 +191,18 @@ File Type:        0x02  EFI_FV_FILETYPE_FREEFORM
   Size:  0x0000000A
 There are a total of 1 files in this FV
 ```
-Let's try to add another `.txt` file to our module. Create file:
+再為 Module 加入另一個 `.txt` 檔。先建立檔案。
 ```
 $ echo "world!" > UefiLessonsPkg/BinaryModule/world.txt
 ```
-And include it to the `[Binaries]` section:
+將它加入 `[Binaries]` 區段。
 ```
 [Binaries]
   PE32|Shell.efi
   RAW|hello.txt
   RAW|world.txt
 ```
-In this case two `RAW` sections would be at the end of our file:
+此時檔案結尾會有兩個 `RAW` Section。
 ```
 $ VolInfo Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv -x Build/UefiLessonsPkg/RELEASE_GCC5/FV/Guid.xref
 VolInfo Version 1.0 Build Developer Build based on Revision: Unknown
@@ -247,9 +247,9 @@ File Type:        0x02  EFI_FV_FILETYPE_FREEFORM
 There are a total of 1 files in this FV
 ```
 
-The `hello` section is the one that has a size 0x0000000A, and `world!` section is the one that has a size `0x0000000B` as it is one symbol longer.
+`hello` 所在的 Section 大小為 0x0000000A，`world!` 多一個字元，因此對應的 Section 大小為 `0x0000000B`。
 
-You can see both strings if you look at the ffs file with `hexdump`:
+用 `hexdump` 查看 FFS 檔案，就能看到兩個字串。
 ```
 $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/a580fb82-9d1f-480b-ba42-17273d861c95BinaryModule/a580fb82-9d1f-480b-ba42-17273d861c95.ffs -C | tail
 000e2e20  d8 ab e8 ab 00 00 00 00  00 00 00 00 00 00 00 00  |................|
@@ -264,9 +264,9 @@ $ hexdump Build/UefiLessonsPkg/RELEASE_GCC5/FV/Ffs/a580fb82-9d1f-480b-ba42-17273
 000e2ea3
 ```
 
-# Many sections of the same type in one rule
+# 同一條規則中有多個相同類型的 Section
 
-What whould be if you put another `RAW` statement to the file?
+若在檔案中再加入一行 `RAW`，會發生什麼事？
 ```
 [Rule.Common.UEFI_APPLICATION.BINARY]
   FILE FREEFORM = $(NAMED_GUID) {
@@ -278,7 +278,7 @@ What whould be if you put another `RAW` statement to the file?
   }
 ```
 
-Each statement would generate 2 `RAW` sections (`hello` and `world!`) in this case:
+每一行都會產生兩個 `RAW` Section（`hello` 和 `world!`）。
 ```
 $ VolInfo Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv -x Build/UefiLessonsPkg/RELEASE_GCC5/FV/Guid.xref
 VolInfo Version 1.0 Build Developer Build based on Revision: Unknown
@@ -329,18 +329,18 @@ File Type:        0x02  EFI_FV_FILETYPE_FREEFORM
 There are a total of 1 files in this FV
 ```
 
-# `SectionFileType` for `RAW` section
+# `SectionFileType` 與 `RAW` Section 的關係
 
-Remember how I told you that `RAW` section can have several `SectionFileType's`: `RAW`/`BIN`/`ASL`/`ACPI`. You can try to use them for our files:
+還記得 `RAW` Section 可以使用多種 `SectionFileType's` 嗎？可選用 `RAW`、`BIN`、`ASL` 或 `ACPI`。用剛才的檔案來試試看。
 ```
 [Binaries]
   PE32|Shell.efi
   ASL|hello.txt
   ACPI|world.txt
 ```
-Off course our `*.txt` aren't connected to the ACPI in any way, but let's just do it as an experiment.
+我們的 `*.txt` 檔與 ACPI 無關，這裡純粹是為了實驗。
 
-Modify rule statement like this:
+將規則改成以下內容。
 ```
 [Rule.Common.UEFI_APPLICATION.BINARY]
   FILE FREEFORM = $(NAMED_GUID) {
@@ -350,7 +350,7 @@ Modify rule statement like this:
     RAW ASL |.txt
   }
 ```
-Now build system would include only the file `ASL|hello.txt`, but not `ACPI|world.txt` as the rule works only with `ASL` `SectionFileType's`. For the proof look at the `VolInfo` output:
+建置系統只會納入 `ASL|hello.txt`，略過 `ACPI|world.txt`，因為這條規則只接受 `ASL` 這種 `SectionFileType's`。可以從 `VolInfo` 的輸出確認。
 ```
 $ VolInfo Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv -x Build/UefiLessonsPkg/RELEASE_GCC5/FV/Guid.xref
 VolInfo Version 1.0 Build Developer Build based on Revision: Unknown
@@ -392,18 +392,18 @@ File Type:        0x02  EFI_FV_FILETYPE_FREEFORM
 There are a total of 1 files in this FV
 ```
 
-One final thing to note: there is no difference in a flash content from an actual `SectionFileType` that you use in `[Binaries]` section `RAW`/`BIN`/`ASL`/`ACPI`. There is no difference between `ASL|hello.txt` or `BIN|hello.txt` as long as the file is included in the rule.
+最後要注意，只要規則有納入檔案，`SectionFileType` 的選擇就不會影響 Flash 內容。在 `[Binaries]` 區段填 `RAW`、`BIN`、`ASL` 或 `ACPI` 都一樣。例如 `ASL|hello.txt` 和 `BIN|hello.txt` 產生的內容相同。
 
-# `FILE RAW =` in the rule
+# 規則中的 `FILE RAW =`
 
-`BINARY` rules also allow to add RAW files to the filesystem. Here is an example:
+`BINARY` 規則也允許將 RAW 檔案加入檔案系統。以下是範例。
 ```
 [Rule.Common.UEFI_APPLICATION.BINARY]
   FILE RAW = $(NAMED_GUID) {
                           |.efi
   }
 ```
-This would produce following `VolInfo` output:
+對應的 `VolInfo` 輸出如下。
 ```
 $ VolInfo Build/UefiLessonsPkg/RELEASE_GCC5/FV/SIMPLEVOLUME.Fv -x Build/UefiLessonsPkg/RELEASE_GCC5/FV/Guid.xref
 VolInfo Version 1.0 Build Developer Build based on Revision: Unknown
@@ -430,22 +430,22 @@ File Type:        0x01  EFI_FV_FILETYPE_RAW
 There are a total of 1 files in this FV
 ```
 
-# Override for binary modules
+# 覆寫二進位 Module 的規則
 
-In case you use override for a binary module:
+以下示範為二進位 Module 指定覆寫規則。
 ```
 INF RuleOverride=MyOverride UefiLessonsPkg/BinaryModule/BinaryModule.inf
 ```
-You only need to provide one rule that matches override name, without the `BINARY` clause:
+只需提供一條名稱相符的規則，省略 `BINARY` 即可。
 ```
 [Rule.Common.USER_APPLICATION.MyOverride]
 ```
 
-# `USER_DEFINED` module type
+# `USER_DEFINED` 類型的 Module
 
-In the example above we've used `MODULE_TYPE = UEFI_APPLICATION` in our module. Often modules that should produce non-standard files in FFS use `MODULE_TYPE = USER_DEFINED` type.
+上例的 Module 使用 `MODULE_TYPE = UEFI_APPLICATION`。若要在 FFS 中產生非標準檔案，通常會使用 `MODULE_TYPE = USER_DEFINED`。
 
-# Links
+# 參考連結
 
 - [https://edk2-docs.gitbook.io/edk-ii-inf-specification/3_edk_ii_inf_file_format/315_-binaries-_section](https://edk2-docs.gitbook.io/edk-ii-inf-specification/3_edk_ii_inf_file_format/315_-binaries-_section)
 
