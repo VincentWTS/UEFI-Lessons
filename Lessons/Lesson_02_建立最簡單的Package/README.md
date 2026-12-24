@@ -55,11 +55,21 @@ build.py...
         consumed by module [/home/kostr/edk2/UefiLessonsPkg/SimplestApp/SimplestApp.inf]
 ```
 
-要解決這個問題，必須把 `UefiApplicationEntryPoint` 加到 `LibraryClasses` 區段，修改的檔案是 `UefiLessonsPkg.dsc`。
-要找出該加入哪個實作，可以搜尋 edk2 的原始碼。
+要解決這個問題，必須把 `UefiApplicationEntryPoint` 加到 `UefiLessonsPkg.dsc` 的 `LibraryClasses` 區段。
+
+1. 用錯誤訊息裡的名稱，在 edk2 根目錄下搜尋官方的 `.dsc`：
 ```
-$ grep UefiApplicationEntryPoint -r ./ --include=*.inf | grep LIBRARY_CLASS
-./MdePkg/Library/UefiApplicationEntryPoint/UefiApplicationEntryPoint.inf:  LIBRARY_CLASS                  = UefiApplicationEntryPoint|UEFI_APPLICATION
+$ grep "UefiApplicationEntryPoint|" MdeModulePkg/MdeModulePkg.dsc
+```
+找不到時，改搜尋全部的 `.dsc`：
+```
+$ grep -rh "UefiApplicationEntryPoint|" --include="*.dsc" ./ | sort -u
+```
+
+2. 把找到的那一行，貼到 `UefiLessonsPkg.dsc`：
+```
+[LibraryClasses]
+  UefiApplicationEntryPoint|MdePkg/Library/UefiApplicationEntryPoint/UefiApplicationEntryPoint.inf
 ```
 
 根據搜尋結果，在 *.dsc 檔案中加入以下內容。
