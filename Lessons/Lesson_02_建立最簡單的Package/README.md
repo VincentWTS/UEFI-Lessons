@@ -57,7 +57,7 @@ build.py...
 
 要解決這個問題，必須把 `UefiApplicationEntryPoint` 加到 `UefiLessonsPkg.dsc` 的 `LibraryClasses` 區段。
 
-1. 用錯誤訊息裡的名稱，在 edk2 根目錄下搜尋官方的 `.dsc`：
+用錯誤訊息裡的名稱，在 edk2 根目錄下搜尋官方的 `.dsc`：
 ```
 $ grep "UefiApplicationEntryPoint|" MdeModulePkg/MdeModulePkg.dsc
 ```
@@ -66,17 +66,12 @@ $ grep "UefiApplicationEntryPoint|" MdeModulePkg/MdeModulePkg.dsc
 $ grep -rh "UefiApplicationEntryPoint|" --include="*.dsc" ./ | sort -u
 ```
 
-2. 把找到的那一行，貼到 `UefiLessonsPkg.dsc`：
+把找到的那一行，貼到 `UefiLessonsPkg.dsc`：
 ```
 [LibraryClasses]
   UefiApplicationEntryPoint|MdePkg/Library/UefiApplicationEntryPoint/UefiApplicationEntryPoint.inf
 ```
 
-根據搜尋結果，在 *.dsc 檔案中加入以下內容。
-```
-[LibraryClasses]
-  UefiApplicationEntryPoint|MdePkg/Library/UefiApplicationEntryPoint/UefiApplicationEntryPoint.inf
-```
 每筆設定的格式如下。
 ```
 LibraryClassName|Path/To/LibInstanceName.inf
