@@ -4,19 +4,15 @@
 
 先在你的 Linux 發行版安裝必要的套件。
 編譯 EDKII 需要下列套件。
+- build-essential — 包含 `gcc`、`g++` 和 `make` 等基本編譯工具。
 - nasm — The Netwide Assembler (NASM) 是 Intel x86 架構的組譯器與反組譯器，可用來撰寫 16 位元、32 位元（IA-32）和 64 位元（x86-64）程式，也是 Linux 上常用的組譯器之一。
-- iasl — Intel 的 ACPI 編譯器與反編譯器。Advanced Configuration and Power Interface (ACPI) 是一套開放標準，讓作業系統能偵測及設定硬體元件、管理電源並監控狀態。UEFI 韌體會提供 ACPI 設定表給作業系統。詳見 [ACPI 規格書](https://uefi.org/specifications)。
+- acpica-tools — 提供 `iasl`，也就是 Intel 的 ACPI 編譯器與反編譯器。Advanced Configuration and Power Interface (ACPI) 是一套開放標準，讓作業系統能偵測及設定硬體元件、管理電源並監控狀態。UEFI 韌體會提供 ACPI 設定表給作業系統。詳見 [ACPI 規格書](https://uefi.org/specifications)。
 - uuid-dev — Universally Unique ID 函式庫。Universally Unique Identifier (UUID) 是用來識別 UEFI 各種元件的 128 位元識別碼，也稱為 Globally Unique Identifier (GUID)。
 - python3 — 建置流程會用到 Python 指令稿，因此需要 Python 3 直譯器。
 
 在 Ubuntu 上執行以下指令安裝這些套件。
 ```
-$ sudo apt-get install -y nasm iasl uuid-dev python3
-```
-
-可能還需要安裝 `python3-distutils` 套件。
-```
-$ sudo apt-get install -y python3-distutils
+$ sudo apt-get install -y build-essential nasm acpica-tools uuid-dev python3
 ```
 
 接著複製 edk2 儲存庫，並更新所有 submodule。
@@ -121,16 +117,16 @@ build --help
 
 請執行以下指令建置 OVMF。
 ```
-build --platform=OvmfPkg/OvmfPkgX64.dsc --arch=X64 --buildtarget=RELEASE --tagname=GCC5
+build --platform=OvmfPkg/OvmfPkgX64.dsc --arch=X64 --buildtarget=RELEASE --tagname=GCC
 ```
-不用擔心，系統上的 `gcc` 不必剛好是第 5 版。在本課使用的環境中，版本 `>=5` 即可。
+`GCC` 工具鏈需要第 5 版以上的 `gcc`。舊教學常見的 `GCC5` 標籤已從 EDKII 移除（`edk2-stable202605` 起），請改用 `GCC`。
 
 建置成功後，輸出會放在 `Build/{Platform Name}/{TARGET}_{TOOL_CHAIN_TAG}/FV` 目錄。本例的路徑如下。
 ```
-$ ls -lh Build/OvmfX64/RELEASE_GCC5/FV/OVMF*
--rw-r--r-- 1 kostr kostr 4.0M Jun 12 21:03 Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd
--rw-r--r-- 1 kostr kostr 3.5M Jun 12 21:03 Build/OvmfX64/RELEASE_GCC5/FV/OVMF_CODE.fd
--rw-r--r-- 1 kostr kostr 528K Jun 12 21:03 Build/OvmfX64/RELEASE_GCC5/FV/OVMF_VARS.fd
+$ ls -lh Build/OvmfX64/RELEASE_GCC/FV/OVMF*
+-rw-r--r-- 1 kostr kostr 4.0M Jun 12 21:03 Build/OvmfX64/RELEASE_GCC/FV/OVMF.fd
+-rw-r--r-- 1 kostr kostr 3.5M Jun 12 21:03 Build/OvmfX64/RELEASE_GCC/FV/OVMF_CODE.fd
+-rw-r--r-- 1 kostr kostr 528K Jun 12 21:03 Build/OvmfX64/RELEASE_GCC/FV/OVMF_VARS.fd
 ```
 
 OVMF 是供 QEMU 使用的 UEFI 實作，這裡將韌體分成兩個檔案。
@@ -141,16 +137,18 @@ OVMF 是供 QEMU 使用的 UEFI 實作，這裡將韌體分成兩個檔案。
 
 先安裝 QEMU，準備測試剛才建置的檔案。
 ```
-sudo apt-get install qemu-system-x86_64
+sudo apt-get install qemu-system-x86
 ```
 
 接著啟動 QEMU，執行剛建置的韌體。
 ```
-$ qemu-system-x86_64 -drive if=pflash,format=raw,readonly,file=Build/OvmfX64/RELEASE_GCC5/FV/OVMF_CODE.fd \
-                     -drive if=pflash,format=raw,file=Build/OvmfX64/RELEASE_GCC5/FV/OVMF_VARS.fd \
+$ qemu-system-x86_64 -drive if=pflash,format=raw,readonly=on,file=Build/OvmfX64/RELEASE_GCC/FV/OVMF_CODE.fd \
+                     -drive if=pflash,format=raw,file=Build/OvmfX64/RELEASE_GCC/FV/OVMF_VARS.fd \
                      -nographic \
                      -net none
 ```
+
+從 `edk2-stable202505` 起，OVMF 找不到可開機的裝置時，不會再自動進入 EFI Shell。看到 `Press any key to enter the Boot Manager Menu` 時，請按任意鍵開啟選單，用方向鍵選擇 `EFI Internal Shell`，再按 `Enter`。
 
 順利的話，畫面會出現 UEFI Interactive Shell。
 ```
@@ -168,7 +166,7 @@ Shell>
 
 啟動 QEMU 的指令稿可以簡化如下。
 ```
-$ qemu-system-x86_64 -drive if=pflash,format=raw,file=Build/OvmfX64/RELEASE_GCC5/FV/OVMF.fd \
+$ qemu-system-x86_64 -drive if=pflash,format=raw,file=Build/OvmfX64/RELEASE_GCC/FV/OVMF.fd \
                      -nographic \
                      -net none
 ```
