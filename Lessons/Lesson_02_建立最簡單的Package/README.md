@@ -55,18 +55,23 @@ build.py...
         consumed by module [/home/kostr/edk2/UefiLessonsPkg/SimplestApp/SimplestApp.inf]
 ```
 
-要解決這個問題，必須把 `UefiApplicationEntryPoint` 加到 `LibraryClasses` 區段，修改的檔案是 `UefiLessonsPkg.dsc`。
-要找出該加入哪個實作，可以搜尋 edk2 的原始碼。
+要解決這個問題，必須把 `UefiApplicationEntryPoint` 加到 `UefiLessonsPkg.dsc` 的 `LibraryClasses` 區段。
+
+用錯誤訊息裡的名稱，在 edk2 根目錄下搜尋官方的 `.dsc`：
 ```
-$ grep UefiApplicationEntryPoint -r ./ --include=*.inf | grep LIBRARY_CLASS
-./MdePkg/Library/UefiApplicationEntryPoint/UefiApplicationEntryPoint.inf:  LIBRARY_CLASS                  = UefiApplicationEntryPoint|UEFI_APPLICATION
+$ grep "UefiApplicationEntryPoint|" MdeModulePkg/MdeModulePkg.dsc
+```
+找不到時，改搜尋全部的 `.dsc`：
+```
+$ grep -rh "UefiApplicationEntryPoint|" --include="*.dsc" ./ | sort -u
 ```
 
-根據搜尋結果，在 *.dsc 檔案中加入以下內容。
+把找到的那一行，貼到 `UefiLessonsPkg.dsc`：
 ```
 [LibraryClasses]
   UefiApplicationEntryPoint|MdePkg/Library/UefiApplicationEntryPoint/UefiApplicationEntryPoint.inf
 ```
+
 每筆設定的格式如下。
 ```
 LibraryClassName|Path/To/LibInstanceName.inf
@@ -97,6 +102,8 @@ build.py...
 ```
 
 錯誤訊息和上次一樣。看來剛加入的 `UefiApplicationEntryPoint` 本身也需要其他 Library。繼續搜尋所需的 Library，逐一補齊，直到所有相依項目都有對應的實作。
+較新的 edk2 還需要 `StackCheckLib`。這類基本的 Library 已經整理在 `MdePkg/MdeLibs.dsc.inc`，用 `!include` 引入即可，不必逐一加入。
+
 最後，*.dsc 檔案的內容如下。
 ```
 [Defines]
@@ -108,6 +115,8 @@ build.py...
   SUPPORTED_ARCHITECTURES        = X64
   BUILD_TARGETS                  = RELEASE
   SKUID_IDENTIFIER               = DEFAULT
+
+!include MdePkg/MdeLibs.dsc.inc
 
 [LibraryClasses]
   UefiApplicationEntryPoint|MdePkg/Library/UefiApplicationEntryPoint/UefiApplicationEntryPoint.inf
