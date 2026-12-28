@@ -102,6 +102,8 @@ build.py...
 ```
 
 錯誤訊息和上次一樣。看來剛加入的 `UefiApplicationEntryPoint` 本身也需要其他 Library。繼續搜尋所需的 Library，逐一補齊，直到所有相依項目都有對應的實作。
+較新的 edk2 還需要 `StackCheckLib`。這類基本的 Library 已經整理在 `MdePkg/MdeLibs.dsc.inc`，用 `!include` 引入即可，不必逐一加入。
+
 最後，*.dsc 檔案的內容如下。
 ```
 [Defines]
@@ -113,6 +115,8 @@ build.py...
   SUPPORTED_ARCHITECTURES        = X64
   BUILD_TARGETS                  = RELEASE
   SKUID_IDENTIFIER               = DEFAULT
+
+!include MdePkg/MdeLibs.dsc.inc
 
 [LibraryClasses]
   UefiApplicationEntryPoint|MdePkg/Library/UefiApplicationEntryPoint/UefiApplicationEntryPoint.inf
